@@ -51,10 +51,12 @@ make it part of this page rather than a new visual identity.
   object rather than scaling down the desktop arrangement. Hide the secondary
   carrier descriptor, retain purpose, premium, coverage and phone-verification detail.
   Dock the smaller receiving slip beneath them. The scene is 286px high.
-- The connector is a 0.75px, round-capped dashed hairline. Its final portion
-  resolves into one continuous stroke at the receiving slip: considered
-  intent becomes a connection. This small FEX-specific detail is static,
-  with no trace, loop or pulse. Both motion preferences show the complete art.
+- The connector is a single 1px, square-capped dashed hairline in solid
+  slate, with one even 4/4 rhythm from the quote to the receiving slip: the
+  quote's details in transit. Keep it one path at full opacity. Sub-pixel
+  widths, transparency, round caps and overlaid strokes all soften it. It is
+  static, with no trace, loop or pulse. Both motion preferences show the
+  complete art.
 
 ## Scope
 

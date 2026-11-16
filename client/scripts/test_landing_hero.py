@@ -82,20 +82,21 @@ def check_viewport(browser, origin, width, reduced, screenshots):
     scene_height = page.locator(".fex-handoff__scene").bounding_box()["height"]
     if width <= 450:
         assert scene_height <= 286, f"Mobile artwork too tall: {scene_height}"
-    connector = page.locator(".fex-handoff__thread-base").evaluate("""el => ({
+    assert page.locator(".fex-handoff__thread path").count() == 1, (
+        "One connector path: overlaid strokes blur the dash pattern"
+    )
+    connector = page.locator(".fex-handoff__thread-path").evaluate("""el => ({
         width: parseFloat(getComputedStyle(el).strokeWidth),
         dash: getComputedStyle(el).strokeDasharray,
         cap: getComputedStyle(el).strokeLinecap,
-        vector: getComputedStyle(el).vectorEffect
+        vector: getComputedStyle(el).vectorEffect,
+        opacity: getComputedStyle(el).opacity
     })""")
-    assert connector["width"] <= 1, "Connector must remain a hairline"
-    assert connector["dash"] not in ("none", ""), "Connector must be dashed"
-    assert connector["cap"] == "round"
+    assert connector["width"] == 1, "Connector is a crisp one-pixel hairline"
+    assert connector["dash"] == "4px, 4px", "Connector is evenly dashed end to end"
+    assert connector["cap"] == "butt", "Square dash ends stay sharp"
     assert connector["vector"] == "non-scaling-stroke"
-    join = page.locator(".fex-handoff__thread-join")
-    assert join.get_attribute("pathLength") == "100"
-    assert join.evaluate("el => getComputedStyle(el).strokeDashoffset") == "35px"
-    assert join.evaluate("el => getComputedStyle(el).strokeDasharray") == "35px, 65px"
+    assert connector["opacity"] == "1", "Solid colour: opacity softens a hairline"
     assert figure.evaluate("el => el.getAnimations({subtree: true}).length") == 0, (
         "The handoff is a complete, static composition in both motion preferences"
     )

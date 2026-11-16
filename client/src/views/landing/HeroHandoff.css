@@ -25,22 +25,17 @@
   height: 100%;
   pointer-events: none;
 }
-.fex-handoff__thread-base,
-.fex-handoff__thread-join {
+.fex-handoff__thread-path {
+  /* One path, one rhythm, all the way into the delivery slip. Crispness
+     comes from a whole device pixel of solid colour and square dash ends:
+     sub-pixel widths, opacity and round caps all antialias into a soft grey.
+     Static by design, never a moving/pulsing signal. */
   stroke: var(--handoff-slate);
-  stroke-width: 0.75;
-  stroke-linecap: round;
+  stroke-width: 1;
+  stroke-linecap: butt;
+  stroke-dasharray: 4 4;
   vector-effect: non-scaling-stroke;
-  opacity: 0.45;
-}
-.fex-handoff__thread-base {
-  stroke-dasharray: 2 5;
-}
-.fex-handoff__thread-join {
-  /* Normalised to 100: a gap for 65, then a continuous final 35.
-     This is a static material detail, never a moving/pulsing signal. */
-  stroke-dasharray: 35 65;
-  stroke-dashoffset: 35;
+  shape-rendering: geometricPrecision;
 }
 
 .fex-handoff__annotation {

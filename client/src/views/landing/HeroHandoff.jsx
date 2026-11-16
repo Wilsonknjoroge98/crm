@@ -32,15 +32,10 @@ export default function HeroHandoff() {
     >
       <div className='fex-handoff__scene' aria-hidden='true'>
         <svg className='fex-handoff__thread' viewBox='0 0 560 480' fill='none'>
+          {/* A single dashed hairline: the quote's details travelling to
+              the delivery slip, which it runs under without a break. */}
           <path
-            className='fex-handoff__thread-base'
-            d='M332 218c55 0 86 29 86 83'
-          />
-          {/* The last 35% becomes one continuous stroke as it meets
-              the delivery slip: considered intent becomes a connection. */}
-          <path
-            className='fex-handoff__thread-join'
-            pathLength='100'
+            className='fex-handoff__thread-path'
             d='M332 218c55 0 86 29 86 83'
           />
         </svg>
