@@ -13,8 +13,10 @@ dayjs.extend(timezone);
 
 const TZ = 'America/New_York';
 
-// Owner purchases are not business income.
-const DO_NOT_INCLUDE = ['sheamoralesffl@gmail.com'];
+// Customer emails whose purchases (and refunds of them) are left out of sales.
+// Empty for now: owner purchases count as sales, like the cash they bring in.
+// Put an email back here to leave that customer out again.
+const DO_NOT_INCLUDE = [];
 
 // Balance transaction types that are a sale, money given back to a customer,
 // or a charge Stripe makes on its own. Payouts, transfers and the like move
@@ -151,7 +153,11 @@ const requireRange = (req, res) => {
   return { startDate, endDate };
 };
 
-const createCashflowRouter = ({ http = axios, env = process.env } = {}) => {
+const createCashflowRouter = ({
+  http = axios,
+  env = process.env,
+  exclude = DO_NOT_INCLUDE,
+} = {}) => {
   // eslint-disable-next-line new-cap
   const router = express.Router();
 
@@ -292,13 +298,16 @@ const createCashflowRouter = ({ http = axios, env = process.env } = {}) => {
         if (hasMore) startingAfter = page[page.length - 1].id;
       }
 
-      // Refunds and disputes of sales made before the range.
+      // Refunds and disputes of sales made before the range: look up whose
+      // they were, only when some customer is left out.
       const emails = saleEmails(transactions);
       const missing = new Set(
-        transactions
-          .filter((tx) => REFUND_TYPES.has(tx.type))
-          .map(chargeIdOf)
-          .filter((id) => id && !emails.has(id)),
+        exclude.length === 0
+          ? []
+          : transactions
+              .filter((tx) => REFUND_TYPES.has(tx.type))
+              .map(chargeIdOf)
+              .filter((id) => id && !emails.has(id)),
       );
       for (const id of missing) {
         const charge = await http.get(
@@ -309,7 +318,7 @@ const createCashflowRouter = ({ http = axios, env = process.env } = {}) => {
       }
 
       const summary = summarizeBalanceTransactions(transactions, {
-        exclude: DO_NOT_INCLUDE,
+        exclude,
         emails,
       });
       logger.log('Stripe cash flow', {

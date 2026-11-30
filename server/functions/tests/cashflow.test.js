@@ -238,61 +238,83 @@ describe('GET /anthropic-spend', () => {
 });
 
 describe('GET /stripe-charges', () => {
-  test('pages balance transactions and looks up charges refunded from before the range', async () => {
-    const http = {
-      get: jest.fn((url, { params } = {}) => {
-        if (url.endsWith('/charges/ch_before')) {
-          return Promise.resolve({
-            data: { billing_details: { email: OWNER } },
-          });
-        }
-        if (!params.starting_after) {
-          expect(params['expand[]']).toBe('data.source');
-          expect(params['created[gte]']).toBe(1793505600); // Nov 1 00:00 ET
-          return Promise.resolve({
-            data: {
-              has_more: true,
-              data: [
-                {
-                  id: 'txn_1',
-                  type: 'charge',
-                  amount: 10000,
-                  fee: 320,
-                  source: charge('ch_1', 'a@x.com'),
-                },
-              ],
-            },
-          });
-        }
-        expect(params.starting_after).toBe('txn_1');
+  // Two pages: a sale, then the owner's refund of a sale from before the
+  // range and a Stripe billing fee.
+  const stripeHttp = () => ({
+    get: jest.fn((url, { params } = {}) => {
+      if (url.endsWith('/charges/ch_before')) {
+        return Promise.resolve({
+          data: { billing_details: { email: OWNER } },
+        });
+      }
+      if (!params.starting_after) {
+        expect(params['expand[]']).toBe('data.source');
+        expect(params['created[gte]']).toBe(1793505600); // Nov 1 00:00 ET
         return Promise.resolve({
           data: {
-            has_more: false,
+            has_more: true,
             data: [
               {
-                id: 'txn_2',
-                type: 'refund',
-                amount: -5000,
-                fee: 0,
-                source: { object: 'refund', charge: 'ch_before' },
-              },
-              {
-                id: 'txn_3',
-                type: 'stripe_fee',
-                amount: -1000,
-                fee: 0,
-                source: null,
+                id: 'txn_1',
+                type: 'charge',
+                amount: 10000,
+                fee: 320,
+                source: charge('ch_1', 'a@x.com'),
               },
             ],
           },
         });
-      }),
-    };
-    const env = { STRIPE_SECRET_KEY: 'sk' };
+      }
+      expect(params.starting_after).toBe('txn_1');
+      return Promise.resolve({
+        data: {
+          has_more: false,
+          data: [
+            {
+              id: 'txn_2',
+              type: 'refund',
+              amount: -5000,
+              fee: 0,
+              source: { object: 'refund', charge: 'ch_before' },
+            },
+            {
+              id: 'txn_3',
+              type: 'stripe_fee',
+              amount: -1000,
+              fee: 0,
+              source: null,
+            },
+          ],
+        },
+      });
+    }),
+  });
+
+  const env = { STRIPE_SECRET_KEY: 'sk' };
+
+  test('pages balance transactions and counts owner purchases and their refunds', async () => {
+    const http = stripeHttp();
     const app = appWith(createCashflowRouter({ http, env }));
     const res = await request(app).get('/stripe-charges' + RANGE);
     expect(res.status).toBe(200);
-    // The owner's refund is dropped like the owner's purchase was.
+    expect(res.body).toMatchObject({
+      gross: 100,
+      refunds: 50,
+      fees: 13.2,
+      net: 36.8,
+      total: 50,
+    });
+    // nobody is left out, so no charge is looked up
+    expect(http.get).toHaveBeenCalledTimes(2);
+  });
+
+  test('a left-out customer: charges refunded from before the range are looked up and dropped', async () => {
+    const http = stripeHttp();
+    const app = appWith(
+      createCashflowRouter({ http, env, exclude: [OWNER] }),
+    );
+    const res = await request(app).get('/stripe-charges' + RANGE);
+    expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       gross: 100,
       refunds: 0,

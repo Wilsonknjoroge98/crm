@@ -42,6 +42,9 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import PageContainer from '../components/PageContainer';
 
+// Numbers use JetBrains Mono, like the rest of the app.
+const MONO = '"JetBrains Mono", monospace';
+
 const money = (value) => {
   const number = Number(value) || 0;
   const amount = Math.abs(number).toLocaleString('en-US', {
@@ -72,7 +75,7 @@ const Line = ({ label, query, value, negative = false, caption }) => {
     );
   } else {
     amount = (
-      <Typography variant='subtitle1' fontWeight={600}>
+      <Typography variant='subtitle1' fontWeight={600} fontFamily={MONO}>
         {negative && value ? '−' : ''}
         {money(value)}
       </Typography>
@@ -149,7 +152,10 @@ const CashFlowSummary = () => {
   const sortedExpenses = [...(expensesQuery.data || [])].sort(
     (a, b) => (b?.amount || 0) - (a?.amount || 0),
   );
-  const adAccounts = adSpendQuery.data?.accounts || [];
+  // biggest spender first
+  const adAccounts = [...(adSpendQuery.data?.accounts || [])].sort(
+    (a, b) => (b?.spend || 0) - (a?.spend || 0),
+  );
 
   const isRangeValid = draftRange.startDate && draftRange.endDate;
 
@@ -260,7 +266,11 @@ const CashFlowSummary = () => {
             }}
           >
             <CardContent>
-              <Typography variant='caption' color='text.secondary'>
+              <Typography
+                variant='caption'
+                color='text.secondary'
+                fontFamily={MONO}
+              >
                 {dayjs(range.startDate).format('MMM D, YYYY')} –{' '}
                 {dayjs(range.endDate).format('MMM D, YYYY')}
               </Typography>
@@ -324,7 +334,11 @@ const CashFlowSummary = () => {
                     <Typography variant='body2' color='text.secondary'>
                       {account.name || `act_${account.id}`}
                     </Typography>
-                    <Typography variant='body2' color='text.secondary'>
+                    <Typography
+                      variant='body2'
+                      color='text.secondary'
+                      fontFamily={MONO}
+                    >
                       {money(account.spend)}
                     </Typography>
                   </Box>
@@ -345,7 +359,7 @@ const CashFlowSummary = () => {
                 >
                   <Stack direction='row' alignItems='center' spacing={1}>
                     <Typography>{toUpperCaseLabel(e.name)}</Typography>
-                    <Typography variant='caption'>
+                    <Typography variant='caption' fontFamily={MONO}>
                       {dayjs(e.date).format('MMM D, YYYY')}
                     </Typography>
                     <IconButton
@@ -357,7 +371,11 @@ const CashFlowSummary = () => {
                     </IconButton>
                   </Stack>
 
-                  <Typography variant='subtitle1' fontWeight={600}>
+                  <Typography
+                    variant='subtitle1'
+                    fontWeight={600}
+                    fontFamily={MONO}
+                  >
                     {money(e.amount)}
                   </Typography>
                 </Box>
@@ -408,14 +426,22 @@ const CashFlowSummary = () => {
 
               <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                 <Typography>Total Inflow:</Typography>
-                <Typography variant='subtitle1' fontWeight={600}>
+                <Typography
+                  variant='subtitle1'
+                  fontWeight={600}
+                  fontFamily={MONO}
+                >
                   {showSummaryAmount(flow.inflow)}
                 </Typography>
               </Box>
 
               <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
                 <Typography>Total Outflow:</Typography>
-                <Typography variant='subtitle1' fontWeight={600}>
+                <Typography
+                  variant='subtitle1'
+                  fontWeight={600}
+                  fontFamily={MONO}
+                >
                   {showSummaryAmount(flow.outflow)}
                 </Typography>
               </Box>
@@ -459,6 +485,7 @@ const CashFlowSummary = () => {
                       color: flow.net >= 0 ? '#1E7E34' : '#B02A37',
                     }}
                     fontWeight={600}
+                    fontFamily={MONO}
                   >
                     {money(flow.net)}
                   </Typography>
