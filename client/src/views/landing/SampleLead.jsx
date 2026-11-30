@@ -1,12 +1,10 @@
 // SampleLead.jsx
 // "Where your leads come from": the quotes a shopper compares on
-// GetSeniorQuotes (with the one they pick), then chips naming the fields
-// that come with the lead. The lead record itself is shown on the hero's
-// phone.
+// GetSeniorQuotes, with the one they pick. The lead record itself is shown
+// in the hero.
 import Box from '@mui/material/Box';
 import {
   CARD,
-  Chip,
   HAIRLINE,
   INK,
   KEY,
@@ -190,26 +188,10 @@ function QuoteResults() {
   );
 }
 
-export default function SampleLeadSection({ eyebrow, title, intro, chipRows }) {
+export default function SampleLeadSection({ eyebrow, title, intro }) {
   return (
     <Section eyebrow={eyebrow} title={title} intro={intro}>
       <QuoteResults />
-      {chipRows?.length > 0 && (
-        <Box
-          sx={{ mt: 4, display: 'flex', flexDirection: 'column', gap: 1.25 }}
-        >
-          {chipRows.map((row) => (
-            <Box
-              key={row.join('|')}
-              sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}
-            >
-              {row.map((c) => (
-                <Chip key={c}>{c}</Chip>
-              ))}
-            </Box>
-          ))}
-        </Box>
-      )}
     </Section>
   );
 }

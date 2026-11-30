@@ -9,19 +9,6 @@ import AfterTheLead from './AfterTheLead';
 import ProducerPage from './ProducerPage';
 import SampleLeadSection from './SampleLead';
 
-const LEAD_CHIPS = [
-  [
-    'Age 50–89',
-    'DOB',
-    'BMI',
-    'Health',
-    'Budget',
-    'Plan',
-    'Goal: Funeral · Legacy · Mortgage',
-  ],
-  ['Text verified: Yes / No', 'Text alert + CRM push', 'Filter by state'],
-];
-
 export default function LeadJourney() {
   return (
     <Box
@@ -32,7 +19,6 @@ export default function LeadJourney() {
         eyebrow='Where your leads come from'
         title='A full quote record, not a name and number'
         intro='Your lead compares live rates, picks a plan and tells us why. You get all of it.'
-        chipRows={LEAD_CHIPS}
       />
       <ProducerPage />
       <AfterTheLead />
