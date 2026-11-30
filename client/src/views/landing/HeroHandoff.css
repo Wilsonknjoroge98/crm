@@ -53,10 +53,10 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .fex-handoff__thread-packet {
-    /* Parked in the open stretches of the vertical run, clear of the
-       corner and the chips: still reads as direction, never moves. */
+    /* Parked on the vertical run below the chip, clear of the corner:
+       still reads as direction, never moves. */
     animation: none;
-    stroke-dasharray: 0 78 2 11 2 7;
+    stroke-dasharray: 0 85 2 5 2 6;
   }
 }
 
@@ -89,8 +89,9 @@
   background: var(--handoff-paper);
 }
 .fex-handoff__payload {
-  /* Field chips riding the vertical run; they break the dashes. */
+  /* A field chip riding the vertical run; it breaks the dashes. */
   position: absolute;
+  top: 212px;
   left: calc(100% - 122px);
   transform: translate(-50%, -50%);
   padding: 1px 5px;
@@ -103,12 +104,6 @@
     monospace;
   letter-spacing: 0.02em;
   white-space: nowrap;
-}
-.fex-handoff__payload--premium {
-  top: 196px;
-}
-.fex-handoff__payload--reason {
-  top: 246px;
 }
 
 .fex-handoff__annotation {
@@ -328,8 +323,8 @@
   }
 }
 @container (max-width: 480px) {
-  /* The quote edge reaches the trace here: hang the chips beside it as
-     tags instead of across it, so the quote never covers them. */
+  /* The quote edge reaches the trace here: hang the chip beside it as a
+     tag instead of across it, so the quote never covers it. */
   .fex-handoff__payload {
     transform: translate(7px, -50%);
   }

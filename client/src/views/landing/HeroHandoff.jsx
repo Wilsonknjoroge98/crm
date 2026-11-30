@@ -10,13 +10,13 @@ import {
 } from './tokens';
 import './HeroHandoff.css';
 
-/** A fictional, selected Website quote becomes an agent's first conversation.
- * No live activity, interactive controls, or delivery/verification guarantees.
- */
 // In the SVG's pixel space (right edge = 560). The vertical run sits 122px
 // from the scene's right edge, where the socket on the delivery slip is.
 const THREAD = 'M160 150H426a12 12 0 0 1 12 12V312';
 
+/** A fictional, selected Website quote becomes an agent's first conversation.
+ * No live activity, interactive controls, or delivery/verification guarantees.
+ */
 export default function HeroHandoff() {
   const captionId = useId();
 
@@ -55,12 +55,7 @@ export default function HeroHandoff() {
         </svg>
 
         {/* The payload, riding the vertical run of the trace. */}
-        <span className='fex-handoff__payload fex-handoff__payload--premium'>
-          $68/mo
-        </span>
-        <span className='fex-handoff__payload fex-handoff__payload--reason'>
-          legacy
-        </span>
+        <span className='fex-handoff__payload'>$68/mo</span>
 
         <span className='fex-handoff__annotation fex-handoff__annotation--start'>
           01 / Chosen by your lead

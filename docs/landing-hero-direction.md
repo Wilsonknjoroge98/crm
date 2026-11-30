@@ -61,10 +61,11 @@ make it part of this page rather than a new visual identity.
     caps and colour fades along the line all soften it.
   - **Ends:** a hollow port ring on the quote's edge and a small socket pad
     on the slip's top edge, so the trace visibly plugs in at both ends.
-  - **Payload:** `$68/mo` and `legacy` ride the vertical run as small mono
-    chips that break the dashes: the premium and the reason, travelling.
-    Where the column is too narrow for the quote edge to clear them, they
-    hang beside the line as tags.
+  - **Payload:** one `$68/mo` chip rides the vertical run in small mono
+    type, breaking the dashes: the premium, travelling. Keep it to this one
+    self-explanatory field; a bare word like `legacy` reads as a stray badge.
+    Where the column is too narrow for the quote edge to clear it, it hangs
+    beside the line as a tag.
   - **Packets:** short 1.5px ink segments travel the trace from port to
     socket on a slow 5s linear loop. This overrides the original
     static-only rule (changed 2026-11-28). With `prefers-reduced-motion`
