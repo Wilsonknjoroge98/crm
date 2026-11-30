@@ -21,9 +21,11 @@ import {
   HAIRLINE,
   HAIRLINE_STRONG,
   INK,
+  INK_BODY,
   INK_MUTED,
   INK_RULE,
   NEUTRAL,
+  ON_INK,
   SLATE_BODY,
   SLATE_MUTED,
   SLATE_NAVY,
@@ -55,7 +57,7 @@ const STACK = [
 
 // The email box that starts an access request: submitting it opens the
 // request dialog with the email filled in. It sits in the hero (with `id`,
-// so in-page links can jump to it) and again in the closing band.
+// so in-page links can jump to it) and again in the footer.
 function CaptureForm({ id, sx }) {
   const [email, setEmail] = useState('');
 
@@ -443,88 +445,197 @@ function focusCapture() {
   );
 }
 
-// The page's last word: one ink band with the same email box as the hero,
-// so an agent can ask for access without scrolling back up.
-function ClosingCta() {
-  return (
-    <Box component='section' sx={{ width: '100%', bgcolor: INK }}>
-      <Box
-        sx={{
-          maxWidth: 1040,
-          mx: 'auto',
-          px: { xs: 2, sm: 3 },
-          py: { xs: 6, md: 8 },
-          display: 'flex',
-          flexDirection: { xs: 'column', md: 'row' },
-          alignItems: { xs: 'stretch', md: 'center' },
-          justifyContent: 'space-between',
-          gap: { xs: 3, md: 6 },
-        }}
-      >
-        <Box>
-          <Box
-            component='h2'
-            sx={{
-              m: 0,
-              mb: 1,
-              fontFamily: SERIF,
-              fontWeight: 700,
-              fontSize: { xs: '1.625rem', md: '2.25rem' },
-              lineHeight: 1.2,
-              color: WHITE,
-            }}
-          >
-            Real Intent. Real Results.
-          </Box>
-          <Box
-            component='p'
-            sx={{ m: 0, fontSize: '1rem', lineHeight: 1.6, color: INK_MUTED }}
-          >
-            Tell us where you&apos;re licensed, and we will email you an invite.
-          </Box>
-        </Box>
-        <CaptureForm sx={{ mx: 0, mb: 0, maxWidth: { md: 460 } }} />
-      </Box>
+// Footer link columns. Every entry is a real route or an in-page section.
+// The footer's own email box is the "Get access" path, so it isn't a link.
+const FOOTER_COLUMNS = [
+  {
+    label: '01 / Leads',
+    links: [
+      { text: 'How it works', href: '#how-it-works' },
+      { text: 'Fresh leads', href: '#fresh-leads' },
+      { text: 'Aged leads', href: '#aged-leads' },
+      { text: 'Lead rules', href: '#rules' },
+    ],
+  },
+  {
+    label: '02 / Agents',
+    links: [
+      { text: 'Sign in', to: '/login' },
+      { text: 'Forgot password', to: '/forgot-password' },
+    ],
+  },
+  {
+    label: '03 / Legal',
+    links: [
+      { text: 'Terms of service', to: '/terms-of-service' },
+      { text: 'Privacy policy', to: '/privacy-policy' },
+    ],
+  },
+];
+
+const footerLinkSx = {
+  color: INK_BODY,
+  textDecoration: 'none',
+  textUnderlineOffset: '3px',
+  '&:hover': { color: ON_INK, textDecoration: 'underline' },
+};
+
+// A route link or an in-page jump, styled the same.
+function FooterLink({ text, to, href }) {
+  return to ? (
+    <Box component={RouterLink} to={to} sx={footerLinkSx}>
+      {text}
+    </Box>
+  ) : (
+    <Box component='a' href={href} sx={footerLinkSx}>
+      {text}
     </Box>
   );
 }
 
+// The page's last word, as one ink footer: the access request leads, the
+// link columns share its grid, and the logo signs off in quiet monochrome.
+// (It replaces a separate closing band, which read as a second footer.)
 function Footer() {
-  const linkSx = {
-    color: INK_MUTED,
-    textDecoration: 'none',
-    '&:hover': { color: WHITE },
-  };
   return (
-    <Box
-      component='footer'
-      sx={{
-        bgcolor: INK,
-        borderTop: `1px solid ${INK_RULE}`,
-        px: { xs: 2, sm: 3 },
-        py: 3,
-        fontSize: '0.8125rem',
-        color: INK_MUTED,
-      }}
-    >
+    <Box component='footer' sx={{ bgcolor: INK, color: ON_INK }}>
+      {/* Same 1200 column as the hero: 1248 including the side padding. */}
       <Box
         sx={{
-          maxWidth: 1200,
+          boxSizing: 'border-box',
+          maxWidth: 1248,
           mx: 'auto',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 2,
+          px: { xs: 2, sm: 3 },
+          pt: { xs: 7, md: 10 },
+          pb: 3,
         }}
       >
-        <span>© {new Date().getFullYear()} Final Expense Digital, LLC</span>
-        <Box sx={{ display: 'flex', gap: 2.5 }}>
-          <Box component={RouterLink} to='/terms-of-service' sx={linkSx}>
-            Terms
+        <Box
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: {
+              xs: 'minmax(0, 1fr) minmax(0, 1fr)',
+              md: 'minmax(0, 1.8fr) repeat(3, minmax(0, 1fr))',
+            },
+            columnGap: { xs: 3, md: 4 },
+            rowGap: { xs: 5, md: 4 },
+          }}
+        >
+          <Box sx={{ gridColumn: { xs: '1 / -1', md: 'auto' }, pr: { md: 4 } }}>
+            <Box
+              component='h2'
+              sx={{
+                m: 0,
+                mb: 1,
+                fontFamily: SERIF,
+                fontWeight: 700,
+                fontSize: { xs: '1.625rem', md: '2.25rem' },
+                lineHeight: 1.2,
+                color: ON_INK,
+              }}
+            >
+              <Box component='span' sx={{ display: { md: 'block' } }}>
+                Real Intent.
+              </Box>{' '}
+              Real Results.
+            </Box>
+            <Box
+              component='p'
+              sx={{
+                m: 0,
+                mb: 3,
+                fontSize: '1rem',
+                lineHeight: 1.6,
+                color: INK_MUTED,
+              }}
+            >
+              Tell us where you&apos;re licensed, and we will email you an
+              invite.
+            </Box>
+            <CaptureForm sx={{ mx: 0, mb: 0, maxWidth: 460 }} />
           </Box>
-          <Box component={RouterLink} to='/privacy-policy' sx={linkSx}>
-            Privacy
+
+          {FOOTER_COLUMNS.map((column) => (
+            <Box component='nav' key={column.label} aria-label={column.label}>
+              <Box
+                sx={{
+                  fontFamily: MONO,
+                  fontSize: '0.6875rem',
+                  letterSpacing: '0.04em',
+                  textTransform: 'uppercase',
+                  color: INK_MUTED,
+                  pb: 1.5,
+                  mb: 2,
+                  borderBottom: `1px solid ${INK_RULE}`,
+                }}
+              >
+                {column.label}
+              </Box>
+              <Box
+                component='ul'
+                sx={{
+                  listStyle: 'none',
+                  m: 0,
+                  p: 0,
+                  display: 'grid',
+                  gap: 1.25,
+                  fontSize: '0.9375rem',
+                }}
+              >
+                {column.links.map((link) => (
+                  <li key={link.text}>
+                    <FooterLink {...link} />
+                  </li>
+                ))}
+              </Box>
+            </Box>
+          ))}
+        </Box>
+
+        {/* The sign-off: the white logo, sunk into the ink so it reads as
+            a watermark rather than a second headline. */}
+        <Box
+          component='img'
+          src='/fexdigital-logo-white.svg'
+          alt={BRAND}
+          width={565}
+          height={155}
+          sx={{
+            display: 'block',
+            width: '100%',
+            height: 'auto',
+            opacity: 0.12,
+            mt: { xs: 7, md: 10 },
+            mb: { xs: 4, md: 5 },
+          }}
+        />
+
+        <Box
+          sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 2,
+            pt: 2.5,
+            borderTop: `1px solid ${INK_RULE}`,
+            fontFamily: MONO,
+            fontSize: '0.75rem',
+            color: INK_MUTED,
+          }}
+        >
+          <span>© {new Date().getFullYear()} Final Expense Digital, LLC</span>
+          {/* Browsers scroll to the top for "#top" without a target. */}
+          <Box
+            component='a'
+            href='#top'
+            sx={{
+              color: INK_MUTED,
+              textDecoration: 'none',
+              '&:hover': { color: ON_INK },
+            }}
+          >
+            Back to top ↑
           </Box>
         </Box>
       </Box>
@@ -645,7 +756,6 @@ export default function Landing() {
       <FreshLeadSections />
       <AgedLeadSections />
       <LeadRules />
-      <ClosingCta />
 
       <Footer />
     </Box>
