@@ -5,6 +5,7 @@
 
 const BLUE = '#233dff';
 const NAVY = '#050a30';
+const CYCLE = '1.2s'; // one full loop of the tiles + rule
 
 const css = `
 .fex-loader {
@@ -28,10 +29,10 @@ const css = `
 .fex-loader__tile {
   transform-box: fill-box;
   transform-origin: center;
-  animation: fex-loader-tile 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  animation: fex-loader-tile ${CYCLE} cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 .fex-loader__tile--navy { --fex-from: translate(-3px, 9px); }
-.fex-loader__tile--blue { --fex-from: translate(3px, -9px); animation-delay: 0.16s; }
+.fex-loader__tile--blue { --fex-from: translate(3px, -9px); animation-delay: 0.08s; }
 .fex-loader__rule {
   position: relative;
   width: 64px;
@@ -47,7 +48,7 @@ const css = `
   width: 22px;
   height: 1px;
   background: ${BLUE};
-  animation: fex-loader-rule 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  animation: fex-loader-rule ${CYCLE} cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 .fex-loader__sr {
   position: absolute;
