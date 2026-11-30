@@ -335,9 +335,12 @@ const CreateClientDialog = ({
     setForm(initialForm);
   };
 
-  const missingRequired = REQUIRED_CLIENT_FIELDS.filter((key) =>
-    isEmpty(form[key]),
-  );
+  // a new sale with no lead to link must say where it came from; a converted
+  // lead already carries its brand or vendor
+  const missingRequired = [
+    ...REQUIRED_CLIENT_FIELDS,
+    ...(lead ? [] : ['source']),
+  ].filter((key) => isEmpty(form[key]));
 
   useEffect(() => {
     setDisabled(missingRequired.length > 0 || emailError);
@@ -449,6 +452,7 @@ const CreateClientDialog = ({
                   label='Lead Source'
                   value={form.source}
                   onChange={handleChange}
+                  required
                   fullWidth
                   sx={REQUIRED_INPUT_SX}
                 >

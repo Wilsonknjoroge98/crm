@@ -30,7 +30,14 @@ test('a brand option sets the brand and clears the vendor, and back', () => {
   assert.deepEqual(sourceFields('v-ref'), { brand: null, lead_vendor_id: 'v-ref' });
   assert.equal(sourceValue({ brand: 'keyley', lead_vendor_id: null }), 'brand:keyley');
   assert.equal(sourceValue({ brand: null, lead_vendor_id: 'v-ref' }), 'v-ref');
-  assert.equal(DEFAULT_SOURCE, 'brand:gsq');
+});
+
+test('a hand-keyed record starts with no Lead Source, not GSQ', () => {
+  assert.equal(DEFAULT_SOURCE, '');
+  assert.deepEqual(sourceFields(DEFAULT_SOURCE), {
+    brand: null,
+    lead_vendor_id: null,
+  });
 });
 
 test('house leads are the ones with a known brand', () => {

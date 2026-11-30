@@ -32,8 +32,9 @@ export const sourceOptions = (leadVendors = []) => [
     .map(({ id, name }) => ({ value: id, label: name })),
 ];
 
-// Hand-keyed records default to GSQ, as they did when it was a vendor.
-export const DEFAULT_SOURCE = `${BRAND_PREFIX}gsq`;
+// Hand-keyed records start with no Lead Source, so the agent picks one. They
+// used to default to GSQ, which tagged agents' own books as house leads.
+export const DEFAULT_SOURCE = '';
 
 // The dropdown value for a lead or client form's brand / lead_vendor_id.
 export const sourceValue = ({ brand, lead_vendor_id: leadVendorId } = {}) =>
