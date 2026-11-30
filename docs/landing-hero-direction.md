@@ -39,8 +39,9 @@ a marked selection and a clear human reason. A dashed hairline leads to a
 single FEX delivery slip. Ink, slate, hairlines and the existing local type
 make it part of this page rather than a new visual identity.
 
-- No device bezel, date, giant time, fake Call now button, dashboard collage,
-  glowing background or looping motion.
+- No device bezel, date, giant time, fake Call now button, dashboard collage
+  or glowing background. The only motion is the connector's travelling
+  packets (below); nothing else loops, pulses or animates.
 - The example's $25,000 coverage, $68 monthly premium and legacy reason come
   from the existing fictional Website-lead
   illustrations. They are not current rates or an issued policy.
@@ -51,12 +52,27 @@ make it part of this page rather than a new visual identity.
   object rather than scaling down the desktop arrangement. Hide the secondary
   carrier descriptor, retain purpose, premium, coverage and phone-verification detail.
   Dock the smaller receiving slip beneath them. The scene is 286px high.
-- The connector is a single 1px, square-capped dashed hairline in solid
-  slate, with one even 4/4 rhythm from the quote to the receiving slip: the
-  quote's details in transit. Keep it one path at full opacity. Sub-pixel
-  widths, transparency, round caps and overlaid strokes all soften it. It is
-  static, with no trace, loop or pulse. Both motion preferences show the
-  complete art.
+- The connector is a circuit-style trace showing the quote's details in
+  transit, in the spirit of Telnyx's engineered, thin-edged objects:
+  - **Route:** across from the quote, one 12px rounded corner, then down
+    into the receiving slip. It is a deliberate route, not a loose arc.
+  - **Stroke:** a 1px, square-capped dashed hairline in solid slate with an
+    even 4/4 rhythm, at full opacity. Sub-pixel widths, transparency, round
+    caps and colour fades along the line all soften it.
+  - **Ends:** a hollow port ring on the quote's edge and a small socket pad
+    on the slip's top edge, so the trace visibly plugs in at both ends.
+  - **Payload:** `$68/mo` and `legacy` ride the vertical run as small mono
+    chips that break the dashes: the premium and the reason, travelling.
+    Where the column is too narrow for the quote edge to clear them, they
+    hang beside the line as tags.
+  - **Packets:** short 1.5px ink segments travel the trace from port to
+    socket on a slow 5s linear loop. This overrides the original
+    static-only rule (changed 2026-11-28). With `prefers-reduced-motion`
+    the packets park on the vertical run, still showing direction, and
+    nothing moves. The trace, and its motion, is hidden on compact columns.
+  - **Geometry:** the SVG is drawn 1:1 in pixels and pinned to the right
+    edge (`xMaxYMin slice`) so it meets the right-anchored slip at every
+    width. The port and socket are children of the cards they sit on.
 
 ## Scope
 

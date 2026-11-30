@@ -64,7 +64,7 @@ def check_viewport(browser, origin, width, reduced, screenshots):
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     page.goto(origin + "/")
-    expect(page.locator("h1")).to_have_text("Real Intent. Real Results.")
+    expect(page.locator("h1")).to_have_text("Know more. Before you call.")
     page.evaluate("document.fonts.ready")
     figure = page.locator("figure.fex-handoff")
     expect(figure).to_be_visible()
@@ -82,8 +82,8 @@ def check_viewport(browser, origin, width, reduced, screenshots):
     scene_height = page.locator(".fex-handoff__scene").bounding_box()["height"]
     if width <= 450:
         assert scene_height <= 286, f"Mobile artwork too tall: {scene_height}"
-    assert page.locator(".fex-handoff__thread path").count() == 1, (
-        "One connector path: overlaid strokes blur the dash pattern"
+    assert page.locator(".fex-handoff__thread path").count() == 2, (
+        "One dashed trace plus one packet layer; more overlaid strokes blur it"
     )
     connector = page.locator(".fex-handoff__thread-path").evaluate("""el => ({
         width: parseFloat(getComputedStyle(el).strokeWidth),
@@ -97,9 +97,35 @@ def check_viewport(browser, origin, width, reduced, screenshots):
     assert connector["cap"] == "butt", "Square dash ends stay sharp"
     assert connector["vector"] == "non-scaling-stroke"
     assert connector["opacity"] == "1", "Solid colour: opacity softens a hairline"
-    assert figure.evaluate("el => el.getAnimations({subtree: true}).length") == 0, (
-        "The handoff is a complete, static composition in both motion preferences"
+
+    # The trace hides on compact columns (a container query, not a viewport
+    # width), so ask the page rather than inferring it from the viewport.
+    shown = page.locator(".fex-handoff__thread").evaluate(
+        "el => getComputedStyle(el).display !== 'none'"
     )
+    if shown:
+        # The trace plugs in: the port sits on the horizontal run and the
+        # socket under the vertical run, at every width the trace is shown.
+        fit = page.evaluate("""() => {
+          const mid = s => { const r = document.querySelector(s).getBoundingClientRect();
+                             return [r.left + r.width / 2, r.top + r.height / 2]; };
+          const m = document.querySelector('.fex-handoff__thread-path').getScreenCTM();
+          const at = (x, y) => new DOMPoint(x, y).matrixTransform(m);
+          const port = mid('.fex-handoff__port'), socket = mid('.fex-handoff__socket');
+          return {portDy: Math.abs(port[1] - at(300, 150).y),
+                  socketDx: Math.abs(socket[0] - at(438, 250).x)};
+        }""")
+        assert fit["portDy"] <= 1, f"Port is off the trace: {fit}"
+        assert fit["socketDx"] <= 2, f"Socket is off the trace: {fit}"
+
+    # Packets travel the trace, and only the trace; with reduced motion they
+    # park in place and nothing in the art moves.
+    animated = figure.evaluate("""el => el.getAnimations({subtree: true})
+        .map(a => a.effect.target.getAttribute('class'))""")
+    if reduced or not shown:
+        assert animated == [], f"Nothing may move here: {animated}"
+    else:
+        assert animated == ["fex-handoff__thread-packet"], animated
 
     if screenshots and width in (320, 390, 1024, 1440) and not reduced:
         page.locator("h1").scroll_into_view_if_needed()
