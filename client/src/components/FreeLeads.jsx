@@ -29,6 +29,12 @@ import { enqueueSnackbar } from 'notistack';
 
 import { getAgents, getFreeLeads, giveFreeLeads } from '../utils/query';
 import {
+  DEFAULT_REASON,
+  OTHER,
+  REASONS,
+  reasonText,
+} from '../utils/freeLeads';
+import {
   SNACKBAR_ERROR_OPTIONS,
   SNACKBAR_SUCCESS_OPTIONS,
 } from '../utils/constants';
@@ -47,17 +53,13 @@ const LEAD_TYPES = {
 };
 
 // Pick one, like the Producer Page bio presets; Other takes typed text.
-// No Refund reason: a refund replaces a lead the agent paid for, so it
-// is not a free lead. It goes through the Refunds tab, which checks that
-// the lead is eligible and records it on the lead.
-const REASONS = ['Reviews', 'Promotions', 'Unused Discount'];
-const OTHER = 'Other';
+// The codes and labels live in utils/freeLeads.js.
 
 const EMPTY_FORM = {
   agent: null,
   leadType: 'gsq_verified',
   quantity: '',
-  reasonChoice: REASONS[0],
+  reasonChoice: DEFAULT_REASON,
   otherReason: '',
 };
 
@@ -119,15 +121,16 @@ const FreeLeads = () => {
     setForm((prev) => ({ ...prev, [field]: value }));
 
   const quantity = Number(form.quantity);
-  const reason =
-    form.reasonChoice === OTHER ? form.otherReason.trim() : form.reasonChoice;
+  const reasonNote = form.reasonChoice === OTHER ? form.otherReason.trim() : '';
+  const reason = reasonText(form.reasonChoice, reasonNote);
   const isValid =
     Boolean(form.agent?.email) &&
     Number.isInteger(quantity) &&
     quantity >= 1 &&
     quantity <= 100 &&
-    reason.length >= 1 &&
-    reason.length <= 500;
+    Boolean(REASONS[form.reasonChoice]) &&
+    (form.reasonChoice !== OTHER ||
+      (reasonNote.length >= 1 && reasonNote.length <= 500));
   const name = form.agent ? fullName(form.agent) : '';
   const what = describe({ quantity, leadType: form.leadType });
 
@@ -165,7 +168,8 @@ const FreeLeads = () => {
       agentName: name,
       leadType: form.leadType,
       quantity,
-      reason,
+      reason: form.reasonChoice,
+      ...(form.reasonChoice === OTHER && { reasonNote }),
     };
     setPending(freeLeads);
     send(freeLeads);
@@ -262,13 +266,13 @@ const FreeLeads = () => {
               value={form.reasonChoice}
               onChange={(e) => set('reasonChoice')(e.target.value)}
             >
-              {[...REASONS, OTHER].map((choice) => (
+              {Object.entries(REASONS).map(([code, label]) => (
                 <FormControlLabel
-                  key={choice}
-                  value={choice}
+                  key={code}
+                  value={code}
                   control={<Radio size='small' />}
                   sx={{ mr: 0 }}
-                  label={<Typography variant='body2'>{choice}</Typography>}
+                  label={<Typography variant='body2'>{label}</Typography>}
                 />
               ))}
             </RadioGroup>
@@ -369,7 +373,9 @@ const FreeLeads = () => {
                     </Box>{' '}
                     {LEAD_TYPES[row.lead_type] || row.lead_type}
                   </TableCell>
-                  <TableCell sx={{ maxWidth: 260 }}>{row.reason}</TableCell>
+                  <TableCell sx={{ maxWidth: 260 }}>
+                    {reasonText(row.reason, row.reason_note)}
+                  </TableCell>
                   <TableCell>
                     {row.given_by_agent
                       ? fullName(row.given_by_agent)

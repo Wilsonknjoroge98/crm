@@ -23,7 +23,18 @@ create table public.free_leads (
       'gsq_verified', 'gsq_unverified', 'keyley_verified', 'gsq_instant_form', 'gsq_live_transfer'
     )),
   quantity int not null check (quantity between 1 and 100),
-  reason text not null check (length(trim(reason)) between 1 and 500),
+  -- a fixed lowercase code so the column never drifts; the page shows the
+  -- labels. keep in step with REASONS in server/functions/endpoints/
+  -- free_leads.js and client/src/utils/freeLeads.js
+  reason text not null
+    constraint free_leads_reason_check
+    check (reason in ('reviews', 'promotions', 'unused_discount', 'other')),
+  -- the typed text, only for 'other'
+  reason_note text,
+  constraint free_leads_reason_note_check check (
+    (reason = 'other') =
+      (reason_note is not null and length(trim(reason_note)) between 1 and 500)
+  ),
   given_by uuid references public.agents (id)
 );
 

@@ -54,6 +54,14 @@ const LEAD_TYPES = {
   },
 };
 
+// why the leads were given, saved as a fixed lowercase code so the column
+// never drifts ('Reviews' vs 'reviews' vs 'Review'). The page shows the
+// labels. 'other' carries the typed text in reasonNote (reason_note).
+// Keep in step with REASONS in client/src/utils/freeLeads.js and the
+// free_leads_reason_check in server/sql/add_free_leads.sql.
+const REASONS = ['reviews', 'promotions', 'unused_discount', 'other'];
+const OTHER = 'other';
+
 // GSQ Firestore collection holding one marker per giving, keyed by its id
 const MARKER_COLLECTION = 'free_leads';
 
@@ -67,7 +75,8 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const LIST_FIELDS =
-  'id,created_at,agent_id,agent_email,lead_type,quantity,reason,given_by,' +
+  'id,created_at,agent_id,agent_email,lead_type,quantity,reason,reason_note,' +
+  'given_by,' +
   'agent:agents!free_leads_agent_id_fkey(first_name,last_name,email),' +
   'given_by_agent:agents!free_leads_given_by_fkey(first_name,last_name,email)';
 
@@ -83,7 +92,14 @@ const requireAdmin = (req, res, next) =>
     : res.status(403).json({ error: 'Forbidden' });
 
 // Returns an error message, or null when the body is valid.
-const validate = ({ id, agentId, leadType, quantity, reason } = {}) => {
+const validate = ({
+  id,
+  agentId,
+  leadType,
+  quantity,
+  reason,
+  reasonNote,
+} = {}) => {
   if (typeof id !== 'string' || !UUID_RE.test(id)) {
     return 'Missing id; reload the page and try again';
   }
@@ -94,9 +110,13 @@ const validate = ({ id, agentId, leadType, quantity, reason } = {}) => {
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
     return 'How many must be a whole number from 1 to 100';
   }
-  const trimmed = typeof reason === 'string' ? reason.trim() : '';
-  if (trimmed.length < 1 || trimmed.length > 500) {
-    return 'A reason of 1 to 500 characters is required';
+  if (!REASONS.includes(reason)) return 'Pick a reason';
+  const note = typeof reasonNote === 'string' ? reasonNote.trim() : '';
+  if (reason === OTHER && (note.length < 1 || note.length > 500)) {
+    return 'Other needs a reason of 1 to 500 characters';
+  }
+  if (reason !== OTHER && note) {
+    return 'Only Other takes a typed reason';
   }
   return null;
 };
@@ -125,8 +145,8 @@ const createFreeLeadsRouter = ({
   router.post('/', requireAdmin, async (req, res) => {
     const invalid = validate(req.body);
     if (invalid) return res.status(400).json({ error: invalid });
-    const { id, agentId, leadType, quantity } = req.body;
-    const reason = req.body.reason.trim();
+    const { id, agentId, leadType, quantity, reason } = req.body;
+    const reasonNote = reason === OTHER ? req.body.reasonNote.trim() : null;
     const type = LEAD_TYPES[leadType];
 
     const { data: agent, error: agentError } = await supabase
@@ -151,6 +171,7 @@ const createFreeLeadsRouter = ({
       leadType,
       quantity,
       reason,
+      reasonNote,
       givenBy: req.agent?.id ?? null,
     };
 
@@ -216,6 +237,7 @@ const createFreeLeadsRouter = ({
           lead_type: freeLeads.leadType,
           quantity: freeLeads.quantity,
           reason: freeLeads.reason,
+          reason_note: freeLeads.reasonNote,
           given_by: freeLeads.givenBy,
         },
         { onConflict: 'id' },

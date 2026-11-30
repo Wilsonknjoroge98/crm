@@ -104,7 +104,8 @@ const body = (overrides = {}) => ({
   agentId: AGENT_ID,
   leadType: 'gsq_verified',
   quantity: 2,
-  reason: '  2 leads over age 85  ',
+  reason: 'other',
+  reasonNote: '  2 leads over age 85  ',
   ...overrides,
 });
 
@@ -142,9 +143,15 @@ describe('POST /free-leads', () => {
     ['quantity 101', { quantity: 101 }],
     ['quantity a fraction', { quantity: 1.5 }],
     ['quantity a string', { quantity: '2' }],
-    ['reason blank', { reason: '   ' }],
     ['reason missing', { reason: undefined }],
-    ['reason over 500 chars', { reason: 'x'.repeat(501) }],
+    ['reason a label, not a code', { reason: 'Reviews', reasonNote: undefined }],
+    ['reason in capitals', { reason: 'REVIEWS', reasonNote: undefined }],
+    ['reason a near miss', { reason: 'review', reasonNote: undefined }],
+    ['reason free text', { reason: '2 leads over age 85', reasonNote: undefined }],
+    ['other with a blank note', { reasonNote: '   ' }],
+    ['other with no note', { reasonNote: undefined }],
+    ['other note over 500 chars', { reasonNote: 'x'.repeat(501) }],
+    ['a note on a fixed reason', { reason: 'reviews', reasonNote: 'x' }],
   ])('%s is a 400', async (_, overrides) => {
     const res = await post(body(overrides));
     expect(res.status).toBe(400);
@@ -230,7 +237,8 @@ describe('POST /free-leads', () => {
           agentEmail: EMAIL,
           leadType,
           quantity: 3,
-          reason: '2 leads over age 85',
+          reason: 'other',
+          reasonNote: '2 leads over age 85',
           givenBy: ADMIN_ID,
           createdAt: FieldValue.serverTimestamp(),
         },
@@ -245,9 +253,25 @@ describe('POST /free-leads', () => {
           agent_email: EMAIL,
           lead_type: leadType,
           quantity: 3,
-          reason: '2 leads over age 85',
+          reason: 'other',
+          reason_note: '2 leads over age 85',
           given_by: ADMIN_ID,
         },
+        { onConflict: 'id' },
+      );
+    },
+  );
+
+  test.each(['reviews', 'promotions', 'unused_discount'])(
+    '%s is saved as that exact code with no note',
+    async (reason) => {
+      const res = await post(body({ reason, reasonNote: undefined }));
+      expect(res.status).toBe(201);
+      expect(
+        createFirestore.creates[`free_leads/${FREE_LEADS_ID}`][0],
+      ).toMatchObject({ reason, reasonNote: null });
+      expect(supabase.queries[1].upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ reason, reason_note: null }),
         { onConflict: 'id' },
       );
     },
