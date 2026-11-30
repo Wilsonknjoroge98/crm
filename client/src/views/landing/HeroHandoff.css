@@ -25,22 +25,85 @@
   height: 100%;
   pointer-events: none;
 }
-.fex-handoff__thread-base,
-.fex-handoff__thread-join {
-  stroke: var(--handoff-slate);
-  stroke-width: 0.75;
-  stroke-linecap: round;
+.fex-handoff__thread-path,
+.fex-handoff__thread-packet {
+  /* Crispness comes from whole device pixels of solid colour and square
+     ends: sub-pixel widths, opacity and round caps antialias into grey. */
+  stroke-linecap: butt;
   vector-effect: non-scaling-stroke;
-  opacity: 0.45;
+  shape-rendering: geometricPrecision;
 }
-.fex-handoff__thread-base {
-  stroke-dasharray: 2 5;
+.fex-handoff__thread-path {
+  stroke: var(--handoff-slate);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
 }
-.fex-handoff__thread-join {
-  /* Normalised to 100: a gap for 65, then a continuous final 35.
-     This is a static material detail, never a moving/pulsing signal. */
-  stroke-dasharray: 35 65;
-  stroke-dashoffset: 35;
+.fex-handoff__thread-packet {
+  /* Normalised to 100 by pathLength: a 2-unit (~9px) packet every 50
+     units, so one or two are on the visible run at any moment. */
+  stroke: var(--handoff-ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 48;
+  animation: fex-handoff-transit 5s linear infinite;
+}
+@keyframes fex-handoff-transit {
+  to {
+    stroke-dashoffset: -50;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fex-handoff__thread-packet {
+    /* Parked on the vertical run below the chip, clear of the corner:
+       still reads as direction, never moves. */
+    animation: none;
+    stroke-dasharray: 0 85 2 5 2 6;
+  }
+}
+
+/* Port on the quote's edge, socket on the slip: the trace plugs in. */
+.fex-handoff__port,
+.fex-handoff__socket {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.fex-handoff__port {
+  /* Folio coordinates: on the right edge, level with the trace. */
+  top: 96.5px;
+  left: 278px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--handoff-slate);
+  border-radius: 50%;
+  background: var(--handoff-paper);
+  z-index: 1;
+}
+.fex-handoff__socket {
+  /* Slip coordinates: on the top edge, under the trace's vertical run. */
+  top: 0;
+  left: 150px;
+  width: 9px;
+  height: 5px;
+  border: 1px solid var(--handoff-slate);
+  border-radius: 1px;
+  background: var(--handoff-paper);
+}
+.fex-handoff__payload {
+  /* A field chip riding the vertical run; it breaks the dashes. */
+  position: absolute;
+  top: 212px;
+  left: calc(100% - 122px);
+  transform: translate(-50%, -50%);
+  padding: 1px 5px;
+  border: 1px solid var(--handoff-rule);
+  border-radius: 2px;
+  background: var(--handoff-paper);
+  color: var(--handoff-slate);
+  font:
+    9px/1.5 'JetBrains Mono',
+    monospace;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .fex-handoff__annotation {
@@ -259,13 +322,23 @@
     max-width: 360px;
   }
 }
+@container (max-width: 480px) {
+  /* The quote edge reaches the trace here: hang the chip beside it as a
+     tag instead of across it, so the quote never covers it. */
+  .fex-handoff__payload {
+    transform: translate(7px, -50%);
+  }
+}
 @container (max-width: 450px) {
   /* Recompose, don't miniaturise: keep the plan and purpose readable,
      drop comparison detail, dock a compact delivery slip at the edge. */
   .fex-handoff__scene {
     height: 286px;
   }
-  .fex-handoff__thread {
+  .fex-handoff__thread,
+  .fex-handoff__port,
+  .fex-handoff__socket,
+  .fex-handoff__payload {
     display: none;
   }
   .fex-handoff__folio {

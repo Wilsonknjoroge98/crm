@@ -10,6 +10,10 @@ import {
 } from './tokens';
 import './HeroHandoff.css';
 
+// In the SVG's pixel space (right edge = 560). The vertical run sits 122px
+// from the scene's right edge, where the socket on the delivery slip is.
+const THREAD = 'M160 150H426a12 12 0 0 1 12 12V312';
+
 /** A fictional, selected Website quote becomes an agent's first conversation.
  * No live activity, interactive controls, or delivery/verification guarantees.
  */
@@ -31,19 +35,27 @@ export default function HeroHandoff() {
       }}
     >
       <div className='fex-handoff__scene' aria-hidden='true'>
-        <svg className='fex-handoff__thread' viewBox='0 0 560 480' fill='none'>
+        {/* Drawn 1:1 in pixels and pinned to the right edge (xMaxYMin
+            slice), so the trace meets the right-anchored delivery slip at
+            every width. It starts under the quote and leaves it at the port. */}
+        <svg
+          className='fex-handoff__thread'
+          viewBox='0 0 560 480'
+          preserveAspectRatio='xMaxYMin slice'
+          fill='none'
+        >
+          {/* A circuit-style trace: across, one rounded corner, down. */}
+          <path className='fex-handoff__thread-path' d={THREAD} />
+          {/* Data packets travelling the trace; parked when motion is reduced. */}
           <path
-            className='fex-handoff__thread-base'
-            d='M332 218c55 0 86 29 86 83'
-          />
-          {/* The last 35% becomes one continuous stroke as it meets
-              the delivery slip: considered intent becomes a connection. */}
-          <path
-            className='fex-handoff__thread-join'
+            className='fex-handoff__thread-packet'
             pathLength='100'
-            d='M332 218c55 0 86 29 86 83'
+            d={THREAD}
           />
         </svg>
+
+        {/* The payload, riding the vertical run of the trace. */}
+        <span className='fex-handoff__payload'>$68/mo</span>
 
         <span className='fex-handoff__annotation fex-handoff__annotation--start'>
           01 / Chosen by your lead
@@ -51,6 +63,8 @@ export default function HeroHandoff() {
 
         <div className='fex-handoff__folio'>
           <div className='fex-handoff__sheet fex-handoff__sheet--back' />
+          {/* Outside the quote so its clip-path can't cut the port in half. */}
+          <span className='fex-handoff__port' />
           <div className='fex-handoff__quote'>
             <div className='fex-handoff__eyebrow'>
               Example lead / quote record
@@ -74,6 +88,7 @@ export default function HeroHandoff() {
         </div>
 
         <div className='fex-handoff__delivery'>
+          <span className='fex-handoff__socket' />
           <div className='fex-handoff__delivery-top'>
             <span className='fex-handoff__mark'>
               <img src='/icon.svg' alt='' />
