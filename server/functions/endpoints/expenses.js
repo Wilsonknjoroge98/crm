@@ -1,11 +1,13 @@
 const express = require('express');
 const logger = require('firebase-functions/logger');
 const { supabaseService } = require('../services/supabase');
+const { requireAdmin } = require('../middleware/requireAdmin');
 
 // eslint-disable-next-line new-cap
 const expensesRouter = express.Router();
 
-expensesRouter.get('/all', async (req, res) => {
+// The business-wide list, writes and deletes back the admin Cash Flow page.
+expensesRouter.get('/all', requireAdmin, async (req, res) => {
   const { startDate, endDate } = req.query;
 
   try {
@@ -104,7 +106,7 @@ expensesRouter.get('/', async (req, res) => {
   }
 });
 
-expensesRouter.post('/', async (req, res) => {
+expensesRouter.post('/', requireAdmin, async (req, res) => {
   const { name, amount, date } = req.body;
 
   if (!name || amount == null || !date) {
@@ -146,7 +148,7 @@ expensesRouter.post('/', async (req, res) => {
   }
 });
 
-expensesRouter.delete('/:id', async (req, res) => {
+expensesRouter.delete('/:id', requireAdmin, async (req, res) => {
   const { id } = req.params;
 
   try {

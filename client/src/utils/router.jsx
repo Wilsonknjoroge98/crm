@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import App from '../App';
 import { MoonLoader } from 'react-spinners';
+import AdminRoute from '../components/AdminRoute';
 
 const Clients = lazy(() => import('../views/Clients'));
 const Policies = lazy(() => import('../views/Policies'));
@@ -444,7 +445,9 @@ const router = createBrowserRouter([
               </div>
             }
           >
-            <CashFlow />
+            <AdminRoute>
+              <CashFlow />
+            </AdminRoute>
           </Suspense>
         ),
       },
