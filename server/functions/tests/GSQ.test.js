@@ -464,6 +464,19 @@ describe('inboundGSQ instant form payload', () => {
     expect(mockGetHyrosSource).not.toHaveBeenCalled();
   });
 
+  test('stores the instant_form_leads doc id as gsq_id', async () => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    mockTables(insert);
+
+    const res = makeResponse();
+    await inboundGSQ(makeInstantFormRequest({ gsqId: 'if-doc-1' }), res);
+
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ gsq_id: 'if-doc-1', gsq_instant_form: true }),
+    );
+  });
+
   // The 11/18 prefill form: Meta prefills gender, date of birth and state,
   // and asks no tobacco question. gsq sends dob and sex top-level.
   test('stores the prefill form\'s dob and sex, smoker unknown', async () => {

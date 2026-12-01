@@ -255,7 +255,9 @@ const inboundGSQ = async (req, res) => {
       weight_lbs: lead.weight ? parseInt(lead.weight) : null,
       agent_id: agentId,
       gsq_source: hyrosSource,
-      gsq_id: lead.gsqId,
+      // the gsq lead doc id: the funnel session, Keyley's session, or the
+      // instant_form_leads doc
+      gsq_id: lead.gsqId || null,
       gsq_instant_form: isInstantForm,
       gsq_segment: segment,
       // house leads have a brand instead of a lead vendor (leads_source_check)
@@ -266,8 +268,7 @@ const inboundGSQ = async (req, res) => {
 
     // only these four answers get typed columns; everything else (age,
     // coverage, urgency, and any question we don't know) goes to raw_fields
-    // under its canonical key. gsq_id stays null, there's no gsq session
-    // behind a meta lead
+    // under its canonical key
     const { tobacco, availability, why, sex, ...rawFields } =
       canonicalizeFormFields(lead.fields);
     const instantFormColumns = isInstantForm
@@ -280,7 +281,6 @@ const inboundGSQ = async (req, res) => {
           // overwrite it with null when the form has no sex question.
           sex: payload.sex ?? sex ?? null,
           gsq_source: lead.adName ?? null,
-          gsq_id: null,
           raw_fields: rawFields,
         }
       : {};

@@ -11,19 +11,21 @@ const EXCLUDED_AGENT_IDS = new Set([
 
 // The leaderboard ranks sales on leads we delivered, not an agent's whole
 // book. A lead we delivered came in through gsq's inbound lead endpoint
-// (integrations/GSQ.js): a Website or Keyley lead carries its gsq_id, and an
-// Instant Form lead has no gsq session but always lands its form answers in
-// raw_fields. A lead an agent typed in (New Lead, Create Client, bulk
-// upload) sets neither, even when its Lead Source says GSQ, so a book of
-// other vendors' sales logged in one sitting no longer tops the board.
+// (integrations/GSQ.js), which stamps the gsq lead doc id on every Website,
+// Keyley and Instant Form lead. Instant Form leads from before gsq sent that
+// id are caught by gsq_instant_form until
+// scripts/backfillInstantFormGsqIds.js fills them in. A lead an agent typed
+// in (New Lead, Create Client, bulk upload) sets neither, even when its Lead
+// Source says GSQ, so a book of other vendors' sales logged in one sitting
+// no longer tops the board.
 const isDeliveredLead = (lead) =>
-  Boolean(lead) && (Boolean(lead.gsq_id) || lead.raw_fields != null);
+  Boolean(lead?.gsq_id || lead?.gsq_instant_form);
 
 // clients has two foreign keys to leads, so the join names the one it uses.
 const LEADERBOARD_CLIENT_FIELDS =
   'id, monthly_premium, ' +
   'agent_clients!agent_clients_client_id_fkey!inner(agent_id), ' +
-  'lead:leads!clients_lead_id_fkey(gsq_id, raw_fields)';
+  'lead:leads!clients_lead_id_fkey(gsq_id, gsq_instant_form)';
 
 const createLeaderboardRouter = ({ supabase = supabaseService } = {}) => {
   // eslint-disable-next-line new-cap

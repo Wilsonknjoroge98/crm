@@ -68,14 +68,15 @@ const makeApp = (supabase) => {
 };
 
 describe('isDeliveredLead', () => {
-  test('Website and Keyley leads carry a gsq_id', () => {
-    expect(isDeliveredLead({ gsq_id: 'abc', raw_fields: null })).toBe(true);
+  test('Website, Keyley and Instant Form leads carry a gsq_id', () => {
+    expect(isDeliveredLead({ gsq_id: 'abc', gsq_instant_form: false })).toBe(true);
+    expect(isDeliveredLead({ gsq_id: 'if-1', gsq_instant_form: true })).toBe(true);
   });
-  test('Instant Form leads carry raw_fields, even an empty object', () => {
-    expect(isDeliveredLead({ gsq_id: null, raw_fields: {} })).toBe(true);
+  test('Instant Form leads from before gsq sent an id still count', () => {
+    expect(isDeliveredLead({ gsq_id: null, gsq_instant_form: true })).toBe(true);
   });
   test('hand-keyed leads, GSQ-labelled or not, are not delivered', () => {
-    expect(isDeliveredLead({ gsq_id: null, raw_fields: null })).toBe(false);
+    expect(isDeliveredLead({ gsq_id: null, gsq_instant_form: false })).toBe(false);
     expect(isDeliveredLead(null)).toBe(false);
     expect(isDeliveredLead(undefined)).toBe(false);
   });
@@ -85,12 +86,12 @@ describe('GET /leaderboard', () => {
   test('ranks only sales on leads we delivered', async () => {
     const supabase = makeSupabase([
       [
-        sale('c1', 'a1', 100, { gsq_id: 'g1', raw_fields: null }),
-        sale('c2', 'a1', 50, { gsq_id: null, raw_fields: { age: '67' } }),
+        sale('c1', 'a1', 100, { gsq_id: 'g1', gsq_instant_form: false }),
+        sale('c2', 'a1', 50, { gsq_id: null, gsq_instant_form: true }),
         // Benito's book: other vendors' leads and one hand-keyed as GSQ
-        sale('c3', 'a2', 300, { gsq_id: null, raw_fields: null }),
-        sale('c4', 'a2', 300, { gsq_id: null, raw_fields: null }),
-        sale('c5', 'a2', 10, { gsq_id: 'g5', raw_fields: null }),
+        sale('c3', 'a2', 300, { gsq_id: null, gsq_instant_form: false }),
+        sale('c4', 'a2', 300, { gsq_id: null, gsq_instant_form: false }),
+        sale('c5', 'a2', 10, { gsq_id: 'g5', gsq_instant_form: false }),
         sale('c6', 'a2', 999, null),
       ],
     ]);
@@ -103,13 +104,13 @@ describe('GET /leaderboard', () => {
       { name: 'Benito Pagani', count: 1, premiumAmount: 120 },
     ]);
     expect(supabase.calls.select[0]).toMatch(
-      /leads!clients_lead_id_fkey\(gsq_id, raw_fields\)/,
+      /leads!clients_lead_id_fkey\(gsq_id, gsq_instant_form\)/,
     );
   });
 
   test('drops an agent whose only sales are self-entered', async () => {
     const supabase = makeSupabase([
-      [sale('c1', 'a2', 300, { gsq_id: null, raw_fields: null })],
+      [sale('c1', 'a2', 300, { gsq_id: null, gsq_instant_form: false })],
     ]);
     const res = await request(makeApp(supabase)).get('/leaderboard');
     expect(res.body).toEqual([]);
@@ -117,11 +118,11 @@ describe('GET /leaderboard', () => {
 
   test('reads every page and applies the date range to each', async () => {
     const full = Array.from({ length: 1000 }, (_, i) =>
-      sale(`c${i}`, 'a1', 1, { gsq_id: `g${i}`, raw_fields: null }),
+      sale(`c${i}`, 'a1', 1, { gsq_id: `g${i}`, gsq_instant_form: false }),
     );
     const supabase = makeSupabase([
       full,
-      [sale('last', 'a1', 1, { gsq_id: 'gl', raw_fields: null })],
+      [sale('last', 'a1', 1, { gsq_id: 'gl', gsq_instant_form: false })],
     ]);
 
     const res = await request(makeApp(supabase)).get(
