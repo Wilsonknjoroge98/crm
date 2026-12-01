@@ -45,12 +45,12 @@ import {
   BORDER,
   MONO,
   MarketplaceHeader,
+  MarketplacePage,
   OrderLines,
   SummaryRow,
   formatMoney,
   labelSx,
 } from './ui.jsx';
-import PageContainer from '../../components/PageContainer';
 
 const RESERVATION_SECONDS = 10 * 60;
 
@@ -633,7 +633,7 @@ export default function Checkout() {
   const leadCount = linesCount(items);
 
   return (
-    <PageContainer>
+    <MarketplacePage>
       <Stack spacing={2.5}>
         <MarketplaceHeader
           title='Checkout'
@@ -671,6 +671,6 @@ export default function Checkout() {
           />
         </CheckoutElementsProvider>
       </Stack>
-    </PageContainer>
+    </MarketplacePage>
   );
 }

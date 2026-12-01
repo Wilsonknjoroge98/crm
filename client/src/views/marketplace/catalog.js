@@ -4,10 +4,11 @@ export const LEAD_PRODUCTS = [
   {
     id: 'website',
     brand: 'GetSeniorQuotes',
-    title: 'Website Leads',
+    title: 'GSQ Website',
     price: 39,
     unit: 'lead',
     description: 'Life insurance inquiries from GetSeniorQuotes.',
+    subtitle: 'High intent leads browsing quotes online',
     cta: 'Order Website Leads',
     featured: true,
     href: 'https://buy.stripe.com/8x24gz9KsgUD9gKeKN6Ri0p',
@@ -15,21 +16,22 @@ export const LEAD_PRODUCTS = [
   {
     id: 'instant',
     brand: 'GetSeniorQuotes',
-    title: 'Instant Form Leads',
+    title: 'GSQ Instant Form',
     price: 25,
     unit: 'lead',
     description: 'GSQ-branded inquiries captured on Meta.',
+    subtitle: 'Inquiries submitted directly on Meta',
     cta: 'Order Instant Form Leads',
     href: 'https://buy.stripe.com/3cIdR92i033NboS4696Ri0A',
   },
   {
     id: 'transfer',
     brand: 'GetSeniorQuotes',
-    title: 'Live Transfers',
+    title: 'GSQ Live Transfers',
     price: 60,
     unit: 'transfer',
-    description:
-      'Inbound calls. Charged when the call lasts 90+ seconds.',
+    description: 'Inbound calls. Charged when the call lasts 90+ seconds.',
+    subtitle: 'Live inbound calls from the GSQ website',
     cta: 'Order Live Transfers',
     href: 'https://buy.stripe.com/dRm00j7CkgUDdx01Y16Ri0b',
   },
@@ -40,6 +42,8 @@ export const LEAD_PRODUCTS = [
     price: null,
     unit: 'lead',
     description: 'Mortgage protection inquiries. Pay per lead.',
+    listTitle: 'Keyley',
+    subtitle: 'High intent mortgage-focused website leads',
     cta: 'Available Dec 7',
     available: false,
     availabilityText: 'Monday, December 7',
@@ -56,6 +60,7 @@ export const SOFTWARE_PRODUCTS = [
     price: 155,
     unit: 'month',
     description: 'A dedicated messaging line for lead follow-up.',
+    subtitle: 'Messaging',
     cta: 'Subscribe to Line',
     href: 'https://buy.stripe.com/eVq7sL8GodIrakO4696Ri0v',
   },
@@ -65,6 +70,7 @@ export const SOFTWARE_PRODUCTS = [
     price: 35,
     unit: 'month',
     description: 'AI follow-up and appointment booking in Sendblue.',
+    subtitle: 'Automation',
     cta: 'Add Bot Automation',
     href: 'https://buy.stripe.com/bJedR97Ck0VF1Oi0TX6Ri0B',
   },
@@ -77,6 +83,24 @@ export const AGED_SEGMENTS = [
   'instant_aged_third',
 ];
 export const BANKED_SEGMENTS = ['banked', 'instant_banked'];
+
+// In-stock inventory, priced per lead inside the inventory browser.
+export const INVENTORY_PRODUCTS = [
+  {
+    id: 'aged',
+    title: 'Aged Leads',
+    subtitle: '31–180 days old',
+    cta: 'Browse Aged Leads',
+    segments: AGED_SEGMENTS,
+  },
+  {
+    id: 'banked',
+    title: 'Banked Leads',
+    subtitle: 'Up to 72 hours old',
+    cta: 'Browse Banked Leads',
+    segments: BANKED_SEGMENTS,
+  },
+];
 
 // Match purchases to the signed-in CRM account, as before. Never generate a
 // checkout href for an unavailable product, even if a URL is added prematurely.

@@ -18,6 +18,7 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import RemoveIcon from '@mui/icons-material/Remove';
 import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
 import QtyInput from './QtyInput.jsx';
+import PageContainer from '../../components/PageContainer';
 import { CART_PATH, SEGMENTS, groupByAge, storePath } from './cartState.js';
 
 export const MONO = '"JetBrains Mono", monospace';
@@ -27,6 +28,9 @@ export const DIVIDER = '#F0F0F0';
 export const INK = '#051118';
 export const SLATE = '#2F4E6F';
 export const GOLD = '#D4AF37';
+// Header row shade in the store's tier tables: the same light grey as the
+// column headers on every DataGrid in the CRM.
+export const HEADER_SHADE = '#FAFAFA';
 
 // Small uppercase label used above values and sections across the CRM.
 export const labelSx = {
@@ -44,6 +48,29 @@ export const formatMoney = (amount) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
+
+// Marketplace content width: what an lg container used to leave inside its
+// padding. Forms, carts and price grids read better capped than stretched.
+export const MARKETPLACE_CONTENT_WIDTH = 1152;
+
+/**
+ * Shell for every Marketplace page. The page itself is the same xl container
+ * as Business and the Leaderboard, so the title lands in the same spot on
+ * every tab; the content under it is capped and stays aligned to the title.
+ * `capped={false}` leaves the width to the page, for the landing page, which
+ * centers its own table under a full-width title row.
+ */
+export function MarketplacePage({ sx, capped = true, children }) {
+  return (
+    <PageContainer width='xl' sx={sx}>
+      {capped ? (
+        <Box sx={{ maxWidth: MARKETPLACE_CONTENT_WIDTH }}>{children}</Box>
+      ) : (
+        children
+      )}
+    </PageContainer>
+  );
+}
 
 /**
  * Page title row, matching the Business tab: serif h4 on the left, actions on
@@ -196,14 +223,27 @@ export function SegmentToggle({ segmentKey, activeCount }) {
  */
 export function LeadTypeChip({ verified, label }) {
   return (
+    <StatusChip
+      label={label || (verified ? 'Text Verified' : 'Unverified')}
+      tone={verified ? 'success' : 'neutral'}
+    />
+  );
+}
+
+/**
+ * The marketplace's small uppercase chip: a muted tint and a hairline
+ * border. Neutral stays grey, since gold is the marketplace's CTA accent
+ * (same grey as the profile's Paused chip).
+ */
+export function StatusChip({ label, tone = 'neutral' }) {
+  const success = tone === 'success';
+  return (
     <Chip
       size='small'
-      label={label || (verified ? 'Text Verified' : 'Unverified')}
+      label={label}
       sx={{
-        // Unverified stays neutral grey: gold is the marketplace's CTA and
-        // "most popular" accent. Same grey as the profile's Paused chip.
-        bgcolor: verified ? '#E6F1EC' : 'background.muted',
-        color: verified ? 'success.main' : 'text.secondary',
+        bgcolor: success ? '#E6F1EC' : 'background.muted',
+        color: success ? 'success.main' : 'text.secondary',
         border: '1px solid',
         borderColor: 'divider',
         textTransform: 'uppercase',

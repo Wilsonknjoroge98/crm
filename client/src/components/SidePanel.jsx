@@ -159,8 +159,8 @@ const SidePanel = () => {
 
   const navItemSx = (isActive, hasPath = true) => ({
     px: 2,
-    py: 0.4,
-    borderRadius: 1,
+    py: 0.6,
+    borderRadius: 1.5,
     cursor: hasPath ? 'pointer' : 'default',
     position: 'relative',
     backgroundColor: isActive ? 'rgba(255,255,255,0.06)' : 'transparent',
@@ -190,7 +190,7 @@ const SidePanel = () => {
   const NavLabel = ({ isActive, children }) => (
     <Typography
       sx={{
-        fontSize: '0.78rem',
+        fontSize: '0.8125rem',
         fontWeight: isActive ? 500 : 400,
         letterSpacing: '0.01em',
         color: isActive ? '#FFFFFF' : 'rgba(255,255,255,0.7)',
@@ -203,12 +203,12 @@ const SidePanel = () => {
   const SectionLabel = ({ children }) => (
     <Typography
       sx={{
-        fontSize: '0.6rem',
+        fontSize: '0.66rem',
         fontWeight: 600,
         letterSpacing: '0.12em',
-        mb: 0.5,
-        px: 1.5,
-        color: 'rgba(255,255,255,0.35)',
+        mb: 0.75,
+        px: 2,
+        color: 'rgba(255,255,255,0.45)',
       }}
     >
       {children}
@@ -252,7 +252,7 @@ const SidePanel = () => {
 
       <Box sx={{ px: 2 }}>
         {isAuthenticated && (
-          <Stack spacing={2}>
+          <Stack spacing={2} sx={{ pb: 3 }}>
             <List disablePadding>
               <SectionLabel>OVERVIEW</SectionLabel>
               <ListItem

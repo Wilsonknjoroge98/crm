@@ -39,12 +39,12 @@ import {
   MONO,
   LeadTypeChip,
   MarketplaceHeader,
+  MarketplacePage,
   QtyStepper,
   SummaryRow,
   formatMoney,
   labelSx,
 } from './ui.jsx';
-import PageContainer from '../../components/PageContainer';
 import PageLoader from '../../components/PageLoader';
 
 const MAX_LEADS_PER_ORDER = 500;
@@ -181,7 +181,7 @@ export default function Cart() {
   const groups = groupByAge(items);
 
   return (
-    <PageContainer>
+    <MarketplacePage>
       <Stack spacing={2.5}>
         <MarketplaceHeader
           subtitle='Review your order before checkout.'
@@ -451,6 +451,6 @@ export default function Cart() {
           </Stack>
         )}
       </Stack>
-    </PageContainer>
+    </MarketplacePage>
   );
 }

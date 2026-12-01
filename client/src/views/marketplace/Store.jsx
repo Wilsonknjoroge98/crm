@@ -42,16 +42,18 @@ import {
 import {
   BORDER,
   DIVIDER,
+  HEADER_SHADE,
   GOLD,
   INK,
   MONO,
   CartButton,
   MarketplaceHeader,
+  MarketplacePage,
+  MARKETPLACE_CONTENT_WIDTH,
   QtyStepper,
   formatMoney,
   labelSx,
 } from './ui.jsx';
-import PageContainer from '../../components/PageContainer';
 import PageLoader from '../../components/PageLoader';
 
 const STATE_ABBR = {
@@ -226,9 +228,6 @@ const typesOf = (segmentKey) =>
   SEGMENT_BY_KEY[segmentKey].verifiedOnly
     ? ['verified']
     : ['verified', 'unverified'];
-
-// Same light grey as the column headers on every DataGrid in the CRM.
-const HEADER_SHADE = '#FAFAFA';
 
 /** One age of one lead type: its price, how many, and the quantity. */
 function AgeCell({ price, count, failed, qty, onChange }) {
@@ -679,8 +678,7 @@ export default function Store() {
   const cartTotal = linesTotal(lines);
 
   return (
-    // Capped at lg (1200px) like the marketplace landing page.
-    <PageContainer sx={{ pb: cartCount > 0 ? 12 : 3 }}>
+    <MarketplacePage sx={{ pb: cartCount > 0 ? 12 : 3 }}>
       <Dialog
         open={showExplainer}
         onClose={handleCloseExplainer}
@@ -854,13 +852,13 @@ export default function Store() {
           }}
         >
           {/* the bar spans the viewport; its contents line up with the page */}
-          <Container maxWidth='lg' sx={{ px: { xs: 2, md: 3 } }}>
+          <Container maxWidth='xl' sx={{ px: { xs: 2, md: 3 } }}>
             <Stack
               direction='row'
               justifyContent='space-between'
               alignItems='center'
               spacing={2}
-              sx={{ py: 1.5 }}
+              sx={{ py: 1.5, maxWidth: MARKETPLACE_CONTENT_WIDTH }}
             >
               <Typography variant='body2' color='text.secondary'>
                 <Box
@@ -902,6 +900,6 @@ export default function Store() {
           </Container>
         </Paper>
       )}
-    </PageContainer>
+    </MarketplacePage>
   );
 }
