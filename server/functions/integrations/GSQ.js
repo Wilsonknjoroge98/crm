@@ -124,6 +124,17 @@ const toText = (value) => {
   return s || null;
 };
 
+// GSQ transports the existing Instant Form audit in camelCase; Supabase
+// uses the provider's snake_case names. Unknown/malformed values stay null,
+// not a fabricated grade or score (in particular, zero is a valid score).
+const parseContactGrade = (value) => {
+  if (typeof value !== 'string') return null;
+  const grade = value.trim().toUpperCase();
+  return /^[A-F]$/.test(grade) ? grade : null;
+};
+const parseActivityScore = (value) =>
+  Number.isInteger(value) && value >= 0 && value <= 100 ? value : null;
+
 // Keyley's mortgage-first answers -> the typed mortgage columns
 // (sql/add_lead_mortgage_columns.sql). Anything missing or malformed lands
 // as null rather than failing the insert.
@@ -279,6 +290,8 @@ const inboundGSQ = async (req, res) => {
           // ("Male"/"Female"); keep it over the raw form answer and never
           // overwrite it with null when the form has no sex question.
           sex: payload.sex ?? sex ?? null,
+          contact_grade: parseContactGrade(lead.contactGrade),
+          activity_score: parseActivityScore(lead.activityScore),
           gsq_source: lead.adName ?? null,
           gsq_id: null,
           raw_fields: rawFields,

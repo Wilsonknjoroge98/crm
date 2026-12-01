@@ -464,6 +464,109 @@ describe('inboundGSQ instant form payload', () => {
     expect(mockGetHyrosSource).not.toHaveBeenCalled();
   });
 
+  test.each(['A', 'B', 'C', 'D', 'E', 'F'])(
+    'maps audited contact grade %s and activity score to existing columns',
+    async (contactGrade) => {
+      const insert = jest.fn().mockResolvedValue({ error: null });
+      mockTables(insert);
+      const res = makeResponse();
+
+      await inboundGSQ(
+        makeInstantFormRequest({ contactGrade, activityScore: 82 }), res,
+      );
+
+      expect(res.status).toHaveBeenCalledWith(201);
+      expect(insert).toHaveBeenCalledWith(
+        expect.objectContaining({ contact_grade: contactGrade, activity_score: 82 }),
+      );
+      expect(insert.mock.calls[0][0]).not.toHaveProperty('contactGrade');
+      expect(insert.mock.calls[0][0]).not.toHaveProperty('activityScore');
+    },
+  );
+
+  test.each(['fresh', 'instant_aged_second', 'instant_aged_third'])(
+    'keeps a zero activity score for %s instant form delivery',
+    async (segment) => {
+      const insert = jest.fn().mockResolvedValue({ error: null });
+      mockTables(insert);
+      const res = makeResponse();
+
+      await inboundGSQ(
+        makeInstantFormRequest({ segment, contactGrade: ' b ', activityScore: 0 }), res,
+      );
+
+      expect(res.status).toHaveBeenCalledWith(201);
+      expect(insert).toHaveBeenCalledWith(
+        expect.objectContaining({ contact_grade: 'B', activity_score: 0 }),
+      );
+      expect(mockGetHyrosSource).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each([
+    ['absent', {}],
+    ['explicit null', { contactGrade: null, activityScore: null }],
+  ])('keeps %s audit values unknown without rejecting delivery', async (_label, audit) => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    mockTables(insert);
+    const res = makeResponse();
+
+    await inboundGSQ(makeInstantFormRequest(audit), res);
+
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ contact_grade: null, activity_score: null }),
+    );
+  });
+
+  test.each(['', 'unknown', 'AB', 'G', 1, false, ['A'], { grade: 'A' }])(
+    'does not store malformed contact grade %p', async (contactGrade) => {
+      const insert = jest.fn().mockResolvedValue({ error: null });
+      mockTables(insert);
+      const res = makeResponse();
+
+      await inboundGSQ(
+        makeInstantFormRequest({ contactGrade, activityScore: 100 }), res,
+      );
+
+      expect(res.status).toHaveBeenCalledWith(201);
+      expect(insert).toHaveBeenCalledWith(
+        expect.objectContaining({ contact_grade: null, activity_score: 100 }),
+      );
+    },
+  );
+
+  test.each([-1, 101, 32768, 1.5, NaN, Infinity, '82', '', false, [], {}])(
+    'does not store malformed activity score %p', async (activityScore) => {
+      const insert = jest.fn().mockResolvedValue({ error: null });
+      mockTables(insert);
+      const res = makeResponse();
+
+      await inboundGSQ(
+        makeInstantFormRequest({ contactGrade: 'C', activityScore }), res,
+      );
+
+      expect(res.status).toHaveBeenCalledWith(201);
+      expect(insert).toHaveBeenCalledWith(
+        expect.objectContaining({ contact_grade: 'C', activity_score: null }),
+      );
+    },
+  );
+
+  test('does not map audit values on funnel deliveries', async () => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    mockTables(insert);
+    const res = makeResponse();
+    const request = makeRequest('67.35');
+    Object.assign(request.body, { contactGrade: 'A', activityScore: 82 });
+
+    await inboundGSQ(request, res);
+
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(insert.mock.calls[0][0]).not.toHaveProperty('contact_grade');
+    expect(insert.mock.calls[0][0]).not.toHaveProperty('activity_score');
+  });
+
   // The 11/18 prefill form: Meta prefills gender, date of birth and state,
   // and asks no tobacco question. gsq sends dob and sex top-level.
   test('stores the prefill form\'s dob and sex, smoker unknown', async () => {
