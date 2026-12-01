@@ -1,10 +1,5 @@
 import { useState } from 'react';
-import {
-  Alert,
-  CircularProgress,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { Alert, Stack, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import AccountDetails from '../components/AccountDetails';
@@ -14,6 +9,7 @@ import AgentCardIntroDialog, {
 import { useAgent } from '../hooks/useAgent';
 import { getAccount } from '../utils/query';
 import PageContainer from '../components/PageContainer';
+import PageLoader from '../components/PageLoader';
 
 const PRODUCER_PAGE_TAB_INDEX = 3;
 
@@ -46,11 +42,7 @@ const Profile = () => {
         )}
       </Stack>
 
-      {isLoading && (
-        <Stack alignItems='center' sx={{ py: 8 }}>
-          <CircularProgress />
-        </Stack>
-      )}
+      {isLoading && <PageLoader inline />}
       {isError && error?.response?.status !== 404 && (
         <Alert severity='error'>
           Failed to load your account. Please refresh or try again later.

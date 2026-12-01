@@ -22,6 +22,7 @@ import {
   SNACKBAR_ERROR_OPTIONS,
 } from '../utils/constants';
 import { supabase } from '../utils/supabase';
+import PageLoader from '../components/PageLoader';
 
 export default function SignUp() {
   const navigate = useNavigate();
@@ -140,18 +141,7 @@ export default function SignUp() {
   };
 
   if (tokenLoading) {
-    return (
-      <Box
-        sx={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <CircularProgress />
-      </Box>
-    );
+    return <PageLoader />;
   }
 
   if (tokenInvalid) {

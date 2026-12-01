@@ -3,7 +3,6 @@ import {
   Avatar,
   Box,
   Button,
-  CircularProgress,
   IconButton,
   InputAdornment,
   Stack,
@@ -26,6 +25,7 @@ import {
   upsertMessage,
   useMarkThreadRead,
 } from '../hooks/useInbox';
+import PageLoader from './PageLoader';
 
 export const SERIF = '"Libre Baskerville", serif';
 export const SANS = '"Inter", sans-serif';
@@ -469,9 +469,7 @@ const Conversation = ({
 
       <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 2.5, py: 2 }}>
         {isLoading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-            <CircularProgress size={22} sx={{ color: 'text.secondary' }} />
-          </Box>
+          <PageLoader inline size='sm' label='Loading conversation' />
         ) : isError ? (
           <Stack spacing={1.5} alignItems='center' sx={{ py: 6 }}>
             <Typography variant='body2' color='error'>

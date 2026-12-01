@@ -45,6 +45,7 @@ import {
   labelSx,
 } from './ui.jsx';
 import PageContainer from '../../components/PageContainer';
+import PageLoader from '../../components/PageLoader';
 
 const MAX_LEADS_PER_ORDER = 500;
 
@@ -221,9 +222,7 @@ export default function Cart() {
             Failed to load inventory.
           </Alert>
         ) : !ready ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
-            <CircularProgress color='inherit' />
-          </Box>
+          <PageLoader inline label='Loading your cart' minHeight={320} />
         ) : (
           <Stack
             direction={{ xs: 'column', md: 'row' }}

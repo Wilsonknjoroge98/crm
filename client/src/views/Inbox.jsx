@@ -1,9 +1,10 @@
-import { Box, CircularProgress, Stack, Typography } from '@mui/material';
+import { Box, Stack, Typography } from '@mui/material';
 import { useSearchParams } from 'react-router-dom';
 import InboxSplit from '../components/InboxSplit';
 import PageContainer, { PAGE_FILL_HEIGHT } from '../components/PageContainer';
 import { eyebrowSx } from '../components/Conversation';
 import { useInboxContext } from '../hooks/useInbox';
+import PageLoader from '../components/PageLoader';
 
 const LIST_WIDTH = 380;
 
@@ -68,7 +69,12 @@ const Inbox = () => {
                   </Typography>
                 </>
               ) : (
-                <CircularProgress size={22} sx={{ color: 'text.secondary' }} />
+                <PageLoader
+                  inline
+                  size='sm'
+                  minHeight={0}
+                  label='Loading inbox'
+                />
               )}
             </Box>
           )}

@@ -15,7 +15,6 @@ import {
   Chip,
   Paper,
   TableContainer,
-  CircularProgress,
   Alert,
   TextField,
   InputAdornment,
@@ -32,6 +31,7 @@ import {
   SNACKBAR_SUCCESS_OPTIONS,
 } from '../utils/constants';
 import PageContainer from '../components/PageContainer';
+import PageLoader from '../components/PageLoader';
 
 const LEVELS = Array.from({ length: 13 }, (_, i) => 65 + i * 5); // 65–125
 
@@ -92,11 +92,7 @@ const Agents = () => {
   };
 
   if (isLoading) {
-    return (
-      <Stack alignItems='center' justifyContent='center' sx={{ py: 8 }}>
-        <CircularProgress />
-      </Stack>
-    );
+    return <PageLoader inline />;
   }
 
   if (isError) {

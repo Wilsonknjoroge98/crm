@@ -7,7 +7,6 @@ import {
   Alert,
   Button,
   Chip,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -42,6 +41,7 @@ import {
   SNACKBAR_SUCCESS_OPTIONS,
 } from '../utils/constants';
 import PageContainer from '../components/PageContainer';
+import PageLoader from '../components/PageLoader';
 
 const MONO = '"JetBrains Mono", monospace';
 const HEAD_CELL_SX = {
@@ -191,11 +191,7 @@ const AccessRequests = () => {
   };
 
   if (isLoading) {
-    return (
-      <Stack alignItems='center' justifyContent='center' sx={{ py: 8 }}>
-        <CircularProgress />
-      </Stack>
-    );
+    return <PageLoader inline />;
   }
 
   if (isError) {

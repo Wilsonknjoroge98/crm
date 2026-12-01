@@ -5,7 +5,6 @@ import {
   Alert,
   Box,
   Button,
-  CircularProgress,
   Container,
   Dialog,
   DialogActions,
@@ -53,6 +52,7 @@ import {
   labelSx,
 } from './ui.jsx';
 import PageContainer from '../../components/PageContainer';
+import PageLoader from '../../components/PageLoader';
 
 const STATE_ABBR = {
   Alabama: 'AL',
@@ -760,9 +760,7 @@ export default function Store() {
         />
 
         {loading ? (
-          <Box sx={{ display: 'flex', justifyContent: 'center', py: 10 }}>
-            <CircularProgress color='inherit' />
-          </Box>
+          <PageLoader inline label='Loading inventory' minHeight={320} />
         ) : error ? (
           <Alert
             severity='error'

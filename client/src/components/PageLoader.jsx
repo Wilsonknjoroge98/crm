@@ -1,7 +1,8 @@
-// Full-screen loading state: the FEX mark on a blank page. The two tiles
-// settle in one after the other while a hairline rule reads beneath them.
-// Plain styles (no MUI theme) so it also works in the root error boundary,
-// which renders outside the app's ThemeProvider.
+// Loading state: the FEX mark with its two tiles settling in one after the
+// other while a hairline rule reads beneath them. Full-screen by default (app
+// boot, route chunks); `inline` fills the surrounding section instead, for
+// data loads inside a page. Plain styles (no MUI theme) so it also works in
+// the root error boundary, which renders outside the app's ThemeProvider.
 
 const BLUE = '#233dff';
 const NAVY = '#050a30';
@@ -16,6 +17,22 @@ const css = `
   justify-content: center;
   background: #ffffff;
   z-index: 1300;
+}
+.fex-loader--inline {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  background: transparent;
+  z-index: auto;
+}
+.fex-loader--sm .fex-loader__inner { gap: 14px; }
+.fex-loader--sm .fex-loader__mark { width: 36px; height: 36px; }
+.fex-loader__caption {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.43;
+  color: rgba(5, 10, 48, 0.6);
+  text-align: center;
 }
 .fex-loader__inner {
   display: flex;
@@ -75,8 +92,29 @@ const css = `
 }
 `;
 
-const PageLoader = ({ label = 'Loading' }) => (
-  <div className='fex-loader' role='status' aria-live='polite'>
+const PageLoader = ({
+  label = 'Loading',
+  // Visible text under the mark; also announced, so it replaces `label`.
+  caption,
+  // Fill the parent section instead of covering the whole screen.
+  inline = false,
+  // 'sm' for tight spots such as cards and overlays.
+  size = 'md',
+  // Room the inline loader reserves so the page doesn't jump when it lands.
+  minHeight = 240,
+}) => (
+  <div
+    className={[
+      'fex-loader',
+      inline && 'fex-loader--inline',
+      size === 'sm' && 'fex-loader--sm',
+    ]
+      .filter(Boolean)
+      .join(' ')}
+    style={inline ? { minHeight } : undefined}
+    role='status'
+    aria-live='polite'
+  >
     <style>{css}</style>
     <div className='fex-loader__inner'>
       <svg
@@ -97,7 +135,11 @@ const PageLoader = ({ label = 'Loading' }) => (
         />
       </svg>
       <div className='fex-loader__rule' aria-hidden='true' />
-      <span className='fex-loader__sr'>{label}</span>
+      {caption ? (
+        <p className='fex-loader__caption'>{caption}</p>
+      ) : (
+        <span className='fex-loader__sr'>{label}</span>
+      )}
     </div>
   </div>
 );

@@ -1,14 +1,7 @@
 // OrderConfirmation.jsx — Stripe's return_url. Calls completeOrder (which
 // captures the payment and fulfills the leads), retrying while the session
 // is still settling, then offers the CSV download.
-import {
-  Box,
-  Button,
-  CircularProgress,
-  Paper,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { Box, Button, Paper, Stack, Typography } from '@mui/material';
 import { Fragment, useEffect, useState, useRef } from 'react';
 import { useSearchParams, Link as RouterLink } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
@@ -20,6 +13,7 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { MARKETPLACE_PATH, marketplaceFetch } from './api.js';
 import { BORDER, GOLD, MarketplaceHeader } from './ui.jsx';
 import PageContainer from '../../components/PageContainer';
+import PageLoader from '../../components/PageLoader';
 
 function formatCrmList(methods) {
   const strong = (name) => (
@@ -169,7 +163,14 @@ export default function OrderConfirmation() {
 
         {status === 'loading' && (
           <StatusCard
-            icon={<CircularProgress size={40} sx={{ color: GOLD }} />}
+            icon={
+              <PageLoader
+                inline
+                size='sm'
+                minHeight={0}
+                label='Finalizing order'
+              />
+            }
             title='Finalizing your order…'
           >
             <Typography variant='body2' color='text.secondary'>

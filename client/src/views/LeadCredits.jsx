@@ -2,7 +2,6 @@ import {
   Alert,
   Button,
   Chip,
-  CircularProgress,
   Paper,
   Stack,
   Tab,
@@ -33,6 +32,7 @@ import {
 } from '../utils/constants';
 import PageContainer from '../components/PageContainer';
 import FreeLeads from '../components/FreeLeads';
+import PageLoader from '../components/PageLoader';
 
 const MONO = '"JetBrains Mono", monospace';
 const HEAD_CELL_SX = {
@@ -66,7 +66,8 @@ const fullName = (person) =>
 // null means trestle was not reachable when the agent asked
 const yesNo = (value) =>
   value === true ? 'Yes' : value === false ? 'No' : '—';
-const formatDate = (value) => (value ? dayjs(value).format('MMM D, YYYY') : '—');
+const formatDate = (value) =>
+  value ? dayjs(value).format('MMM D, YYYY') : '—';
 
 // Lead Credits: everything that adds leads back to an agent's balance.
 // Two tabs: Refunds (refund requests, filtered by status) and Free Leads
@@ -197,9 +198,7 @@ const RefundRequests = ({ status, setStatus }) => {
     return (
       <>
         {filters}
-        <Stack alignItems='center' justifyContent='center' sx={{ py: 8 }}>
-          <CircularProgress />
-        </Stack>
+        <PageLoader inline />
       </>
     );
   }
@@ -301,10 +300,7 @@ const RefundRequests = ({ status, setStatus }) => {
                         <Typography variant='body2'>
                           {formatDate(refund.refund_reviewed_at)}
                         </Typography>
-                        <Typography
-                          variant='caption'
-                          color='text.secondary'
-                        >
+                        <Typography variant='caption' color='text.secondary'>
                           {fullName(refund.reviewed_by) ||
                             refund.reviewed_by?.email ||
                             '—'}

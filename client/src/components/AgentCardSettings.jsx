@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   Chip,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -48,6 +47,7 @@ import {
   SNACKBAR_ERROR_OPTIONS,
   SNACKBAR_SUCCESS_OPTIONS,
 } from '../utils/constants';
+import PageLoader from './PageLoader';
 
 const SPECIALTIES = [
   'Final Expense',
@@ -151,8 +151,7 @@ export default function AgentCardSettings({ accountData, agentData }) {
     bioChoice === 'custom'
       ? bioDraft
       : BIO_PRESETS.find((preset) => preset.id === bioChoice)?.text || '';
-  const customBioProblem =
-    bioChoice === 'custom' ? bioProblem(bioDraft) : null;
+  const customBioProblem = bioChoice === 'custom' ? bioProblem(bioDraft) : null;
   const customBioLength = normalizeBio(bioDraft).length;
 
   const openTagsEditor = () => {
@@ -329,10 +328,12 @@ export default function AgentCardSettings({ accountData, agentData }) {
             zIndex: 1,
           }}
         >
-          <CircularProgress size={28} />
-          <Typography variant='body2' color='text.secondary'>
-            Loading preview...
-          </Typography>
+          <PageLoader
+            inline
+            size='sm'
+            minHeight={0}
+            caption='Loading preview…'
+          />
         </Stack>
       )}
       {previewUrl && previewMode === 'mobile' && (
