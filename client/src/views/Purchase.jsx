@@ -1,475 +1,337 @@
-// Marketplace hub, in three tiers by how agents buy: real-time campaigns
-// (per-lead Stripe payment links), the in-stock storefront (aged + banked),
-// and the Sendblue software suite (monthly Stripe subscriptions). Leads come
-// first, in order of sales volume; software sits last.
-import {
-  Box,
-  Button,
-  Chip,
-  Paper,
-  Skeleton,
-  Stack,
-  Typography,
-} from '@mui/material';
+// Catalog-first Marketplace: new leads, in-stock inventory, then software.
+// Uses the shared CRM theme and the existing checkout/cart destinations.
+import { Box, Button, Chip, Paper, Skeleton, Stack, Typography } from '@mui/material';
 import { useSelector } from 'react-redux';
 import { Link as RouterLink } from 'react-router-dom';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import { storePath, useMarketplaceInventory } from './marketplace/cartState.js';
-import {
-  BORDER,
-  GOLD,
-  INK,
-  MONO,
-  SLATE,
-  LeadTypeChip,
-  MarketplaceHeader,
-  formatMoney,
-  labelSx,
-} from './marketplace/ui.jsx';
+import WebOutlinedIcon from '@mui/icons-material/WebOutlined';
+import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
+import CallOutlinedIcon from '@mui/icons-material/CallOutlined';
+import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
+import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
 import PageContainer from '../components/PageContainer';
+import { storePath, useMarketplaceInventory } from './marketplace/cartState.js';
+import { MarketplaceHeader, MONO, formatMoney } from './marketplace/ui.jsx';
+import {
+  AGED_SEGMENTS,
+  BANKED_SEGMENTS,
+  LEAD_PRODUCTS,
+  SOFTWARE_PRODUCTS,
+  purchaseHref,
+  summarizeInventory,
+} from './marketplace/catalog.js';
 
-// Real-time products, in order of sales volume. Fresh Leads is the flagship,
-// so it alone gets the gold stripe and gold CTA.
-const CAMPAIGNS = [
-  {
-    title: 'Website Leads',
-    badge: '★ Popular',
-    accent: GOLD,
-    price: 39,
-    unit: 'lead',
-    description: 'High-intent leads generated on GetSeniorQuotes',
-    cta: 'Order Website Leads',
-    ctaColor: 'action',
-    href: 'https://buy.stripe.com/8x24gz9KsgUD9gKeKN6Ri0p',
-  },
-  {
-    title: 'Instant Form Leads',
-    accent: BORDER,
-    price: 25,
-    unit: 'lead',
-    description: 'GSQ branded Meta instant form leads. ',
-    cta: 'Order Instant Form Leads',
-    href: 'https://buy.stripe.com/3cIdR92i033NboS4696Ri0A',
-  },
-  {
-    title: 'Live Transfers',
-    accent: BORDER,
-    price: 60,
-    unit: 'transfer',
-    description:
-      'Live inbound calls from the GSQ website. Charged only if the call lasts 90+ seconds.',
-    cta: 'Order Live Transfers',
-    href: 'https://buy.stripe.com/dRm00j7CkgUDdx01Y16Ri0b',
-  },
-];
-
-// Monthly subscriptions. The Bot texts from the Line, so they sit side by
-// side as a pair.
-const SUBSCRIPTIONS = [
-  {
-    title: 'Sendblue Line',
-    // badge: 'Monthly Line',
-    accent: INK,
-    price: 155,
-    unit: 'month',
-    description:
-      'Boost response rates, drive customer engagement, and convert more leads. ',
-    cta: 'Subscribe to Line',
-    href: 'https://buy.stripe.com/eVq7sL8GodIrakO4696Ri0v',
-  },
-  {
-    title: 'Sendblue Bot',
-    // badge: 'Add-on',
-    accent: INK,
-    price: 35,
-    unit: 'month',
-    description:
-      'AI-powered assistant that handles lead follow-up and appointment booking in sendblue.',
-    cta: 'Add Bot Automation',
-    ctaVariant: 'outlined',
-    href: 'https://buy.stripe.com/bJedR97Ck0VF1Oi0TX6Ri0B',
-  },
-];
-
-// Stripe payment link locked to the agent's CRM email. Buying under any
-// other email leaves the purchase unmatched to their account and stalls
-// onboarding.
-const withCrmEmail = (href, email) => {
-  if (!email) return href;
-  const url = new URL(href);
-  url.searchParams.set('locked_prefilled_email', email);
-  return url.toString();
+const PRODUCT_ICONS = {
+  website: WebOutlinedIcon,
+  instant: DescriptionOutlinedIcon,
+  transfer: CallOutlinedIcon,
+  keyley: HomeOutlinedIcon,
 };
 
-const countAvailable = (inventory) =>
-  Object.values(inventory?.states || {}).reduce(
-    (sum, s) => sum + s.verified + s.unverified,
-    0,
-  );
-
-// Cheapest per-lead price across the given inventories, for "From $x".
-const lowestPrice = (inventories) => {
-  const prices = inventories
-    .flatMap((inv) => [inv?.prices?.unverified, inv?.prices?.verified])
-    .filter((p) => typeof p === 'number');
-  return prices.length ? Math.min(...prices) : null;
-};
-
-// One card's inventory across the segments it covers (quote funnel and
-// instant forms). `available` is null (not 0) when every lookup failed, so
-// the card stays clickable and the agent can open the store and retry there.
-// `segmentKey` is the first segment with stock, so the card opens a store
-// that has something to sell; `price` is the cheapest across all of them.
-const summarize = (bySegment, keys) => {
-  const loaded = keys.filter((key) => bySegment[key].data);
-  const inventories = loaded.map((key) => bySegment[key].data);
-  const withStock = loaded.find(
-    (key) => countAvailable(bySegment[key].data) > 0,
-  );
-  return {
-    available: loaded.length
-      ? loaded.reduce(
-          (sum, key) => sum + countAvailable(bySegment[key].data),
-          0,
-        )
-      : null,
-    loading: keys.some((key) => bySegment[key].isLoading),
-    price: lowestPrice(inventories),
-    segmentKey: withStock || keys[0],
-  };
-};
-
-// White cards lifted off the tinted page by a hairline shadow rather than a
-// heavy elevation, to keep the flat editorial look.
-const cardSx = (accent) => ({
-  flex: 1,
-  p: 3,
+const surfaceSx = {
+  p: { xs: 2, md: 3 },
   borderRadius: 2,
-  bgcolor: '#FFFFFF',
-  borderColor: BORDER,
-  borderTop: `3px solid ${accent}`,
-  display: 'flex',
-  flexDirection: 'column',
-  boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02)',
-  transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-  '&:hover': {
-    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.06)',
-    transform: 'translateY(-1px)',
-  },
-});
+  bgcolor: 'background.paper',
+  minWidth: 0,
+  boxShadow: '0 2px 8px rgba(5, 17, 24, 0.02)',
+};
 
-/**
- * Section label with a rule running to the right edge, styled like the
- * dialogs' SectionHeader.
- */
-function SectionLabel({ children }) {
+const focusSx = {
+  '&.Mui-focusVisible': {
+    outline: '3px solid',
+    outlineColor: 'secondary.main',
+    outlineOffset: 3,
+  },
+};
+
+function SectionHeading({ id, title, note }) {
   return (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
-      <Typography
-        variant='subtitle2'
-        color='primary'
-        sx={{
-          fontWeight: 700,
-          textTransform: 'uppercase',
-          letterSpacing: 1,
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {children}
+    <Stack
+      direction={{ xs: 'column', md: 'row' }}
+      justifyContent='space-between'
+      alignItems={{ md: 'baseline' }}
+      spacing={0.5}
+      sx={{ mb: 2 }}
+    >
+      <Typography id={id} variant='h6' component='h2' sx={{ fontSize: 20 }}>
+        {title}
       </Typography>
-      <Box sx={{ flex: 1, height: '1px', bgcolor: BORDER }} />
-    </Box>
+      <Typography variant='caption' color='text.secondary'>{note}</Typography>
+    </Stack>
   );
 }
 
-// Inventory availability badges, styled like BusinessCard's lifecycle
-// status chip.
-const badgeSx = {
-  bgcolor: 'secondary.light',
-  color: 'secondary.main',
-  border: '1px solid',
-  borderColor: 'divider',
-  fontWeight: 700,
-  fontSize: '0.675rem',
-  flexShrink: 0,
-};
-
-/**
- * Hero card for a product sold through a Stripe payment link: a real-time
- * campaign or a monthly subscription. CTAs are ink unless `ctaColor` says
- * otherwise (gold is reserved for the flagship). `badge` renders top-right
- * as the marketplace's green status chip, same as Text Verified.
- */
-function CampaignCard({
-  title,
-  badge,
-  accent,
-  price,
-  unit,
-  description,
-  cta,
-  ctaColor = 'primary',
-  ctaVariant = 'contained',
-  href,
-}) {
+function ProductPrice({ price, unit, featured }) {
   return (
-    <Paper variant='outlined' sx={cardSx(accent)}>
-      <Stack
-        direction='row'
-        justifyContent='space-between'
-        alignItems='center'
-        spacing={1}
+    <Typography
+      component='p'
+      sx={{
+        fontFamily: MONO,
+        fontSize: { xs: 24, md: 28 },
+        fontWeight: 600,
+        color: featured ? 'common.white' : 'primary.main',
+        lineHeight: 1.3,
+      }}
+    >
+      {formatMoney(price).replace(/\.00$/, '')}
+      <Typography
+        component='span'
+        variant='caption'
+        sx={{ ml: 0.5, color: featured ? 'rgba(255,255,255,0.7)' : 'text.secondary' }}
       >
-        <Typography sx={labelSx}>{title}</Typography>
-        {badge && <LeadTypeChip verified label={badge} />}
+        / {unit}
+      </Typography>
+    </Typography>
+  );
+}
+
+function LeadProductCard({ product, email }) {
+  const Icon = PRODUCT_ICONS[product.id];
+  const href = purchaseHref(product, email);
+  const unavailable = !href;
+  const mutedColor = product.featured ? 'rgba(255,255,255,0.7)' : 'text.secondary';
+  const headingId = `product-${product.id}`;
+  return (
+    <Paper
+      component='article'
+      aria-labelledby={headingId}
+      data-product={product.id}
+      elevation={0}
+      sx={{
+        ...surfaceSx,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 2,
+        bgcolor: unavailable
+          ? 'action.hover'
+          : product.featured ? 'primary.main' : 'background.paper',
+        ...(unavailable && { boxShadow: 'none' }),
+      }}
+    >
+      <Stack direction='row' justifyContent='space-between' alignItems='center' sx={{ minHeight: 24 }}>
+        <Icon sx={{ color: unavailable ? 'text.secondary' : product.featured ? 'common.white' : 'secondary.main' }} />
+        {unavailable && (
+          <Chip
+            size='small'
+            label='Coming soon'
+            sx={{ bgcolor: 'background.muted', color: 'text.secondary', fontWeight: 500, letterSpacing: 0 }}
+          />
+        )}
       </Stack>
-
-      <Typography
-        variant='h4'
-        sx={{ fontFamily: MONO, fontWeight: 700, mt: 2 }}
-      >
-        {formatMoney(price)}
+      <Box>
         <Typography
-          component='span'
-          variant='body2'
-          color='text.secondary'
-          sx={{ ml: 1 }}
+          variant='caption'
+          component='p'
+          data-brand-label
+          sx={{ color: mutedColor, mb: 1 }}
         >
-          / {unit}
+          {product.brand}
         </Typography>
+        <Typography
+          id={headingId}
+          variant='h6'
+          component='h3'
+          sx={{
+            fontSize: 20,
+            lineHeight: 1.4,
+            minHeight: { xs: 0, md: 56 },
+            color: unavailable ? 'text.secondary' : product.featured ? 'common.white' : 'primary.main',
+          }}
+        >
+          {product.title}
+        </Typography>
+      </Box>
+      <Typography variant='body2' sx={{ color: mutedColor, minHeight: { md: 64 } }}>
+        {product.description}
       </Typography>
-      <Typography
-        variant='body2'
-        color='text.secondary'
-        sx={{ mt: 1.5, mb: 3 }}
-      >
-        {description}
-      </Typography>
-
+      <Box sx={{ mt: 'auto' }}>
+        {unavailable ? (
+          <Typography sx={{ color: 'text.secondary', fontWeight: 600 }}>Coming Monday</Typography>
+        ) : (
+          <ProductPrice price={product.price} unit={product.unit} featured={product.featured} />
+        )}
+        <Typography variant='caption' component='p' sx={{ color: mutedColor, mt: 0.5 }}>
+          {unavailable ? product.availabilityText : `Pay per ${product.unit}`}
+        </Typography>
+      </Box>
       <Button
-        variant={ctaVariant}
-        color={ctaColor}
-        href={href}
-        target='_blank'
-        rel='noopener noreferrer'
+        variant='contained'
+        color={product.featured ? 'action' : 'primary'}
+        href={href || undefined}
+        target={href ? '_blank' : undefined}
+        rel={href ? 'noopener noreferrer' : undefined}
+        disabled={unavailable}
+        aria-describedby={unavailable ? headingId : undefined}
+        endIcon={unavailable ? undefined : <ArrowForwardIcon sx={{ fontSize: '16px !important' }} />}
         sx={{
-          mt: 'auto',
-          alignSelf: 'flex-start',
-          fontWeight: 700,
-          ...(ctaVariant === 'outlined' && { borderColor: BORDER }),
+          ...focusSx,
+          minHeight: 44,
+          justifyContent: 'space-between',
+          px: 2,
+          fontSize: 13,
+          '& .MuiButton-endIcon': { flexShrink: 0 },
         }}
       >
-        {cta}
+        {product.cta}
       </Button>
     </Paper>
   );
 }
 
-/**
- * Storefront inventory card. Same anatomy as CampaignCard — label, price
- * anchor, description, CTA — with live availability as a badge top-right.
- * When `available` is known to be 0 the CTA gives way to `emptyMessage`.
- * `badge` sits beside the count as the same green chip CampaignCard uses;
- * `flex` sets the card's share of its row.
- */
-function InventoryCard({
-  title,
-  badge,
-  flex = 1,
-  accent,
-  price,
-  available,
-  loading,
-  description,
-  cta,
-  showCountInCta = true,
-  to,
-  emptyMessage,
-}) {
-  const empty = available === 0;
-  const count = available == null ? null : available.toLocaleString();
+function InventoryCard({ id, title, description, summary, Icon }) {
+  const empty = summary.available === 0;
   return (
     <Paper
-      variant='outlined'
-      sx={{
-        ...cardSx(empty ? BORDER : accent),
-        flex,
-        bgcolor: empty ? '#FAFAFA' : '#FFFFFF',
-      }}
+      component='article'
+      aria-labelledby={`product-${id}`}
+      elevation={0}
+      sx={{ ...surfaceSx, display: 'flex', alignItems: 'center', gap: 2 }}
     >
-      <Stack
-        direction='row'
-        justifyContent='space-between'
-        alignItems='center'
-        spacing={1}
-      >
-        <Typography sx={labelSx}>{title}</Typography>
-        <Stack direction='row' spacing={1} alignItems='center'>
-          {badge && !empty && <LeadTypeChip verified label={badge} />}
-          {loading ? (
-            <Skeleton variant='rounded' width={96} height={24} />
+      <Icon sx={{ color: 'secondary.main', display: { xs: 'none', md: 'block' } }} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography id={`product-${id}`} variant='h6' component='h3' sx={{ fontSize: 20, mb: 1 }}>
+          {title}
+        </Typography>
+        <Typography variant='caption' color='text.secondary' component='p'>
+          {description}
+        </Typography>
+        <Box sx={{ mt: 1 }}>
+          {summary.loading ? (
+            <Skeleton width='80%' sx={{ maxWidth: 180 }} />
           ) : (
-            count != null && (
-              <Chip
-                size='small'
-                label={
-                  <>
-                    <Box component='span' sx={{ fontFamily: MONO }}>
-                      {count}
-                    </Box>{' '}
-                    Available
-                  </>
-                }
-                sx={{ ...badgeSx, ...(empty && { color: 'text.disabled' }) }}
-              />
-            )
+            <Typography variant='caption' color='text.secondary' component='p' aria-live='polite'>
+              {empty
+                ? `No ${id} leads are available right now.`
+                : summary.available == null
+                  ? 'Browse inventory to check availability.'
+                  : `${summary.available.toLocaleString()} available${summary.price == null ? '' : ` · From ${formatMoney(summary.price)} / lead`}`}
+            </Typography>
           )}
-        </Stack>
-      </Stack>
-
-      {loading ? (
-        <Skeleton width={200} height={44} sx={{ mt: 1.5 }} />
-      ) : (
-        <Typography
-          variant='h4'
-          sx={{ fontFamily: MONO, fontWeight: 700, mt: 2 }}
-        >
-          <Typography
-            component='span'
-            variant='body2'
-            color='text.secondary'
-            sx={{ mr: 1 }}
-          >
-            From
-          </Typography>
-          {price == null ? '—' : formatMoney(price)}
-          <Typography
-            component='span'
-            variant='body2'
-            color='text.secondary'
-            sx={{ ml: 1 }}
-          >
-            / lead
-          </Typography>
-        </Typography>
-      )}
-      <Typography
-        variant='body2'
-        color='text.secondary'
-        sx={{ mt: 1.5, mb: 3 }}
-      >
-        {description}
-      </Typography>
-
-      {empty ? (
-        <Typography variant='body2' color='text.disabled' sx={{ mt: 'auto' }}>
-          {emptyMessage}
-        </Typography>
-      ) : (
+        </Box>
+      </Box>
+      {!empty && (
         <Button
-          variant='outlined'
-          color='primary'
           component={RouterLink}
-          to={to}
-          endIcon={<ArrowForwardIcon />}
+          to={storePath(summary.segmentKey)}
+          aria-label={`Browse ${title}`}
           sx={{
-            mt: 'auto',
-            alignSelf: 'flex-start',
-            borderColor: BORDER,
+            ...focusSx,
+            minWidth: 44,
+            minHeight: 44,
+            p: 1,
+            bgcolor: 'background.muted',
+            color: 'primary.main',
+            '&:hover': { bgcolor: 'action.selected' },
           }}
         >
-          {cta}
+          <ArrowForwardIcon sx={{ fontSize: 20 }} />
         </Button>
       )}
     </Paper>
   );
 }
 
-const Purchase = () => {
+function SoftwareCard({ product, email }) {
+  return (
+    <Paper
+      component='article'
+      aria-labelledby={`product-${product.id}`}
+      elevation={0}
+      sx={{
+        ...surfaceSx,
+        display: 'flex',
+        flexDirection: { xs: 'column', lg: 'row' },
+        justifyContent: 'space-between',
+        gap: 2,
+      }}
+    >
+      <Box sx={{ minWidth: 0 }}>
+        <Typography id={`product-${product.id}`} variant='h6' component='h3' sx={{ fontSize: 16, mb: 0.5 }}>
+          {product.title}
+        </Typography>
+        <Typography variant='caption' color='text.secondary' component='p'>
+          {product.description}
+        </Typography>
+        <Button
+          href={purchaseHref(product, email)}
+          target='_blank'
+          rel='noopener noreferrer'
+          endIcon={<ArrowForwardIcon sx={{ fontSize: '14px !important' }} />}
+          sx={{
+            ...focusSx,
+            mt: 1.5,
+            px: 1.5,
+            fontSize: 12,
+            minHeight: 44,
+            bgcolor: 'background.muted',
+            '&:hover': { bgcolor: 'action.selected' },
+          }}
+        >
+          {product.cta}
+        </Button>
+      </Box>
+      <Box sx={{ alignSelf: { lg: 'center' }, flexShrink: 0 }}>
+        <ProductPrice price={product.price} unit={product.unit} />
+      </Box>
+    </Paper>
+  );
+}
+
+export default function Purchase() {
   const email = useSelector((state) => state.user.user?.email);
-  // Shares its cache with the store pages, so opening a store after the hub
-  // reuses this inventory.
   const inventory = useMarketplaceInventory();
-  const aged = summarize(inventory.bySegment, [
-    'aged_second',
-    'aged_third',
-    'instant_aged_second',
-    'instant_aged_third',
-  ]);
-  const bankedSummary = summarize(inventory.bySegment, [
-    'banked',
-    'instant_banked',
-  ]);
+  const aged = summarizeInventory(inventory.bySegment, AGED_SEGMENTS);
+  const banked = summarizeInventory(inventory.bySegment, BANKED_SEGMENTS);
 
   return (
-    // The tinted canvas behind the cards comes from App's layout.
-    // Capped at lg (1200px) so the card rows don't stretch on wide screens.
-    <PageContainer>
+    <PageContainer
+      width='xl'
+      sx={{
+        py: { xs: 3, md: 4 },
+        px: { xs: 2, md: 4 },
+        '& h4': { fontSize: { xs: 20, sm: 32 } },
+      }}
+    >
       <Stack spacing={4}>
-        <MarketplaceHeader />
-
-        <Box>
-          <SectionLabel>Fresh Leads</SectionLabel>
-          <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2}>
-            {CAMPAIGNS.map((campaign) => (
-              <CampaignCard
-                key={campaign.title}
-                {...campaign}
-                href={withCrmEmail(campaign.href, email)}
-              />
-            ))}
-          </Stack>
+        <MarketplaceHeader subtitle='Find your next leads. Keep the conversation going.' />
+        <Box component='section' aria-labelledby='new-leads-heading'>
+          <SectionHeading id='new-leads-heading' title='New leads & live calls' note='Order your next delivery' />
+          <Box sx={{
+            display: 'grid',
+            gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
+            '@media (min-width:1380px)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
+            gap: 2,
+          }}>
+            {LEAD_PRODUCTS.map((product) => <LeadProductCard key={product.id} product={product} email={email} />)}
+          </Box>
         </Box>
-
-        <Box>
-          <SectionLabel>Aged & Banked Leads</SectionLabel>
-          <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-            {/* Aged outsells banked, so it leads the row and takes more of it.
-                Its stripe stays slate: gold is the flagship's alone. */}
+        <Box component='section' aria-labelledby='inventory-heading'>
+          <SectionHeading id='inventory-heading' title='Shop available inventory' note='Website + Instant Form leads' />
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
             <InventoryCard
+              id='aged'
               title='Aged Leads'
-              flex={2}
-              accent={SLATE}
-              price={aged.price}
-              available={aged.available}
-              loading={aged.loading}
-              description='GSQ at a fraction of the price. Available in 31–90 and 91–180 day age windows'
-              cta='Browse Inventory'
-              showCountInCta={false}
-              to={storePath(aged.segmentKey)}
-              emptyMessage='No aged leads are available right now.'
+              description='31–90 and 91–180 day inventory. Website and Instant Form leads.'
+              summary={aged}
+              Icon={LayersOutlinedIcon}
             />
-
-            {/* Banked is greyed out when nothing is banked */}
             <InventoryCard
+              id='banked'
               title='Banked Leads'
-              accent={SLATE}
-              price={bankedSummary.price}
-              available={bankedSummary.available}
-              loading={bankedSummary.loading}
-              description='Fresh leads from the last 72 hours that were never issued to an agent.'
-              cta='Browse Inventory'
-              to={storePath(bankedSummary.segmentKey)}
-              emptyMessage='No fresh leads are banked right now.'
+              description='Never issued to an agent. Up to 72 hours old. Website and Instant Form leads.'
+              summary={banked}
+              Icon={Inventory2OutlinedIcon}
             />
-          </Stack>
+          </Box>
         </Box>
-
-        <Box>
-          <SectionLabel>Software & Automation</SectionLabel>
-          <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-            {SUBSCRIPTIONS.map((subscription) => (
-              <CampaignCard
-                key={subscription.title}
-                {...subscription}
-                href={withCrmEmail(subscription.href, email)}
-              />
-            ))}
-          </Stack>
+        <Box component='section' aria-labelledby='software-heading'>
+          <SectionHeading id='software-heading' title='Software & automation' note='Monthly subscriptions' />
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
+            {SOFTWARE_PRODUCTS.map((product) => <SoftwareCard key={product.id} product={product} email={email} />)}
+          </Box>
         </Box>
       </Stack>
     </PageContainer>
   );
-};
-
-export default Purchase;
+}

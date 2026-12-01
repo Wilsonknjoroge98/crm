@@ -233,8 +233,8 @@ const SidePanel = () => {
       {/* Brand header */}
       <Box
         sx={{
-          px: 2.0,
-          py: 2.0,
+          px: 3,
+          py: 3,
           display: 'flex',
           alignItems: 'center',
           flexShrink: 0,
@@ -244,15 +244,15 @@ const SidePanel = () => {
           component='img'
           src='/fexdigital-logo-white.svg'
           alt='FEX Digital'
-          sx={{ height: 30, width: 'auto', display: 'block', opacity: 0.8 }}
+          sx={{ height: 30, width: 'auto', display: 'block', opacity: 1 }}
         />
       </Box>
 
       <Box height={12} />
 
-      <Box sx={{ px: 1.5 }}>
+      <Box sx={{ px: 2 }}>
         {isAuthenticated && (
-          <Stack spacing={0.5}>
+          <Stack spacing={2}>
             <List disablePadding>
               <SectionLabel>OVERVIEW</SectionLabel>
               <ListItem

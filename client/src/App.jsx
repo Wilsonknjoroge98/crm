@@ -48,7 +48,7 @@ const App = () => {
   // under the nav offset and through the footer.
   const pageBackground =
     pathname === '/purchase-leads'
-      ? theme.palette.background.tinted
+      ? theme.palette.background.muted
       : theme.palette.background.default;
 
   useEffect(() => {
