@@ -4,8 +4,9 @@
  * one (the leaderboard and public stats count delivered sales by gsq_id).
  *
  * A crm row is matched to the gsq doc with its phone that was issued or
- * redistributed to the row's agent. A row with no such doc, or more than
- * one, is reported and left alone. Older docs are keyed by Meta's leadgenId
+ * redistributed to the row's agent. When the same person filled the form
+ * twice and both docs went to that agent, the doc created closest to the
+ * crm row wins. A row with no such doc is reported and left alone. Older docs are keyed by Meta's leadgenId
  * rather than a uuid; the doc id is stored either way.
  *
  * Idempotent: only rows still missing a gsq_id are read.
@@ -39,11 +40,20 @@ const normalizeEmail = (value) =>
     .trim()
     .toLowerCase();
 
-// inboundGSQ files leads issued to the GSQ platform email under the super admin
+// gsq email -> crm email. inboundGSQ files leads issued to the GSQ platform
+// email under the super admin; Cameron Johnson's crm login differs from the
+// email gsq issues his leads to.
+const CRM_EMAIL_BY_GSQ_EMAIL = {
+  [GSQ_PLATFORM_EMAIL]: SUPER_ADMIN_EMAIL,
+  'cameron_05@icloud.com': 'cameronxjohnson05@gmail.com',
+};
 const crmEmail = (gsqEmail) => {
   const email = normalizeEmail(gsqEmail);
-  return email === GSQ_PLATFORM_EMAIL ? SUPER_ADMIN_EMAIL : email;
+  return CRM_EMAIL_BY_GSQ_EMAIL[email] ?? email;
 };
+
+const msFrom = (row, doc) =>
+  Math.abs(new Date(row.created_at) - (doc.get('createdAt')?.toMillis() ?? 0));
 
 // redistributedTo may hold one email or a list of them
 const isAssignedTo = (data, email) =>
@@ -65,7 +75,7 @@ const fetchRowsMissingGsqId = async () => {
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await supabaseService
       .from('leads')
-      .select('id, phone, agent_id')
+      .select('id, phone, agent_id, created_at')
       .eq('gsq_instant_form', true)
       .is('gsq_id', null)
       .order('id')
@@ -109,7 +119,7 @@ const main = async () => {
     return docsByPhone.get(phone);
   };
 
-  const summary = { set: 0, unmatched: [], ambiguous: [] };
+  const summary = { set: 0, unmatched: [], closest: [] };
   for (const row of rows) {
     const email = agentEmails.get(row.agent_id);
     const matches = row.phone
@@ -122,12 +132,16 @@ const main = async () => {
       summary.unmatched.push(row.id);
       continue;
     }
+    matches.sort((a, b) => msFrom(row, a) - msFrom(row, b));
+    const gsqId = matches[0].id;
     if (matches.length > 1) {
-      summary.ambiguous.push(`${row.id} (${matches.map((doc) => doc.id).join(', ')})`);
-      continue;
+      const hours = (msFrom(row, matches[0]) / 36e5).toFixed(1);
+      summary.closest.push(
+        `${row.id} -> ${gsqId} (${hours}h apart; passed over ` +
+          `${matches.slice(1).map((doc) => doc.id).join(', ')})`,
+      );
     }
 
-    const gsqId = matches[0].id;
     if (!args.dryRun) {
       const { error } = await supabaseService
         .from('leads')
@@ -141,10 +155,12 @@ const main = async () => {
 
   console.log(
     `${args.dryRun ? 'would set' : 'set'} ${summary.set}, ` +
-      `unmatched ${summary.unmatched.length}, ambiguous ${summary.ambiguous.length}`,
+      `unmatched ${summary.unmatched.length}, picked closest of several ${summary.closest.length}`,
   );
   if (summary.unmatched.length) console.log('unmatched leads:', summary.unmatched.join(', '));
-  if (summary.ambiguous.length) console.log('ambiguous leads:', summary.ambiguous.join('; '));
+  if (summary.closest.length) {
+    console.log(`picked closest:\n  ${summary.closest.join('\n  ')}`);
+  }
 };
 
 main().catch((error) => {
