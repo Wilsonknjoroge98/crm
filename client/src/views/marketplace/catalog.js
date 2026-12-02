@@ -21,7 +21,10 @@ export const LEAD_PRODUCTS = [
     price: 25,
     unit: 'lead',
     description: 'GSQ-branded inquiries captured on Meta.',
-    subtitle: 'Inquiries submitted directly on Meta',
+    // gsq's pickAgentFromPool only issues Instant Form leads to agents with
+    // Ringy, GoHighLevel, SendBlue or InsurDial connected.
+    subtitle:
+      'Inquiries submitted directly on Meta · Prepaid, exclusive, delivered instantly to your connected CRM.',
     cta: 'Order Instant Form Leads',
     href: 'https://buy.stripe.com/3cIdR92i033NboS4696Ri0A',
   },
