@@ -32,7 +32,6 @@ import {
   MONO,
   MarketplaceHeader,
   MarketplacePage,
-  MARKETPLACE_CONTENT_WIDTH,
   StatusChip,
   formatMoney,
   labelSx,
@@ -290,7 +289,7 @@ export default function Purchase() {
   const inventory = useMarketplaceInventory();
 
   return (
-    <MarketplacePage capped={false}>
+    <MarketplacePage>
       <Stack spacing={4}>
         <MarketplaceHeader subtitle='Find your next opportunity.' />
 
@@ -299,10 +298,6 @@ export default function Purchase() {
             overflowX: 'auto',
             bgcolor: 'background.paper',
             borderRadius: 2,
-            // compact and centered; the title above stays at the tab's edge
-            width: '100%',
-            maxWidth: MARKETPLACE_CONTENT_WIDTH,
-            mx: 'auto',
           }}
         >
           <Table

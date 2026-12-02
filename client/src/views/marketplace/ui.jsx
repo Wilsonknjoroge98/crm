@@ -49,25 +49,14 @@ export const formatMoney = (amount) =>
     maximumFractionDigits: 2,
   })}`;
 
-// Marketplace content width: what an lg container used to leave inside its
-// padding. Forms, carts and price grids read better capped than stretched.
-export const MARKETPLACE_CONTENT_WIDTH = 1152;
-
 /**
- * Shell for every Marketplace page. The page itself is the same xl container
- * as Business and the Leaderboard, so the title lands in the same spot on
- * every tab; the content under it is capped and stays aligned to the title.
- * `capped={false}` leaves the width to the page, for the landing page, which
- * centers its own table under a full-width title row.
+ * Shell for every Marketplace page: the condensed, centered lg container
+ * that Profile and Cash Flow use, so the store reads as one compact column.
  */
-export function MarketplacePage({ sx, capped = true, children }) {
+export function MarketplacePage({ sx, children }) {
   return (
-    <PageContainer width='xl' sx={sx}>
-      {capped ? (
-        <Box sx={{ maxWidth: MARKETPLACE_CONTENT_WIDTH }}>{children}</Box>
-      ) : (
-        children
-      )}
+    <PageContainer width='lg' sx={sx}>
+      {children}
     </PageContainer>
   );
 }
