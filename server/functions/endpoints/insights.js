@@ -8,6 +8,71 @@ const { supabaseService } = require('../services/supabase');
 // eslint-disable-next-line new-cap
 const insightsRouter = express.Router();
 
+const GRAPH = 'https://graph.facebook.com/v20.0';
+
+// Instant form ads send people to a form on the ad itself: Meta reports their
+// ad set with destination_type ON_AD and/or a lead generation goal. Website
+// ads optimise for the pixel lead event (OFFSITE_CONVERSIONS) instead
+const INSTANT_FORM_DESTINATIONS = new Set(['ON_AD']);
+const INSTANT_FORM_GOALS = new Set(['LEAD_GENERATION', 'QUALITY_LEAD']);
+
+/**
+ * How a Meta ad collects leads, from its ad set settings.
+ * @param {object} ad ad with an `adset { destination_type, optimization_goal }`
+ * @return {'instant_form'|'website'|null} null when Meta sent no ad set data
+ */
+function classifyMetaAd(ad) {
+  const adset = ad?.adset;
+  if (!adset || (!adset.destination_type && !adset.optimization_goal)) {
+    return null;
+  }
+  if (
+    INSTANT_FORM_DESTINATIONS.has(adset.destination_type) ||
+    INSTANT_FORM_GOALS.has(adset.optimization_goal)
+  ) {
+    return 'instant_form';
+  }
+  return 'website';
+}
+
+/**
+ * Fallback for ads Meta no longer lists (deleted/archived): the type most of
+ * this window's leads under the name came in as. One stray flagged lead can't
+ * flip an ad, unlike the old "ever had an instant form lead" rule
+ * @param {number|null} totalLeads leads under the name in the window
+ * @param {number|null} instantFormLeads of those, instant form leads
+ * @return {'instant_form'|'website'|null} null when there is nothing to go on
+ */
+function adTypeFromLeads(totalLeads, instantFormLeads) {
+  if (!totalLeads || instantFormLeads === null) return null;
+  return instantFormLeads * 2 > totalLeads ? 'instant_form' : 'website';
+}
+
+/**
+ * Every ad in an account with its ad set settings, following Meta's paging.
+ * @param {string} accountId ad account id without the act_ prefix
+ * @param {string} accessToken Meta marketing token
+ * @return {Promise<object[]>} ads
+ */
+async function fetchAccountAds(accountId, accessToken) {
+  const ads = [];
+  let url = `${GRAPH}/act_${accountId}/ads`;
+  let params = {
+    fields: 'name,adset{destination_type,optimization_goal}',
+    limit: 500,
+    access_token: accessToken,
+  };
+  // paging.next already carries every param; cap pages so a bad cursor
+  // can't loop forever
+  for (let page = 0; url && page < 50; page++) {
+    const resp = await axios.get(url, params ? { params } : undefined);
+    ads.push(...(resp.data?.data || []));
+    url = resp.data?.paging?.next || null;
+    params = null;
+  }
+  return ads;
+}
+
 insightsRouter.get('/', async (req, res) => {
   const { startDate, endDate } = req.query;
 
@@ -78,14 +143,9 @@ insightsRouter.get('/', async (req, res) => {
 
     for (const accountId of adAccountIds) {
       try {
-        const adsResp = await axios.get(
-          `https://graph.facebook.com/v20.0/act_${accountId}/ads`,
-          {
-            params: { fields: 'name', limit: 5000, access_token: accessToken },
-          },
-        );
-        for (const ad of adsResp.data.data || []) {
-          if (ad.name) adsByName[ad.name.trim()] = ad.id;
+        for (const ad of await fetchAccountAds(accountId, accessToken)) {
+          if (!ad.name) continue;
+          adsByName[ad.name.trim()] = { id: ad.id, adType: classifyMetaAd(ad) };
         }
       } catch (err) {
         logger.error('Error fetching Meta ads for account in insights', {
@@ -98,7 +158,7 @@ insightsRouter.get('/', async (req, res) => {
     async function getInsightsForAd(adId) {
       try {
         const resp = await axios.get(
-          `https://graph.facebook.com/v20.0/${adId}/insights`,
+          `${GRAPH}/${adId}/insights`,
           {
             params: {
               fields: 'spend,actions',
@@ -152,50 +212,36 @@ insightsRouter.get('/', async (req, res) => {
       return count ?? 0;
     };
 
-    // An ad is an instant form ad if the instant form webhook has ever
-    // written a lead under its name. Not limited to the date range, so an
-    // instant form ad with no leads in the window still counts as one
-    const isInstantFormAd = async (creative) => {
-      const { data, error } = await supabaseService
-        .from('leads')
-        .select('id')
-        .eq('gsq_source', creative)
-        .eq('gsq_instant_form', true)
-        .limit(1);
-
-      if (error) {
-        logger.error('Error checking instant form ad in insights', {
-          creative,
-          error,
-        });
-        return false;
-      }
-      return data.length > 0;
-    };
-
     const sources = [];
 
     for (const [creative, sales] of Object.entries(salesBySource)) {
-      const adId = adsByName[creative];
+      const metaAd = adsByName[creative];
+      const adId = metaAd?.id;
 
-      const [metaInsights, instantForm, totalLeads, verifiedLeads] =
+      const [metaInsights, totalLeads, verifiedLeads, instantFormLeads] =
         await Promise.all([
           adId ? getInsightsForAd(adId) : { spend: 0, leads: 0 },
-          isInstantFormAd(creative),
           countLeadsForCreative(creative),
           countLeadsForCreative(creative, { verifiedOnly: true }),
+          countLeadsForCreative(creative, { instantFormOnly: true }),
         ]);
       const { spend } = metaInsights;
+
+      // Meta's own ad set settings decide the ad type. Only when Meta has no
+      // live ad under this name do we fall back to this window's leads
+      let adType = metaAd?.adType || null;
+      let adTypeSource = adType ? 'meta' : null;
+      if (!adType) {
+        adType = adTypeFromLeads(totalLeads, instantFormLeads);
+        adTypeSource = adType ? 'leads' : null;
+      }
 
       // meta's lead action on instant form ads counts every submission,
       // including ones our dedup drops, so key those off the leads table.
       // null means the count query failed; fall back to meta's number
       let leads = metaInsights.leads;
-      if (instantForm) {
-        const dbLeads = await countLeadsForCreative(creative, {
-          instantFormOnly: true,
-        });
-        if (dbLeads !== null) leads = dbLeads;
+      if (adType === 'instant_form' && instantFormLeads !== null) {
+        leads = instantFormLeads;
       }
 
       // null means zero leads for the selected creative (denominator is 0)
@@ -224,6 +270,8 @@ insightsRouter.get('/', async (req, res) => {
         closeRate: leads > 0 ? +((sales / leads) * 100).toFixed(2) : 0,
         verifiedPct,
         revenuePerLead: +revenuePerLead.toFixed(2),
+        adType,
+        adTypeSource,
       });
     }
 
@@ -241,3 +289,5 @@ insightsRouter.get('/', async (req, res) => {
 });
 
 module.exports = insightsRouter;
+module.exports.classifyMetaAd = classifyMetaAd;
+module.exports.adTypeFromLeads = adTypeFromLeads;
