@@ -428,14 +428,26 @@ const Leaderboard = () => {
             )}
           </Stack>
         </Box>
-        <DateSelector
-          startDate={startDate}
-          endDate={endDate}
-          handleStartChange={handleStartChange}
-          handleEndChange={handleEndChange}
-          refetchFunction={refetch}
-          isLoading={isLoading}
-        />
+        <Stack spacing={0.5} alignItems={{ xs: 'flex-start', sm: 'flex-end' }}>
+          <DateSelector
+            startDate={startDate}
+            endDate={endDate}
+            handleStartChange={handleStartChange}
+            handleEndChange={handleEndChange}
+            refetchFunction={refetch}
+            isLoading={isLoading}
+          />
+          {startDate && endDate && (
+            <Typography
+              variant='caption'
+              color='text.secondary'
+              fontFamily={MONO}
+            >
+              {dayjs(startDate).format('MMM D, YYYY')} –{' '}
+              {dayjs(endDate).format('MMM D, YYYY')}
+            </Typography>
+          )}
+        </Stack>
       </Stack>
 
       <Grid container spacing={2} mb={4}>
