@@ -74,7 +74,10 @@ export const SOFTWARE_PRODUCTS = [
     price: 155,
     unit: 'month',
     description: 'A dedicated messaging line for lead follow-up.',
-    subtitle: 'Your own texting number, connected to your CRM inbox',
+    // Sell Sendblue's edge, not our wiring: most agents text from green A2P
+    // SMS lines, and this one sends as blue iMessage. Android recipients
+    // still get SMS, so don't promise blue to everyone.
+    subtitle: 'Blue iMessage texts that get more replies than green SMS',
     // Subscriptions renew until cancelled, which buyers miss, so both rows
     // lead with it in the same words. gsq provisionSendblue creates the line
     // and number after the first payment.
@@ -88,7 +91,7 @@ export const SOFTWARE_PRODUCTS = [
     price: 35,
     unit: 'month',
     description: 'AI follow-up and appointment booking in Sendblue.',
-    subtitle: 'AI that follows up with your leads and books appointments',
+    subtitle: 'AI that replies to your leads and books appointments',
     // The Bot only turns on AI for an existing Sendblue line (aiEnabled), and
     // checkout doesn't check for one.
     terms: 'Renews monthly until you cancel, requires Sendblue Line.',
