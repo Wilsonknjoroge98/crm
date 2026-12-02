@@ -33,68 +33,18 @@ const isDeliveredLead = (lead) =>
 // A sale ranks in the week it was logged, because clients has no sale date of
 // its own. An agent who keys in a backlog of old sales in one sitting would
 // otherwise top this week's board with months of work (one agent's 15 sales
-// on Dec 1 were 12 Sep-Oct leads keyed in within four minutes).
-//
-// A single late sale is usually a real late close (callbacks, a slow
-// underwriting decision), so it still ranks. What doesn't rank is a backlog:
-// BACKLOG_MIN_SALES or more late sales by one agent, each logged within
-// BACKLOG_GAP_MINUTES of the one before. A sale is late when it's logged more
-// than LATE_AFTER_DAYS after its lead was delivered. Backlogged clients still
-// count as sales everywhere else; they just don't rank, since we can't tell
-// when they actually closed.
-const LATE_AFTER_DAYS = 30;
-const BACKLOG_MIN_SALES = 5;
-const BACKLOG_GAP_MINUTES = 15;
+// on Dec 1 were 12 Sep-Oct leads keyed in within four minutes). A client
+// logged more than this many days after its lead was delivered still counts
+// as a sale everywhere else; it just doesn't rank, since we can't tell when it
+// actually closed.
+const MAX_DAYS_DELIVERY_TO_LOG = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const MINUTE_MS = 60 * 1000;
 
-// Without both timestamps there's no lag to measure, so the sale isn't late.
-const isLoggedLate = (client) => {
+const isLoggedPromptly = (client) => {
   const loggedAt = Date.parse(client?.created_at);
   const deliveredAt = Date.parse(client?.lead?.created_at);
   if (Number.isNaN(loggedAt) || Number.isNaN(deliveredAt)) return false;
-  return loggedAt - deliveredAt > LATE_AFTER_DAYS * DAY_MS;
-};
-
-// Ids of the clients that belong to a backlog. Only clients the query
-// returned are seen, so a backlog keyed in across the edge of the range is
-// judged on the part inside it.
-const findBacklogClientIds = (clients) => {
-  const lateByAgent = new Map();
-  for (const client of clients || []) {
-    if (!isLoggedLate(client)) continue;
-    const agentId = client.agent_clients?.[0]?.agent_id;
-    if (!agentId) continue;
-    if (!lateByAgent.has(agentId)) lateByAgent.set(agentId, []);
-    lateByAgent.get(agentId).push({
-      id: client.id,
-      loggedAt: Date.parse(client.created_at),
-    });
-  }
-
-  const backlogIds = new Set();
-  const flush = (run) => {
-    if (run.length >= BACKLOG_MIN_SALES) {
-      for (const sale of run) backlogIds.add(sale.id);
-    }
-  };
-  for (const sales of lateByAgent.values()) {
-    sales.sort((a, b) => a.loggedAt - b.loggedAt);
-    let run = [];
-    for (const sale of sales) {
-      const previous = run[run.length - 1];
-      if (
-        previous &&
-        sale.loggedAt - previous.loggedAt > BACKLOG_GAP_MINUTES * MINUTE_MS
-      ) {
-        flush(run);
-        run = [];
-      }
-      run.push(sale);
-    }
-    flush(run);
-  }
-  return backlogIds;
+  return loggedAt - deliveredAt <= MAX_DAYS_DELIVERY_TO_LOG * DAY_MS;
 };
 
 // startDate/endDate arrive as YYYY-MM-DD Eastern days and both ends are
@@ -192,12 +142,11 @@ const createLeaderboardRouter = ({ supabase = supabaseService } = {}) => {
         };
       }
 
-      // Aggregate monthly_premium * 12 per agent: delivered leads, minus
-      // backlogs of late-logged sales
-      const backlogIds = findBacklogClientIds(clients);
+      // Aggregate monthly_premium * 12 per agent: delivered leads, logged
+      // within MAX_DAYS_DELIVERY_TO_LOG of delivery
       for (const client of clients || []) {
         if (!isDeliveredLead(client.lead)) continue;
-        if (backlogIds.has(client.id)) continue;
+        if (!isLoggedPromptly(client)) continue;
 
         const agentId = client.agent_clients?.[0]?.agent_id;
         if (!agentId || !agentMap[agentId]) continue;
@@ -238,6 +187,6 @@ const leaderboardRouter = createLeaderboardRouter();
 module.exports = leaderboardRouter;
 module.exports.createLeaderboardRouter = createLeaderboardRouter;
 module.exports.isDeliveredLead = isDeliveredLead;
-module.exports.isLoggedLate = isLoggedLate;
-module.exports.findBacklogClientIds = findBacklogClientIds;
+module.exports.isLoggedPromptly = isLoggedPromptly;
 module.exports.toRangeBounds = toRangeBounds;
+module.exports.MAX_DAYS_DELIVERY_TO_LOG = MAX_DAYS_DELIVERY_TO_LOG;
