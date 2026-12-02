@@ -98,19 +98,25 @@ export const AGED_SEGMENTS = [
 ];
 export const BANKED_SEGMENTS = ['banked', 'instant_banked'];
 
-// In-stock inventory, priced per lead inside the inventory browser.
+// In-stock inventory, priced per lead inside the inventory browser. Paid at
+// checkout for the exact leads picked, not drawn from a prepaid balance, so
+// the terms differ from the lead products above (gsq functions/marketplace).
 export const INVENTORY_PRODUCTS = [
   {
     id: 'aged',
     title: 'Aged Leads',
-    subtitle: '31–180 days old',
+    subtitle: 'Website and Instant Form leads, 31–180 days old',
+    // The original agent keeps an aged lead, and it can sell once per age
+    // tier (isAgedLeadInTier), so it's never exclusive.
+    terms: 'Pay at checkout, previously issued, delivered on purchase.',
     cta: 'Browse Aged Leads',
     segments: AGED_SEGMENTS,
   },
   {
     id: 'banked',
     title: 'Banked Leads',
-    subtitle: 'Up to 72 hours old',
+    subtitle: 'Never issued to an agent, 2–72 hours old',
+    terms: 'Pay at checkout, exclusive, delivered on purchase.',
     cta: 'Browse Banked Leads',
     segments: BANKED_SEGMENTS,
   },

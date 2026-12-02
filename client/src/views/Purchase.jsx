@@ -261,6 +261,7 @@ function InventoryRow({ product, summary }) {
         id={product.id}
         title={product.title}
         subtitle={`${product.subtitle}${stock}`}
+        terms={product.terms}
       />
       <PriceCell
         from
