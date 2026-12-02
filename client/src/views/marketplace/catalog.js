@@ -8,7 +8,9 @@ export const LEAD_PRODUCTS = [
     price: 39,
     unit: 'lead',
     description: 'Life insurance inquiries from GetSeniorQuotes.',
-    subtitle: 'High intent leads browsing quotes online',
+    subtitle: 'High intent leads browsing quotes on GetSeniorQuotes.com',
+    // Purchase terms, on their own line under the subtitle.
+    terms: 'Prepaid, exclusive, delivered in real time.',
     cta: 'Order Website Leads',
     featured: true,
     href: 'https://buy.stripe.com/8x24gz9KsgUD9gKeKN6Ri0p',
@@ -20,7 +22,12 @@ export const LEAD_PRODUCTS = [
     price: 25,
     unit: 'lead',
     description: 'GSQ-branded inquiries captured on Meta.',
+    // Same terms, word for word, as Website: both are prepaid, exclusive and
+    // issued as they're submitted. The real difference, that gsq's
+    // pickAgentFromPool only issues these to agents with Ringy, GoHighLevel,
+    // SendBlue or InsurDial connected, belongs on the checkout page.
     subtitle: 'Inquiries submitted directly on Meta',
+    terms: 'Prepaid, exclusive, delivered in real time.',
     cta: 'Order Instant Form Leads',
     href: 'https://buy.stripe.com/3cIdR92i033NboS4696Ri0A',
   },
@@ -30,8 +37,12 @@ export const LEAD_PRODUCTS = [
     title: 'GSQ Live Transfers',
     price: 60,
     unit: 'transfer',
-    description: 'Inbound calls. Charged when the call lasts 90+ seconds.',
+    description:
+      'Inbound calls, paid in advance. A transfer is used only when the connected call lasts longer than 90 seconds.',
+    // Prepaid; telnyxCallControl (gsq) only deducts a transfer when the
+    // bridged call runs past 90 seconds.
     subtitle: 'Live inbound calls from the GSQ website',
+    terms: 'Prepaid, exclusive, only calls over 90 seconds count.',
     cta: 'Order Live Transfers',
     href: 'https://buy.stripe.com/dRm00j7CkgUDdx01Y16Ri0b',
   },
@@ -43,7 +54,10 @@ export const LEAD_PRODUCTS = [
     unit: 'lead',
     description: 'Mortgage protection inquiries. Pay per lead.',
     listTitle: 'Keyley',
-    subtitle: 'High intent mortgage-focused website leads',
+    subtitle: 'Homeowners requesting quotes on Keyley.com',
+    // Same terms as the GSQ rows. Before Keyley goes live, gsq needs a Stripe
+    // product that adds to outstandingKeyley (stripePurchase has none yet).
+    terms: 'Prepaid, exclusive, delivered in real time.',
     cta: 'Available Dec 7',
     available: false,
     availabilityText: 'Monday, December 7',
@@ -60,7 +74,11 @@ export const SOFTWARE_PRODUCTS = [
     price: 155,
     unit: 'month',
     description: 'A dedicated messaging line for lead follow-up.',
-    subtitle: 'Messaging',
+    subtitle: 'Your own texting number, connected to your CRM inbox',
+    // Subscriptions renew until cancelled, which buyers miss, so both rows
+    // lead with it in the same words. gsq provisionSendblue creates the line
+    // and number after the first payment.
+    terms: 'Renews monthly until you cancel, set up automatically.',
     cta: 'Subscribe to Line',
     href: 'https://buy.stripe.com/eVq7sL8GodIrakO4696Ri0v',
   },
@@ -70,7 +88,10 @@ export const SOFTWARE_PRODUCTS = [
     price: 35,
     unit: 'month',
     description: 'AI follow-up and appointment booking in Sendblue.',
-    subtitle: 'Automation',
+    subtitle: 'AI that follows up with your leads and books appointments',
+    // The Bot only turns on AI for an existing Sendblue line (aiEnabled), and
+    // checkout doesn't check for one.
+    terms: 'Renews monthly until you cancel, requires Sendblue Line.',
     cta: 'Add Bot Automation',
     href: 'https://buy.stripe.com/bJedR97Ck0VF1Oi0TX6Ri0B',
   },
@@ -84,19 +105,25 @@ export const AGED_SEGMENTS = [
 ];
 export const BANKED_SEGMENTS = ['banked', 'instant_banked'];
 
-// In-stock inventory, priced per lead inside the inventory browser.
+// In-stock inventory, priced per lead inside the inventory browser. Paid at
+// checkout for the exact leads picked, not drawn from a prepaid balance, so
+// the terms differ from the lead products above (gsq functions/marketplace).
 export const INVENTORY_PRODUCTS = [
   {
     id: 'aged',
     title: 'Aged Leads',
-    subtitle: '31–180 days old',
+    subtitle: 'Website and Instant Form leads, 31–180 days old',
+    // The original agent keeps an aged lead, and it can sell once per age
+    // tier (isAgedLeadInTier), so it's never exclusive.
+    terms: 'Pay at checkout, previously issued, delivered on purchase.',
     cta: 'Browse Aged Leads',
     segments: AGED_SEGMENTS,
   },
   {
     id: 'banked',
     title: 'Banked Leads',
-    subtitle: 'Up to 72 hours old',
+    subtitle: 'Never issued to an agent, 2–72 hours old',
+    terms: 'Pay at checkout, exclusive, delivered on purchase.',
     cta: 'Browse Banked Leads',
     segments: BANKED_SEGMENTS,
   },
