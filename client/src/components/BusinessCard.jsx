@@ -16,10 +16,13 @@ import {
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import CheckIcon from '@mui/icons-material/Check';
 import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
-import CallOutlinedIcon from '@mui/icons-material/CallOutlined';
-import SmsOutlinedIcon from '@mui/icons-material/SmsOutlined';
-import AssignmentTurnedInOutlinedIcon from '@mui/icons-material/AssignmentTurnedInOutlined';
-import EventOutlinedIcon from '@mui/icons-material/EventOutlined';
+import {
+  Phone,
+  ChatCircle,
+  CalendarBlank,
+  SealCheck,
+  FilePlus,
+} from '@phosphor-icons/react';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
@@ -43,10 +46,26 @@ const NOTES_DEBOUNCE_MS = 800;
 // (CreateClientDialog), so it's wired up separately
 // below instead of joining this list.
 const QUICK_ACTIONS = [
-  ['Call', CallOutlinedIcon],
-  ['Text', SmsOutlinedIcon],
-  ['Appointment', EventOutlinedIcon],
+  ['Call', Phone],
+  ['Text', ChatCircle],
+  ['Appointment', CalendarBlank],
 ];
+
+// Phosphor Light for the action column: heavier than the SidePanel's Thin
+// so the icons hold up at 16px inside buttons on a white card.
+const ACTION_ICON = { size: 16, weight: 'light' };
+
+// Matches the live Text button: white, grey border, faint shadow. Neutral so
+// it sits quietly on the green sold card.
+const NEUTRAL_ACTION_SX = {
+  justifyContent: 'flex-start',
+  textTransform: 'none',
+  bgcolor: '#FFFFFF',
+  color: 'text.primary',
+  borderColor: '#D1D5DB',
+  boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
+  '&:hover': { bgcolor: '#F9FAFB', borderColor: '#9CA3AF' },
+};
 
 // Sale amount comes from clients.monthly_premium, the sale value captured
 // at close, annualised the same way Total Closed and the leaderboards do
@@ -831,15 +850,18 @@ const BusinessCard = ({
                         isTextAction ? () => onText?.(person) : undefined
                       }
                       startIcon={
-                        <Icon
+                        <Box
+                          component='span'
                           sx={{
-                            fontSize: '1rem !important',
+                            display: 'flex',
                             color: isEnabled
                               ? '#007AFF' // Signature iMessage blue icon
                               : 'text.disabled',
                             transition: 'color 0.15s ease',
                           }}
-                        />
+                        >
+                          <Icon {...ACTION_ICON} />
+                        </Box>
                       }
                       sx={{
                         justifyContent: 'flex-start',
@@ -886,37 +908,57 @@ const BusinessCard = ({
                 </Tooltip>
               );
             })}
-            {isSale && hasNoPolicies ? (
-              <Button
-                fullWidth
-                size='small'
-                variant='outlined'
-                color='warning'
-                startIcon={<AssignmentTurnedInOutlinedIcon />}
-                onClick={() => onAddPolicy?.(person)}
-                sx={{ justifyContent: 'flex-start', textTransform: 'none' }}
-              >
-                Add Policy
-              </Button>
-            ) : isSale ? (
-              <Button
-                fullWidth
-                size='small'
-                variant='outlined'
-                disabled
-                startIcon={<AssignmentTurnedInOutlinedIcon />}
-                sx={{
-                  justifyContent: 'flex-start',
-                  textTransform: 'none',
-                  '&.Mui-disabled': {
-                    color: 'success.main',
-                    borderColor: 'success.main',
-                    opacity: 0.9,
-                  },
-                }}
-              >
-                Sold
-              </Button>
+            {isSale ? (
+              <>
+                {/* The card's green border and SALE chip already say sold,
+                    so this stays neutral with only the seal in green. */}
+                <Button
+                  fullWidth
+                  size='small'
+                  variant='outlined'
+                  disabled
+                  startIcon={
+                    <Box
+                      component='span'
+                      sx={{ display: 'flex', color: 'success.main' }}
+                    >
+                      <SealCheck size={ACTION_ICON.size} weight='fill' />
+                    </Box>
+                  }
+                  sx={{
+                    justifyContent: 'flex-start',
+                    textTransform: 'none',
+                    '&.Mui-disabled': {
+                      bgcolor: '#FFFFFF',
+                      color: 'text.secondary',
+                      borderColor: '#E5E7EB',
+                    },
+                  }}
+                >
+                  Sold
+                </Button>
+                {/* Optional, and most agents never add one, so neutral
+                    rather than a warning. */}
+                {hasNoPolicies && (
+                  <Button
+                    fullWidth
+                    size='small'
+                    variant='outlined'
+                    startIcon={
+                      <Box
+                        component='span'
+                        sx={{ display: 'flex', color: 'text.secondary' }}
+                      >
+                        <FilePlus {...ACTION_ICON} />
+                      </Box>
+                    }
+                    onClick={() => onAddPolicy?.(person)}
+                    sx={NEUTRAL_ACTION_SX}
+                  >
+                    Add Policy
+                  </Button>
+                )}
+              </>
             ) : (
               <Tooltip
                 title={
@@ -931,7 +973,7 @@ const BusinessCard = ({
                     size='small'
                     variant='outlined'
                     disabled={isRefundLocked}
-                    startIcon={<AssignmentTurnedInOutlinedIcon />}
+                    startIcon={<SealCheck {...ACTION_ICON} />}
                     onClick={() => onMarkSold?.(person)}
                     sx={{ justifyContent: 'flex-start', textTransform: 'none' }}
                   >
