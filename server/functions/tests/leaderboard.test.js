@@ -11,6 +11,8 @@ jest.mock('firebase-functions/logger', () => ({
 const {
   createLeaderboardRouter,
   isDeliveredLead,
+  isLoggedPromptly,
+  toRangeBounds,
 } = require('../endpoints/leaderboard');
 
 const AGENTS = [
@@ -18,18 +20,23 @@ const AGENTS = [
   { id: 'a2', first_name: 'Benito', last_name: 'Pagani' },
 ];
 
-const sale = (id, agentId, monthly, lead) => ({
+// Logged a day after delivery unless the lead says otherwise.
+const LOGGED_AT = '2026-11-26T15:00:00.000Z';
+const DELIVERED_AT = '2026-11-25T15:00:00.000Z';
+
+const sale = (id, agentId, monthly, lead, loggedAt = LOGGED_AT) => ({
   id,
   monthly_premium: monthly,
+  created_at: loggedAt,
   agent_clients: [{ agent_id: agentId }],
-  lead,
+  lead: lead && { created_at: DELIVERED_AT, ...lead },
 });
 
 // agents resolve in one read; clients resolve `pages` in order, one per
 // .range() call
 const makeSupabase = (pages, agents = AGENTS) => {
   let index = 0;
-  const calls = { gte: [], lte: [], select: [] };
+  const calls = { gte: [], lt: [], select: [] };
   const clientsQuery = {
     select: jest.fn((fields) => {
       calls.select.push(fields);
@@ -40,8 +47,8 @@ const makeSupabase = (pages, agents = AGENTS) => {
       calls.gte.push(args);
       return clientsQuery;
     }),
-    lte: jest.fn((...args) => {
-      calls.lte.push(args);
+    lt: jest.fn((...args) => {
+      calls.lt.push(args);
       return clientsQuery;
     }),
     order: jest.fn(() => clientsQuery),
@@ -104,7 +111,7 @@ describe('GET /leaderboard', () => {
       { name: 'Benito Pagani', count: 1, premiumAmount: 120 },
     ]);
     expect(supabase.calls.select[0]).toMatch(
-      /leads!clients_lead_id_fkey\(gsq_id, gsq_instant_form\)/,
+      /leads!clients_lead_id_fkey\(gsq_id, gsq_instant_form, created_at\)/,
     );
   });
 
@@ -133,13 +140,107 @@ describe('GET /leaderboard', () => {
       { name: 'Mark Wallace', count: 1001, premiumAmount: 12012 },
     ]);
     expect(supabase.clientsQuery.range).toHaveBeenCalledTimes(2);
+    // Eastern midnight Nov 23 up to (not including) Eastern midnight Nov 30
     expect(supabase.calls.gte).toEqual([
-      ['created_at', '2026-11-23'],
-      ['created_at', '2026-11-23'],
+      ['created_at', '2026-11-23T05:00:00.000Z'],
+      ['created_at', '2026-11-23T05:00:00.000Z'],
     ]);
-    expect(supabase.calls.lte).toEqual([
-      ['created_at', '2026-11-29'],
-      ['created_at', '2026-11-29'],
+    expect(supabase.calls.lt).toEqual([
+      ['created_at', '2026-11-30T05:00:00.000Z'],
+      ['created_at', '2026-11-30T05:00:00.000Z'],
     ]);
+  });
+
+  test('a backlog of old sales logged in one sitting does not rank', async () => {
+    // Dec 1 backlog: Sep-Oct leads keyed in within four minutes, next to
+    // a few fresh closes
+    const backlog = Array.from({ length: 12 }, (_, i) =>
+      sale(
+        `old${i}`,
+        'a2',
+        150,
+        { gsq_id: `go${i}`, created_at: '2026-09-15T15:00:00.000Z' },
+        '2026-12-01T20:04:00.000Z',
+      ),
+    );
+    const fresh = [
+      sale(
+        'f1',
+        'a2',
+        200,
+        { gsq_id: 'gf1', created_at: '2026-11-25T07:44:00.000Z' },
+        '2026-12-01T00:08:00.000Z',
+      ),
+      sale(
+        'f2',
+        'a2',
+        100,
+        { gsq_id: 'gf2', created_at: '2026-11-27T16:46:00.000Z' },
+        '2026-12-01T20:02:00.000Z',
+      ),
+    ];
+    const supabase = makeSupabase([[...backlog, ...fresh]]);
+
+    const res = await request(makeApp(supabase)).get(
+      '/leaderboard?startDate=2026-11-25&endDate=2026-12-02',
+    );
+
+    expect(res.body).toEqual([
+      { name: 'Benito Pagani', count: 2, premiumAmount: 3600 },
+    ]);
+  });
+});
+
+describe('isLoggedPromptly', () => {
+  const at = (loggedAt, deliveredAt) => ({
+    created_at: loggedAt,
+    lead: { created_at: deliveredAt },
+  });
+
+  test('counts a sale logged up to 30 days after delivery', () => {
+    expect(
+      isLoggedPromptly(at('2026-12-01T12:00:00Z', '2026-11-01T12:00:00Z')),
+    ).toBe(true);
+    expect(
+      isLoggedPromptly(at('2026-11-02T12:00:00Z', '2026-11-01T12:00:00Z')),
+    ).toBe(true);
+  });
+
+  test('skips a sale logged later than that', () => {
+    expect(
+      isLoggedPromptly(at('2026-12-01T12:00:01Z', '2026-11-01T12:00:00Z')),
+    ).toBe(false);
+    expect(
+      isLoggedPromptly(at('2026-12-01T20:04:00Z', '2026-09-15T15:00:00Z')),
+    ).toBe(false);
+  });
+
+  test('skips a sale with no delivery time to measure from', () => {
+    expect(isLoggedPromptly(at('2026-12-01T12:00:00Z', null))).toBe(false);
+    expect(isLoggedPromptly({ created_at: '2026-12-01T12:00:00Z' })).toBe(false);
+  });
+});
+
+describe('toRangeBounds', () => {
+  test('covers whole Eastern days, end day included', () => {
+    expect(
+      toRangeBounds({ startDate: '2026-11-25', endDate: '2026-12-02' }),
+    ).toEqual({
+      from: '2026-11-25T05:00:00.000Z',
+      before: '2026-12-03T05:00:00.000Z',
+    });
+  });
+
+  test('uses daylight time in summer', () => {
+    expect(
+      toRangeBounds({ startDate: '2026-07-01', endDate: '2026-07-01' }),
+    ).toEqual({
+      from: '2026-07-01T04:00:00.000Z',
+      before: '2026-07-02T04:00:00.000Z',
+    });
+  });
+
+  test('leaves an open end open', () => {
+    expect(toRangeBounds({})).toEqual({ from: null, before: null });
   });
 });
