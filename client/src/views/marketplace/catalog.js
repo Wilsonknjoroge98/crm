@@ -42,7 +42,7 @@ export const LEAD_PRODUCTS = [
     // Prepaid; telnyxCallControl (gsq) only deducts a transfer when the
     // bridged call runs past 90 seconds.
     subtitle: 'Live inbound calls from the GSQ website',
-    terms: 'Prepaid, only calls over 90 seconds count.',
+    terms: 'Prepaid, exclusive, only calls over 90 seconds count.',
     cta: 'Order Live Transfers',
     href: 'https://buy.stripe.com/dRm00j7CkgUDdx01Y16Ri0b',
   },
