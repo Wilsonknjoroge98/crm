@@ -8,8 +8,9 @@ export const LEAD_PRODUCTS = [
     price: 39,
     unit: 'lead',
     description: 'Life insurance inquiries from GetSeniorQuotes.',
-    subtitle:
-      'High intent leads browsing quotes on GetSeniorQuotes.com · Prepaid, exclusive, delivered in real time.',
+    subtitle: 'High intent leads browsing quotes on GetSeniorQuotes.com',
+    // Purchase terms, on their own line under the subtitle.
+    terms: 'Prepaid, exclusive, delivered in real time.',
     cta: 'Order Website Leads',
     featured: true,
     href: 'https://buy.stripe.com/8x24gz9KsgUD9gKeKN6Ri0p',
@@ -25,8 +26,8 @@ export const LEAD_PRODUCTS = [
     // issued as they're submitted. The real difference, that gsq's
     // pickAgentFromPool only issues these to agents with Ringy, GoHighLevel,
     // SendBlue or InsurDial connected, belongs on the checkout page.
-    subtitle:
-      'Inquiries submitted directly on Meta · Prepaid, exclusive, delivered in real time.',
+    subtitle: 'Inquiries submitted directly on Meta',
+    terms: 'Prepaid, exclusive, delivered in real time.',
     cta: 'Order Instant Form Leads',
     href: 'https://buy.stripe.com/3cIdR92i033NboS4696Ri0A',
   },
@@ -40,8 +41,8 @@ export const LEAD_PRODUCTS = [
       'Inbound calls, paid in advance. A transfer is used only when the connected call lasts longer than 90 seconds.',
     // Prepaid; telnyxCallControl (gsq) only deducts a transfer when the
     // bridged call runs past 90 seconds.
-    subtitle:
-      'Live inbound calls from the GSQ website · Prepaid. Only calls over 90 seconds count.',
+    subtitle: 'Live inbound calls from the GSQ website',
+    terms: 'Prepaid, only calls over 90 seconds count.',
     cta: 'Order Live Transfers',
     href: 'https://buy.stripe.com/dRm00j7CkgUDdx01Y16Ri0b',
   },

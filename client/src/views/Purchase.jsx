@@ -112,7 +112,9 @@ function SectionRow({ label }) {
   );
 }
 
-function ProductCell({ id, title, subtitle, muted }) {
+// Title, then what the product is, then its purchase terms on a line of
+// their own, so every row breaks in the same place.
+function ProductCell({ id, title, subtitle, terms, muted }) {
   const Icon = ICONS[id];
   return (
     <TableCell component='th' scope='row' sx={cellSx}>
@@ -133,9 +135,14 @@ function ProductCell({ id, title, subtitle, muted }) {
           >
             {title}
           </Typography>
-          <Typography variant='caption' color='text.secondary'>
+          <Typography variant='caption' color='text.secondary' component='p'>
             {subtitle}
           </Typography>
+          {terms && (
+            <Typography variant='caption' color='text.secondary' component='p'>
+              {terms}
+            </Typography>
+          )}
         </Box>
       </Stack>
     </TableCell>
@@ -205,6 +212,7 @@ function CheckoutRow({ product, email }) {
         id={product.id}
         title={product.listTitle || product.title}
         subtitle={product.subtitle}
+        terms={product.terms}
         muted={unavailable}
       />
       <PriceCell
