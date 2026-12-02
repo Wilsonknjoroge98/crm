@@ -8,7 +8,8 @@ export const LEAD_PRODUCTS = [
     price: 39,
     unit: 'lead',
     description: 'Life insurance inquiries from GetSeniorQuotes.',
-    subtitle: 'High intent leads browsing quotes online',
+    subtitle:
+      'High intent leads browsing quotes on GetSeniorQuotes.com · Prepaid, exclusive, delivered in real time.',
     cta: 'Order Website Leads',
     featured: true,
     href: 'https://buy.stripe.com/8x24gz9KsgUD9gKeKN6Ri0p',
