@@ -26,7 +26,7 @@ export const LEAD_PRODUCTS = [
     // issued as they're submitted. The real difference, that gsq's
     // pickAgentFromPool only issues these to agents with Ringy, GoHighLevel,
     // SendBlue or InsurDial connected, belongs on the checkout page.
-    subtitle: 'GSQ-branded inquiries submitted directly on Meta',
+    subtitle: 'GSQ-branded leads submitted directly on Meta',
     terms: 'Prepaid, exclusive, delivered in real time.',
     cta: 'Order Instant Form Leads',
     href: 'https://buy.stripe.com/3cIdR92i033NboS4696Ri0A',
