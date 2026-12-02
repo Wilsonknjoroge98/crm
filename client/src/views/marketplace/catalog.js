@@ -74,7 +74,11 @@ export const SOFTWARE_PRODUCTS = [
     price: 155,
     unit: 'month',
     description: 'A dedicated messaging line for lead follow-up.',
-    subtitle: 'Messaging',
+    subtitle: 'Your own texting number, connected to your CRM inbox',
+    // Subscriptions renew until cancelled, which buyers miss, so both rows
+    // lead with it in the same words. gsq provisionSendblue creates the line
+    // and number after the first payment.
+    terms: 'Renews monthly until you cancel, set up automatically.',
     cta: 'Subscribe to Line',
     href: 'https://buy.stripe.com/eVq7sL8GodIrakO4696Ri0v',
   },
@@ -84,7 +88,10 @@ export const SOFTWARE_PRODUCTS = [
     price: 35,
     unit: 'month',
     description: 'AI follow-up and appointment booking in Sendblue.',
-    subtitle: 'Automation',
+    subtitle: 'AI that follows up with your leads and books appointments by text',
+    // The Bot only turns on AI for an existing Sendblue line (aiEnabled), and
+    // checkout doesn't check for one.
+    terms: 'Renews monthly until you cancel, requires Sendblue Line.',
     cta: 'Add Bot Automation',
     href: 'https://buy.stripe.com/bJedR97Ck0VF1Oi0TX6Ri0B',
   },
