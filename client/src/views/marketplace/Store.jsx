@@ -49,7 +49,6 @@ import {
   CartButton,
   MarketplaceHeader,
   MarketplacePage,
-  MARKETPLACE_CONTENT_WIDTH,
   QtyStepper,
   formatMoney,
   labelSx,
@@ -852,13 +851,13 @@ export default function Store() {
           }}
         >
           {/* the bar spans the viewport; its contents line up with the page */}
-          <Container maxWidth='xl' sx={{ px: { xs: 2, md: 3 } }}>
+          <Container maxWidth='lg' sx={{ px: { xs: 2, md: 3 } }}>
             <Stack
               direction='row'
               justifyContent='space-between'
               alignItems='center'
               spacing={2}
-              sx={{ py: 1.5, maxWidth: MARKETPLACE_CONTENT_WIDTH }}
+              sx={{ py: 1.5 }}
             >
               <Typography variant='body2' color='text.secondary'>
                 <Box
