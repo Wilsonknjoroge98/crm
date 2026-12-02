@@ -30,8 +30,12 @@ export const LEAD_PRODUCTS = [
     title: 'GSQ Live Transfers',
     price: 60,
     unit: 'transfer',
-    description: 'Inbound calls. Charged when the call lasts 90+ seconds.',
-    subtitle: 'Live inbound calls from the GSQ website',
+    description:
+      'Inbound calls, paid in advance. A transfer is used only when the connected call lasts longer than 90 seconds.',
+    // Prepaid; telnyxCallControl (gsq) only deducts a transfer when the
+    // bridged call runs past 90 seconds.
+    subtitle:
+      'Live inbound calls from the GSQ website · Prepaid. Only calls over 90 seconds count.',
     cta: 'Order Live Transfers',
     href: 'https://buy.stripe.com/dRm00j7CkgUDdx01Y16Ri0b',
   },
