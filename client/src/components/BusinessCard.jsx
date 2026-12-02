@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Box,
   Button,
+  ButtonBase,
   Checkbox,
   Chip,
   Grid,
@@ -23,12 +24,12 @@ import {
   SealCheck,
   FilePlus,
   Article,
+  CaretRight,
 } from '@phosphor-icons/react';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import dayjs from 'dayjs';
-import Pill from './Pill';
 import { useMutation } from '@tanstack/react-query';
 import { enqueueSnackbar } from 'notistack';
 import { saveBusinessNotes } from '../utils/query';
@@ -45,6 +46,26 @@ const NOTES_DEBOUNCE_MS = 800;
 // that route into the "notify me" signup. Mark Sold already has a real flow
 // (CreateClientDialog), so it's wired up separately
 // below instead of joining this list.
+// Policy reference row in the Actions column (see BusinessCard below).
+const POLICY_ROW_SX = {
+  width: '100%',
+  justifyContent: 'flex-start',
+  gap: 1,
+  px: 1.25,
+  py: 0.75,
+  borderRadius: 1.5,
+  bgcolor: '#FFFFFF',
+  border: '1px solid #D1D5DB',
+  boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
+  transition: 'all 0.15s ease',
+  '& .caret': { color: 'text.disabled', transition: 'all 0.15s ease' },
+  '&:hover': {
+    bgcolor: 'secondary.light',
+    borderColor: 'secondary.main',
+    '& .caret': { color: 'secondary.main', transform: 'translateX(2px)' },
+  },
+};
+
 const QUICK_ACTIONS = [
   ['Call', Phone],
   ['Text', ChatCircle],
@@ -959,30 +980,69 @@ const BusinessCard = ({
                     Add Policy
                   </Button>
                 ) : (
-                  <Pill
+                  // A record to open, like an account number in a banking
+                  // app: white and bordered like its neighbours, slate on
+                  // hover.
+                  <ButtonBase
                     onClick={() => onEditPolicy?.(person, latestPolicy)}
                     aria-label='View or edit policy'
-                    sx={{
-                      width: '100%',
-                      justifyContent: 'flex-start',
-                      px: 1.25,
-                      py: 0.6,
-                    }}
-                    icon={<Article {...ACTION_ICON} />}
+                    sx={POLICY_ROW_SX}
                   >
+                    <Box
+                      component='span'
+                      sx={{ display: 'flex', color: 'secondary.main' }}
+                    >
+                      <Article {...ACTION_ICON} />
+                    </Box>
                     <Typography
-                      variant='body2'
+                      component='span'
+                      sx={{
+                        fontSize: '0.66rem',
+                        fontWeight: 600,
+                        letterSpacing: '0.12em',
+                        textTransform: 'uppercase',
+                        color: 'text.secondary',
+                        flexShrink: 0,
+                      }}
+                    >
+                      Policy
+                    </Typography>
+                    <Typography
+                      component='span'
+                      noWrap
                       sx={{
                         fontFamily: MONO,
                         fontSize: '0.8rem',
-                        color: 'inherit',
+                        color: 'text.primary',
+                        minWidth: 0,
+                        flex: 1,
+                        textAlign: 'left',
                       }}
                     >
                       #{latestPolicy.policy_number}
-                      {person.policies.length > 1 &&
-                        ` (+${person.policies.length - 1} more)`}
                     </Typography>
-                  </Pill>
+                    {person.policies.length > 1 && (
+                      <Typography
+                        component='span'
+                        aria-label={`${person.policies.length - 1} more policies`}
+                        sx={{
+                          fontSize: '0.7rem',
+                          fontWeight: 600,
+                          color: 'secondary.main',
+                          flexShrink: 0,
+                        }}
+                      >
+                        +{person.policies.length - 1}
+                      </Typography>
+                    )}
+                    <Box
+                      component='span'
+                      className='caret'
+                      sx={{ display: 'flex' }}
+                    >
+                      <CaretRight size={12} weight='bold' />
+                    </Box>
+                  </ButtonBase>
                 )}
               </>
             ) : (
