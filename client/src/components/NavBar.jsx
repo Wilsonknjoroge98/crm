@@ -9,13 +9,10 @@ import {
   Stack,
   Button,
 } from '@mui/material';
-import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
-import PersonAddOutlinedIcon from '@mui/icons-material/PersonAddOutlined';
-import LocalOfferOutlinedIcon from '@mui/icons-material/LocalOfferOutlined';
+import { Tag, UserPlus, CaretDown } from '@phosphor-icons/react';
 import InviteAgentDialog from './InviteAgentDialog';
 import ProfilePopover from './ProfilePopover';
 import OffersPopover, { FREE_LEAD_OFFERS } from './OffersPopover';
-import Pill from './Pill';
 
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -29,14 +26,27 @@ import { apiClient, getOffers } from '../utils/query';
 const drawerWidth = 220;
 const MONO = '"JetBrains Mono", monospace';
 
-const navPillSx = { px: 2.5, py: 1 };
+// Phosphor Light, same as the BusinessCard actions: interactive icons on a
+// white surface need a little more weight than the SidePanel's Thin.
+const NAV_ICON = { size: 16, weight: 'light' };
 
-const pillLabelSx = {
-  fontFamily: MONO,
-  fontWeight: 600,
-  fontSize: '0.72rem',
-  letterSpacing: '0.04em',
-  color: 'inherit',
+// Shared by Offers and Invite Agent: a fixed height so the Offers count badge
+// can't make one taller than the other, and the SidePanel's label type
+// (13px, 0.01em) at 500, between its idle 400 and active 500.
+const NAV_BUTTON_SX = {
+  height: 32,
+  py: 0,
+  px: 1.25,
+  borderRadius: 1.5,
+  textTransform: 'none',
+  fontFamily: '"Inter", sans-serif',
+  fontSize: '0.8125rem',
+  fontWeight: 500,
+  letterSpacing: '0.01em',
+  lineHeight: 1,
+  color: 'text.primary',
+  bgcolor: '#FFFFFF',
+  boxShadow: 'none',
 };
 
 export default function NavBar() {
@@ -119,7 +129,8 @@ export default function NavBar() {
           height: 64,
           width: `calc(100% - ${drawerWidth}px)`,
           ml: `${drawerWidth}px`,
-          boxShadow: 5,
+          // Flat like the SidePanel: a hairline border, no drop shadow.
+          boxShadow: 'none',
           bgcolor: 'transparent',
           borderBottom: '1px solid #E2E8F0',
         }}
@@ -133,28 +144,23 @@ export default function NavBar() {
             variant='outlined'
             onClick={(event) => setOffersAnchorEl(event.currentTarget)}
             startIcon={
-              <LocalOfferOutlinedIcon
+              <Box
+                component='span'
                 sx={{
-                  fontSize: '0.95rem !important',
+                  display: 'flex',
                   color: Boolean(offersAnchorEl)
                     ? 'action.main'
                     : 'text.secondary',
                   transition: 'color 0.15s ease',
                 }}
-              />
+              >
+                <Tag {...NAV_ICON} />
+              </Box>
             }
             sx={{
+              ...NAV_BUTTON_SX,
               mr: 1.5,
-              py: 0.5,
-              px: 1.25,
-              borderRadius: 1.5,
-              textTransform: 'none',
-              bgcolor: '#FFFFFF',
               borderColor: Boolean(offersAnchorEl) ? 'action.main' : '#E5E7EB',
-              color: 'text.primary',
-              boxShadow: Boolean(offersAnchorEl)
-                ? '0 0 0 1px #D4AF37, 0 1px 3px rgba(0, 0, 0, 0.05)'
-                : '0 1px 2px rgba(0, 0, 0, 0.03)',
               '&:hover': {
                 borderColor: 'action.main',
                 bgcolor: '#FFFFFF',
@@ -169,7 +175,8 @@ export default function NavBar() {
                   py: 0.1,
                   borderRadius: 1,
                   fontSize: '0.675rem',
-                  fontWeight: 700,
+                  fontWeight: 600,
+                  lineHeight: 1.4,
                   fontFamily: MONO,
                   bgcolor: 'rgba(212, 175, 55, 0.15)',
                   color: '#7A5400',
@@ -179,12 +186,7 @@ export default function NavBar() {
               </Box>
               <Typography
                 component='span'
-                sx={{
-                  fontFamily: '"Inter", sans-serif',
-                  fontSize: '0.8125rem',
-                  fontWeight: 600,
-                  color: 'text.primary',
-                }}
+                sx={{ font: 'inherit', letterSpacing: 'inherit' }}
               >
                 {`Offer${offers.length + FREE_LEAD_OFFERS.length !== 1 ? 's' : ''}`}
               </Typography>
@@ -197,26 +199,17 @@ export default function NavBar() {
             variant='outlined'
             onClick={() => setInviteOpen(true)}
             startIcon={
-              <PersonAddOutlinedIcon
-                sx={{
-                  fontSize: '0.95rem !important',
-                  color: 'text.secondary',
-                }}
-              />
+              <Box
+                component='span'
+                sx={{ display: 'flex', color: 'text.secondary' }}
+              >
+                <UserPlus {...NAV_ICON} />
+              </Box>
             }
             sx={{
+              ...NAV_BUTTON_SX,
               mr: 2.5,
-              py: 0.5,
-              px: 1.5,
-              borderRadius: 1.5,
-              textTransform: 'none',
-              fontSize: '0.8125rem',
-              fontWeight: 600,
-              fontFamily: '"Inter", sans-serif',
-              color: 'text.primary',
-              bgcolor: '#FFFFFF',
               borderColor: '#E5E7EB',
-              boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
               '&:hover': {
                 borderColor: '#051118',
                 bgcolor: '#F9FAFB',
@@ -253,7 +246,6 @@ export default function NavBar() {
                     fontWeight: 700,
                     color: '#fff',
                     bgcolor: stringToColor(agentData?.name || ''),
-                    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
                   }}
                 >
                   <Typography variant='caption' sx={{ fontWeight: 700 }}>
@@ -274,9 +266,9 @@ export default function NavBar() {
                 </Typography>
               </>
             )}
-            <ArrowDropDownIcon
-              sx={{ color: 'text.secondary', fontSize: '1.25rem' }}
-            />
+            <Box sx={{ display: 'flex', color: 'text.secondary' }}>
+              <CaretDown size={14} weight='light' />
+            </Box>
           </Stack>
 
           <ProfilePopover
