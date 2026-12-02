@@ -261,7 +261,7 @@ function InventoryRow({ product, summary }) {
         note='View pricing'
         loading={summary.loading}
       />
-      <ModelCell label='Buy inventory' />
+      <ModelCell label={PURCHASE_MODEL.lead} />
       <TableCell sx={cellSx} aria-live='polite'>
         {summary.loading ? (
           <Skeleton variant='rounded' height={40} />
