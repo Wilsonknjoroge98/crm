@@ -391,7 +391,9 @@ const Leaderboard = () => {
               variant='body2'
               color='text.secondary'
             >
-              Top performing agents
+              {startDate && endDate
+                ? `${dayjs(startDate).format('MMM D, YYYY')} – ${dayjs(endDate).format('MMM D, YYYY')}`
+                : 'All dates'}
             </Typography>
             <Typography variant='body2' color='text.disabled'>
               |

@@ -2,6 +2,15 @@ const express = require('express');
 const logger = require('firebase-functions/logger');
 const { supabaseService } = require('../services/supabase');
 const { fetchAllRows } = require('./business');
+const dayjs = require('dayjs');
+const utc = require('dayjs/plugin/utc');
+const timezone = require('dayjs/plugin/timezone');
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+// The board's days are Eastern days, like the rest of the business reporting.
+const TZ = 'America/New_York';
 
 // Agents whose sales are entered incorrectly (e.g. by an offshore VA) and
 // would skew the rankings. Their clients are still recorded, just not ranked.
@@ -21,11 +30,45 @@ const EXCLUDED_AGENT_IDS = new Set([
 const isDeliveredLead = (lead) =>
   Boolean(lead?.gsq_id || lead?.gsq_instant_form);
 
+// A sale ranks in the week it was logged, because clients has no sale date of
+// its own. An agent who keys in a backlog of old sales in one sitting would
+// otherwise top this week's board with months of work (one agent's 15 sales
+// on Dec 1 were 12 Sep-Oct leads keyed in within four minutes). A client
+// logged more than this many days after its lead was delivered still counts
+// as a sale everywhere else; it just doesn't rank, since we can't tell when it
+// actually closed.
+const MAX_DAYS_DELIVERY_TO_LOG = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const isLoggedPromptly = (client) => {
+  const loggedAt = Date.parse(client?.created_at);
+  const deliveredAt = Date.parse(client?.lead?.created_at);
+  if (Number.isNaN(loggedAt) || Number.isNaN(deliveredAt)) return false;
+  return loggedAt - deliveredAt <= MAX_DAYS_DELIVERY_TO_LOG * DAY_MS;
+};
+
+// startDate/endDate arrive as YYYY-MM-DD Eastern days and both ends are
+// inclusive. Comparing a timestamptz to the bare date ends the range at UTC
+// midnight that morning, which dropped the whole end day (today, on the
+// default range) and shifted the start by the UTC offset. The day after the
+// end date is worked out as a calendar date before going to Eastern time:
+// adding a day to an Eastern time is off by an hour when the end date is a
+// daylight-saving changeover day.
+const toRangeBounds = ({ startDate, endDate }) => ({
+  from: startDate ? dayjs.tz(startDate, TZ).startOf('day').toISOString() : null,
+  before: endDate
+    ? dayjs
+        .tz(dayjs.utc(endDate).add(1, 'day').format('YYYY-MM-DD'), TZ)
+        .startOf('day')
+        .toISOString()
+    : null,
+});
+
 // clients has two foreign keys to leads, so the join names the one it uses.
 const LEADERBOARD_CLIENT_FIELDS =
-  'id, monthly_premium, ' +
+  'id, monthly_premium, created_at, ' +
   'agent_clients!agent_clients_client_id_fkey!inner(agent_id), ' +
-  'lead:leads!clients_lead_id_fkey(gsq_id, gsq_instant_form)';
+  'lead:leads!clients_lead_id_fkey(gsq_id, gsq_instant_form, created_at)';
 
 const createLeaderboardRouter = ({ supabase = supabaseService } = {}) => {
   // eslint-disable-next-line new-cap
@@ -70,6 +113,8 @@ const createLeaderboardRouter = ({ supabase = supabaseService } = {}) => {
       // the sale). agent_clients has no split-commission concept, so a split
       // deal credits 100% to whichever agent is on agent_clients. Paged: a
       // long range holds more clients than one PostgREST read returns.
+      const { from, before } = toRangeBounds({ startDate, endDate });
+
       let clients;
       try {
         clients = await fetchAllRows(() => {
@@ -77,8 +122,8 @@ const createLeaderboardRouter = ({ supabase = supabaseService } = {}) => {
             .from('clients')
             .select(LEADERBOARD_CLIENT_FIELDS)
             .in('agent_clients.agent_id', agentIds);
-          if (startDate) query = query.gte('created_at', startDate);
-          if (endDate) query = query.lte('created_at', endDate);
+          if (from) query = query.gte('created_at', from);
+          if (before) query = query.lt('created_at', before);
           return query.order('id', { ascending: true });
         });
       } catch (clientsError) {
@@ -97,9 +142,11 @@ const createLeaderboardRouter = ({ supabase = supabaseService } = {}) => {
         };
       }
 
-      // Aggregate monthly_premium * 12 per agent, delivered leads only
+      // Aggregate monthly_premium * 12 per agent: delivered leads, logged
+      // within MAX_DAYS_DELIVERY_TO_LOG of delivery
       for (const client of clients || []) {
         if (!isDeliveredLead(client.lead)) continue;
+        if (!isLoggedPromptly(client)) continue;
 
         const agentId = client.agent_clients?.[0]?.agent_id;
         if (!agentId || !agentMap[agentId]) continue;
@@ -140,3 +187,6 @@ const leaderboardRouter = createLeaderboardRouter();
 module.exports = leaderboardRouter;
 module.exports.createLeaderboardRouter = createLeaderboardRouter;
 module.exports.isDeliveredLead = isDeliveredLead;
+module.exports.isLoggedPromptly = isLoggedPromptly;
+module.exports.toRangeBounds = toRangeBounds;
+module.exports.MAX_DAYS_DELIVERY_TO_LOG = MAX_DAYS_DELIVERY_TO_LOG;
