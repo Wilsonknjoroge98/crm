@@ -130,7 +130,7 @@ function ProductCell({ id, title, subtitle, terms, muted }) {
             color: muted ? 'text.disabled' : 'secondary.main',
           }}
         >
-          <Icon size={22} weight='thin' />
+          <Icon size={28} weight='thin' />
         </Box>
         <Box sx={{ minWidth: 0 }}>
           <Typography
