@@ -19,6 +19,7 @@
     "@mui/x-charts": "^8.23.0",
     "@mui/x-data-grid": "^8.10.1",
     "@mui/x-date-pickers": "^8.9.2",
+    "@phosphor-icons/react": "^2.1.10",
     "@reduxjs/toolkit": "^2.8.2",
     "@stripe/react-stripe-js": "6.1.0",
     "@stripe/stripe-js": "9.1.0",
