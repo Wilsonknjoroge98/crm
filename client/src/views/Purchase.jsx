@@ -18,14 +18,16 @@ import {
 import { useSelector } from 'react-redux';
 import { Link as RouterLink } from 'react-router-dom';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import WebOutlinedIcon from '@mui/icons-material/WebOutlined';
-import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
-import CallOutlinedIcon from '@mui/icons-material/CallOutlined';
-import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
-import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
-import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined';
-import ChatOutlinedIcon from '@mui/icons-material/ChatOutlined';
-import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined';
+import {
+  Browser,
+  FileText,
+  PhoneCall,
+  House,
+  Stack as StackIcon,
+  Archive,
+  ChatCircle,
+  Sparkle,
+} from '@phosphor-icons/react';
 import { storePath, useMarketplaceInventory } from './marketplace/cartState.js';
 import {
   DIVIDER,
@@ -44,15 +46,16 @@ import {
   summarizeInventory,
 } from './marketplace/catalog.js';
 
+// Phosphor Thin, matching the SidePanel's editorial line icons.
 const ICONS = {
-  website: WebOutlinedIcon,
-  instant: DescriptionOutlinedIcon,
-  transfer: CallOutlinedIcon,
-  keyley: HomeOutlinedIcon,
-  aged: LayersOutlinedIcon,
-  banked: Inventory2OutlinedIcon,
-  line: ChatOutlinedIcon,
-  bot: AutoAwesomeOutlinedIcon,
+  website: Browser,
+  instant: FileText,
+  transfer: PhoneCall,
+  keyley: House,
+  aged: StackIcon,
+  banked: Archive,
+  line: ChatCircle,
+  bot: Sparkle,
 };
 
 const PURCHASE_MODEL = {
@@ -119,13 +122,16 @@ function ProductCell({ id, title, subtitle, terms, muted }) {
   return (
     <TableCell component='th' scope='row' sx={cellSx}>
       <Stack direction='row' spacing={2} alignItems='center'>
-        <Icon
+        <Box
           aria-hidden
           sx={{
-            fontSize: 20,
+            display: 'flex',
+            flexShrink: 0,
             color: muted ? 'text.disabled' : 'secondary.main',
           }}
-        />
+        >
+          <Icon size={22} weight='thin' />
+        </Box>
         <Box sx={{ minWidth: 0 }}>
           <Typography
             sx={{
