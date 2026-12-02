@@ -88,7 +88,7 @@ export const SOFTWARE_PRODUCTS = [
     price: 35,
     unit: 'month',
     description: 'AI follow-up and appointment booking in Sendblue.',
-    subtitle: 'AI that follows up with your leads and books appointments by text',
+    subtitle: 'AI that follows up with your leads and books appointments',
     // The Bot only turns on AI for an existing Sendblue line (aiEnabled), and
     // checkout doesn't check for one.
     terms: 'Renews monthly until you cancel, requires Sendblue Line.',
