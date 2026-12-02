@@ -55,6 +55,18 @@ const QUICK_ACTIONS = [
 // so the icons hold up at 16px inside buttons on a white card.
 const ACTION_ICON = { size: 16, weight: 'light' };
 
+// Matches the live Text button: white, grey border, faint shadow. Neutral so
+// it sits quietly on the green sold card.
+const NEUTRAL_ACTION_SX = {
+  justifyContent: 'flex-start',
+  textTransform: 'none',
+  bgcolor: '#FFFFFF',
+  color: 'text.primary',
+  borderColor: '#D1D5DB',
+  boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
+  '&:hover': { bgcolor: '#F9FAFB', borderColor: '#9CA3AF' },
+};
+
 // Sale amount comes from clients.monthly_premium, the sale value captured
 // at close, annualised the same way Total Closed and the leaderboards do
 // (a flat monthly figure × 12) — not from the policies rollup, which can
@@ -897,24 +909,82 @@ const BusinessCard = ({
               );
             })}
             {isSale ? (
-              // Not a button: nothing to click. The card's green border and
-              // SALE chip already say sold, so only the seal is green.
-              <Stack
-                direction='row'
-                spacing={1}
-                alignItems='center'
-                sx={{ px: 1.25, py: 0.75, color: 'text.secondary' }}
-              >
-                <Box
-                  component='span'
-                  sx={{ display: 'flex', color: 'success.main' }}
+              <>
+                {/* The card's green border and SALE chip already say sold,
+                    so this stays neutral with only the seal in green. */}
+                <Button
+                  fullWidth
+                  size='small'
+                  variant='outlined'
+                  disabled
+                  startIcon={
+                    <Box
+                      component='span'
+                      sx={{ display: 'flex', color: 'success.main' }}
+                    >
+                      <SealCheck size={ACTION_ICON.size} weight='fill' />
+                    </Box>
+                  }
+                  sx={{
+                    justifyContent: 'flex-start',
+                    textTransform: 'none',
+                    '&.Mui-disabled': {
+                      bgcolor: '#FFFFFF',
+                      color: 'text.secondary',
+                      borderColor: '#E5E7EB',
+                    },
+                  }}
                 >
-                  <SealCheck size={ACTION_ICON.size} weight='fill' />
-                </Box>
-                <Typography sx={{ fontSize: '0.8125rem', fontWeight: 600 }}>
                   Sold
-                </Typography>
-              </Stack>
+                </Button>
+                {/* Optional, and most agents never add one, so neutral
+                    rather than a warning. Once a policy exists its pill
+                    takes this slot. */}
+                {hasNoPolicies ? (
+                  <Button
+                    fullWidth
+                    size='small'
+                    variant='outlined'
+                    startIcon={
+                      <Box
+                        component='span'
+                        sx={{ display: 'flex', color: 'text.secondary' }}
+                      >
+                        <FilePlus {...ACTION_ICON} />
+                      </Box>
+                    }
+                    onClick={() => onAddPolicy?.(person)}
+                    sx={NEUTRAL_ACTION_SX}
+                  >
+                    Add Policy
+                  </Button>
+                ) : (
+                  <Pill
+                    onClick={() => onEditPolicy?.(person, latestPolicy)}
+                    aria-label='View or edit policy'
+                    sx={{
+                      width: '100%',
+                      justifyContent: 'flex-start',
+                      px: 1.25,
+                      py: 0.6,
+                    }}
+                    icon={<Article {...ACTION_ICON} />}
+                  >
+                    <Typography
+                      variant='body2'
+                      sx={{
+                        fontFamily: MONO,
+                        fontSize: '0.8rem',
+                        color: 'inherit',
+                      }}
+                    >
+                      #{latestPolicy.policy_number}
+                      {person.policies.length > 1 &&
+                        ` (+${person.policies.length - 1} more)`}
+                    </Typography>
+                  </Pill>
+                )}
+              </>
             ) : (
               <Tooltip
                 title={
@@ -1066,49 +1136,6 @@ const BusinessCard = ({
               value={saleAmount ? formatCurrency(saleAmount) : null}
               mono={Boolean(saleAmount)}
             />
-            {latestPolicy && (
-              <Pill
-                onClick={() => onEditPolicy?.(person, latestPolicy)}
-                aria-label='View or edit policy'
-                sx={{ my: 1, alignSelf: 'flex-start' }}
-                icon={<Article size={14} weight='light' />}
-              >
-                <Typography
-                  variant='body2'
-                  sx={{
-                    fontFamily: MONO,
-                    fontSize: '0.8rem',
-                    color: 'text.secondary',
-                  }}
-                >
-                  #{latestPolicy.policy_number}
-                  {person.policies.length > 1 &&
-                    ` (+${person.policies.length - 1} more)`}
-                </Typography>
-              </Pill>
-            )}
-            {/* Optional: most agents never add a policy. A dashed pill in the
-                policy's own slot reads as an empty field, not a to-do. */}
-            {isSale && hasNoPolicies && (
-              <Pill
-                onClick={() => onAddPolicy?.(person)}
-                aria-label='Add policy'
-                sx={{
-                  my: 1,
-                  alignSelf: 'flex-start',
-                  bgcolor: 'transparent',
-                  borderStyle: 'dashed',
-                }}
-                icon={<FilePlus size={14} weight='light' />}
-              >
-                <Typography
-                  variant='body2'
-                  sx={{ fontSize: '0.8rem', color: 'inherit' }}
-                >
-                  Add policy
-                </Typography>
-              </Pill>
-            )}
             {showAgentAttribution && (
               <Box
                 sx={{
