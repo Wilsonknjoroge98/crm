@@ -11,7 +11,8 @@ jest.mock('firebase-functions/logger', () => ({
 const {
   createLeaderboardRouter,
   isDeliveredLead,
-  isLoggedPromptly,
+  isLoggedLate,
+  findBacklogClientIds,
   toRangeBounds,
 } = require('../endpoints/leaderboard');
 
@@ -189,35 +190,109 @@ describe('GET /leaderboard', () => {
       { name: 'Benito Pagani', count: 2, premiumAmount: 3600 },
     ]);
   });
+
+  test('a single sale closed long after delivery still ranks', async () => {
+    const supabase = makeSupabase([
+      [
+        sale(
+          'late1',
+          'a1',
+          100,
+          { gsq_id: 'gl1', created_at: '2026-10-01T15:00:00.000Z' },
+          '2026-12-01T18:00:00.000Z',
+        ),
+      ],
+    ]);
+
+    const res = await request(makeApp(supabase)).get(
+      '/leaderboard?startDate=2026-11-25&endDate=2026-12-02',
+    );
+
+    expect(res.body).toEqual([
+      { name: 'Mark Wallace', count: 1, premiumAmount: 1200 },
+    ]);
+  });
 });
 
-describe('isLoggedPromptly', () => {
+describe('isLoggedLate', () => {
   const at = (loggedAt, deliveredAt) => ({
     created_at: loggedAt,
     lead: { created_at: deliveredAt },
   });
 
-  test('counts a sale logged up to 30 days after delivery', () => {
+  test('a sale logged up to 30 days after delivery is not late', () => {
     expect(
-      isLoggedPromptly(at('2026-12-01T12:00:00Z', '2026-11-01T12:00:00Z')),
-    ).toBe(true);
-    expect(
-      isLoggedPromptly(at('2026-11-02T12:00:00Z', '2026-11-01T12:00:00Z')),
-    ).toBe(true);
-  });
-
-  test('skips a sale logged later than that', () => {
-    expect(
-      isLoggedPromptly(at('2026-12-01T12:00:01Z', '2026-11-01T12:00:00Z')),
+      isLoggedLate(at('2026-12-01T12:00:00Z', '2026-11-01T12:00:00Z')),
     ).toBe(false);
     expect(
-      isLoggedPromptly(at('2026-12-01T20:04:00Z', '2026-09-15T15:00:00Z')),
+      isLoggedLate(at('2026-11-02T12:00:00Z', '2026-11-01T12:00:00Z')),
     ).toBe(false);
   });
 
-  test('skips a sale with no delivery time to measure from', () => {
-    expect(isLoggedPromptly(at('2026-12-01T12:00:00Z', null))).toBe(false);
-    expect(isLoggedPromptly({ created_at: '2026-12-01T12:00:00Z' })).toBe(false);
+  test('a sale logged later than that is late', () => {
+    expect(
+      isLoggedLate(at('2026-12-01T12:00:01Z', '2026-11-01T12:00:00Z')),
+    ).toBe(true);
+    expect(
+      isLoggedLate(at('2026-12-01T20:04:00Z', '2026-09-15T15:00:00Z')),
+    ).toBe(true);
+  });
+
+  test('a sale with no delivery time to measure from is not late', () => {
+    expect(isLoggedLate(at('2026-12-01T12:00:00Z', null))).toBe(false);
+    expect(isLoggedLate({ created_at: '2026-12-01T12:00:00Z' })).toBe(false);
+  });
+});
+
+describe('findBacklogClientIds', () => {
+  const OLD_LEAD = { gsq_id: 'g', created_at: '2026-09-15T15:00:00.000Z' };
+  const FRESH_LEAD = { gsq_id: 'g', created_at: '2026-11-28T15:00:00.000Z' };
+  // `count` sales by one agent, logged `gapMinutes` apart from 20:00Z Dec 1
+  const run = (prefix, count, gapMinutes, lead = OLD_LEAD, agentId = 'a1') =>
+    Array.from({ length: count }, (_, i) =>
+      sale(
+        `${prefix}${i}`,
+        agentId,
+        100,
+        lead,
+        new Date(
+          Date.parse('2026-12-01T20:00:00.000Z') + i * gapMinutes * 60000,
+        ).toISOString(),
+      ),
+    );
+
+  test('five late sales logged minutes apart are a backlog', () => {
+    expect([...findBacklogClientIds(run('b', 5, 3))].sort()).toEqual([
+      'b0',
+      'b1',
+      'b2',
+      'b3',
+      'b4',
+    ]);
+  });
+
+  test('a lone late close is not a backlog', () => {
+    expect(findBacklogClientIds(run('b', 1, 0)).size).toBe(0);
+  });
+
+  test('four late sales in a sitting are not a backlog', () => {
+    expect(findBacklogClientIds(run('b', 4, 2)).size).toBe(0);
+  });
+
+  test('late sales logged more than 15 minutes apart are not a backlog', () => {
+    expect(findBacklogClientIds(run('b', 6, 16)).size).toBe(0);
+  });
+
+  test('prompt sales in the same sitting are never a backlog', () => {
+    expect(findBacklogClientIds(run('b', 8, 1, FRESH_LEAD)).size).toBe(0);
+  });
+
+  test('late sales are grouped per agent', () => {
+    const clients = [
+      ...run('x', 3, 1, OLD_LEAD, 'a1'),
+      ...run('y', 3, 1, OLD_LEAD, 'a2'),
+    ];
+    expect(findBacklogClientIds(clients).size).toBe(0);
   });
 });
 
@@ -237,6 +312,23 @@ describe('toRangeBounds', () => {
     ).toEqual({
       from: '2026-07-01T04:00:00.000Z',
       before: '2026-07-02T04:00:00.000Z',
+    });
+  });
+
+  test('a range ending on a changeover day ends at the next Eastern midnight', () => {
+    // Nov 1 2026: clocks fall back, so the day is 25 hours long
+    expect(
+      toRangeBounds({ startDate: '2026-11-01', endDate: '2026-11-01' }),
+    ).toEqual({
+      from: '2026-11-01T04:00:00.000Z',
+      before: '2026-11-02T05:00:00.000Z',
+    });
+    // Mar 8 2026: clocks spring forward, so the day is 23 hours long
+    expect(
+      toRangeBounds({ startDate: '2026-03-08', endDate: '2026-03-08' }),
+    ).toEqual({
+      from: '2026-03-08T05:00:00.000Z',
+      before: '2026-03-09T04:00:00.000Z',
     });
   });
 
