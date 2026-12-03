@@ -55,8 +55,8 @@ export const LEAD_PRODUCTS = [
     description: 'Mortgage protection inquiries. Pay per lead.',
     listTitle: 'Keyley',
     subtitle: 'Homeowners browsing mortgage protection on Keyley.com',
-    // Same terms as the GSQ rows. Before Keyley goes live, gsq needs a Stripe
-    // product that adds to outstandingKeyley (stripePurchase has none yet).
+    // Same terms as the GSQ rows. gsq stripePurchase credits Keyley's product
+    // (prod_Vk8pHaXyH4XOXw) to keyley/{email}.outstandingLeads.
     terms: 'Prepaid, exclusive, delivered in real time.',
     cta: 'Available Dec 7',
     available: false,
