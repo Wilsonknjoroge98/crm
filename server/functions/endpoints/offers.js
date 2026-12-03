@@ -19,8 +19,11 @@ const formatCouponTitle = (coupon) => {
   return coupon.name || 'Discount';
 };
 
-// [leadType, qualifier] per Stripe product ID, used to derive a short,
+// [offer type, qualifier] per Stripe product ID, used to derive a short,
 // single-line description instead of relying on the free-text coupon name.
+// Offer types are for display: mostly the stripe_orders leadType, plus
+// aged_lead_91_180 and keyley_lead (a Keyley fresh_lead) to label them apart.
+// The ids are gsq's (functions/utils/leadPurchase.js PRODUCT_LEAD_TYPES).
 // qualifier is null when the product isn't split into verified/unverified
 // variants (e.g. flagship fresh lead is a mixed pool, not "unverified").
 const PRODUCT_LEAD_TYPES = {
@@ -34,6 +37,7 @@ const PRODUCT_LEAD_TYPES = {
   prod_V7V3Ld6JNVrnxV: ['aged_lead_91_180', 'Verified'], // 91-180 Day Aged LEAD - VERIFIED
   prod_V7V2C48Cyk47vv: ['aged_lead_91_180', 'Unverified'], // 91-180 Day Aged LEAD - UNVERIFIED
   prod_VC1iDcZ6isnsD2: ['instant_form_lead', 'Verified'], // INSTANT FORM LEAD
+  prod_Vk8pHaXyH4XOXw: ['keyley_lead', null], // KEYLEY LEAD (all verified)
 };
 
 const LEAD_TYPE_LABELS = {
@@ -43,6 +47,7 @@ const LEAD_TYPE_LABELS = {
   aged_lead: '31+ Day Aged Leads',
   aged_lead_91_180: '91-180 Day Aged Leads',
   instant_form_lead: 'Instant Form Leads',
+  keyley_lead: 'Keyley Leads',
 };
 
 // Badge/category shown on the offer card — grouped separately from
@@ -56,6 +61,7 @@ const LEAD_TYPE_BADGES = {
   aged_lead: 'Aged Leads Discount',
   aged_lead_91_180: 'Aged Leads Discount',
   instant_form_lead: 'Fresh Leads Discount',
+  keyley_lead: 'Keyley Leads Discount',
 };
 
 // Storefront per lead type. fresh_lead splits by qualifier (Mixed vs

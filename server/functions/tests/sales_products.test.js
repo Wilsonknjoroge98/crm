@@ -1,0 +1,59 @@
+/* global describe, test, expect */
+
+const {
+  SALES_PRODUCTS,
+  SALES_CATEGORIES,
+  matchProduct,
+  matchCategory,
+} = require('../shared/sales_products');
+
+describe('Sales Analytics product matching', () => {
+  test('a Keyley order is Keyley Leads, not a GSQ fresh lead', () => {
+    const order = {
+      brand: 'keyley',
+      leadType: 'fresh_lead',
+      isVerifiedOnly: true,
+    };
+    expect(matchProduct(order).key).toBe('keyley_lead');
+    expect(matchCategory(order).key).toBe('keyley_lead');
+  });
+
+  test('an order with no brand is GSQ', () => {
+    const order = { leadType: 'fresh_lead', isVerifiedOnly: true };
+    expect(matchProduct(order).key).toBe('fresh_verified');
+    expect(matchCategory(order).key).toBe('fresh_lead');
+    expect(matchProduct({ ...order, brand: 'gsq' }).key).toBe('fresh_verified');
+  });
+
+  test('GSQ mixed and aged tiers still match as before', () => {
+    expect(
+      matchProduct({ leadType: 'fresh_lead', isVerifiedOnly: false }).key,
+    ).toBe('fresh_mixed');
+    expect(
+      matchProduct({ leadType: 'aged_lead', isVerifiedOnly: true }).key,
+    ).toBe('aged_31_90_verified');
+    expect(
+      matchProduct({
+        leadType: 'aged_lead',
+        tier: 'third',
+        isVerifiedOnly: false,
+      }).key,
+    ).toBe('aged_91_180_unverified');
+  });
+
+  test('a Keyley lead type with no Keyley product matches nothing', () => {
+    expect(
+      matchProduct({ brand: 'keyley', leadType: 'aged_lead' }),
+    ).toBeUndefined();
+    expect(
+      matchCategory({ brand: 'keyley', leadType: 'aged_lead' }),
+    ).toBeUndefined();
+  });
+
+  test('product and category keys are unique', () => {
+    const productKeys = SALES_PRODUCTS.map(({ key }) => key);
+    const categoryKeys = SALES_CATEGORIES.map(({ key }) => key);
+    expect(new Set(productKeys).size).toBe(productKeys.length);
+    expect(new Set(categoryKeys).size).toBe(categoryKeys.length);
+  });
+});

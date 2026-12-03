@@ -134,6 +134,109 @@ const MetricRow = ({ label, value }) => (
   </Stack>
 );
 
+// One pool-delivery section of the Leads tab (Instant Forms, Keyley): a
+// pool issues to the agent automatically once they're licensed somewhere
+// and have a CRM connected that the pool delivers to, so it has no
+// on/off switch, only a status.
+const PoolDeliverySection = ({
+  title,
+  isActive,
+  statusText,
+  lastIssuedSeconds,
+  balanceLabel,
+  balance,
+}) => (
+    <Box>
+      <Typography
+        variant='caption'
+        sx={{
+          display: 'block',
+          fontWeight: 700,
+          color: 'text.disabled',
+          fontSize: '0.675rem',
+          letterSpacing: '0.06em',
+          textTransform: 'uppercase',
+          mb: 1,
+        }}
+      >
+        {title}
+      </Typography>
+
+      {/* Automation Status Panel */}
+      <Stack
+        direction='row'
+        justifyContent='space-between'
+        alignItems='center'
+        sx={{
+          p: 2,
+          mb: 1.5,
+          borderRadius: 2,
+          bgcolor: '#FBFBFA',
+          border: `1px solid ${BORDER}`,
+        }}
+      >
+        <Box sx={{ pr: 2 }}>
+          <Stack direction='row' spacing={1} alignItems='center'>
+            <Typography
+              variant='body2'
+              sx={{ fontWeight: 600, color: 'text.primary' }}
+            >
+              Delivery Status
+            </Typography>
+            <Chip
+              label={isActive ? 'Active' : 'Pending Setup'}
+              size='small'
+              sx={{
+                ...STATUS_PILL_BASE,
+                bgcolor: isActive
+                  ? 'success.light'
+                  : 'warning.light',
+                color: isActive
+                  ? 'success.main'
+                  : 'warning.main',
+                border: `1px solid ${
+                  isActive
+                    ? 'rgba(63, 111, 91, 0.2)'
+                    : 'rgba(183, 129, 3, 0.25)'
+                }`,
+              }}
+            />
+          </Stack>
+          <Typography
+            variant='caption'
+            sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}
+          >
+            {statusText}
+          </Typography>
+          <Typography
+            variant='caption'
+            sx={{
+              color: 'text.disabled',
+              display: 'block',
+              mt: 0.5,
+              fontFamily: SANS,
+            }}
+          >
+            Last issued:{' '}
+            <Box
+              component='span'
+              sx={{ fontFamily: MONO, color: 'text.secondary' }}
+            >
+              {formatLocalTimestamp(
+                lastIssuedSeconds,
+              )}
+            </Box>
+          </Typography>
+        </Box>
+      </Stack>
+
+      <MetricRow
+        label={balanceLabel}
+        value={balance}
+      />
+    </Box>
+);
+
 const AccountDetails = ({ data, defaultTab }) => {
   const [openStatesDlg, setOpenStatesDlg] = useState(false);
   const [openApiKeyDialog, setOpenApiKeyDialog] = useState(false);
@@ -275,6 +378,17 @@ const AccountDetails = ({ data, defaultTab }) => {
   ).map(({ label }) => label);
 
   const isInstantActive = states.length > 0 && connectedCrmLabels.length > 0;
+
+  // Keyley delivers to the same CRMs, except Ringy, which is connected per
+  // brand: GSQ's ringyEnabled doesn't count, only keyleyRingyEnabled (gsq
+  // functions/utils/leadPool.js deliveryCrmFlagsFor).
+  const keyleyCrmLabels = CRM_INTEGRATIONS.filter(({ key, field }) =>
+    key === 'ringy'
+      ? data?.keyleyRingyEnabled === true
+      : (crmOverrides[key] ?? data?.[field]) === true,
+  ).map(({ label }) => label);
+
+  const isKeyleyActive = states.length > 0 && keyleyCrmLabels.length > 0;
 
   if (!data) {
     return (
@@ -645,99 +759,34 @@ const AccountDetails = ({ data, defaultTab }) => {
             </Box>
 
             {/* 2. INSTANT FORM LEADS */}
-            <Box>
-              <Typography
-                variant='caption'
-                sx={{
-                  display: 'block',
-                  fontWeight: 700,
-                  color: 'text.disabled',
-                  fontSize: '0.675rem',
-                  letterSpacing: '0.06em',
-                  textTransform: 'uppercase',
-                  mb: 1,
-                }}
-              >
-                Instant Forms
-              </Typography>
+            <PoolDeliverySection
+              title='Instant Forms'
+              isActive={isInstantActive}
+              statusText={
+                isInstantActive
+                  ? `Active: routing to ${states.length} state${states.length === 1 ? '' : 's'} via ${connectedCrmLabels.join(', ')}.`
+                  : 'Activates automatically once states are set and at least one CRM is connected.'
+              }
+              lastIssuedSeconds={data?.instantFormsLastIssuedDate?._seconds}
+              balanceLabel='Outstanding Instant Form Leads'
+              balance={data?.instantForms ?? 0}
+            />
 
-              {/* Automation Status Panel */}
-              <Stack
-                direction='row'
-                justifyContent='space-between'
-                alignItems='center'
-                sx={{
-                  p: 2,
-                  mb: 1.5,
-                  borderRadius: 2,
-                  bgcolor: '#FBFBFA',
-                  border: `1px solid ${BORDER}`,
-                }}
-              >
-                <Box sx={{ pr: 2 }}>
-                  <Stack direction='row' spacing={1} alignItems='center'>
-                    <Typography
-                      variant='body2'
-                      sx={{ fontWeight: 600, color: 'text.primary' }}
-                    >
-                      Delivery Status
-                    </Typography>
-                    <Chip
-                      label={isInstantActive ? 'Active' : 'Pending Setup'}
-                      size='small'
-                      sx={{
-                        ...STATUS_PILL_BASE,
-                        bgcolor: isInstantActive
-                          ? 'success.light'
-                          : 'warning.light',
-                        color: isInstantActive
-                          ? 'success.main'
-                          : 'warning.main',
-                        border: `1px solid ${
-                          isInstantActive
-                            ? 'rgba(63, 111, 91, 0.2)'
-                            : 'rgba(183, 129, 3, 0.25)'
-                        }`,
-                      }}
-                    />
-                  </Stack>
-                  <Typography
-                    variant='caption'
-                    sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}
-                  >
-                    {isInstantActive
-                      ? `Active: routing to ${states.length} state${states.length === 1 ? '' : 's'} via ${connectedCrmLabels.join(', ')}.`
-                      : 'Activates automatically once states are set and at least one CRM is connected.'}
-                  </Typography>
-                  <Typography
-                    variant='caption'
-                    sx={{
-                      color: 'text.disabled',
-                      display: 'block',
-                      mt: 0.5,
-                      fontFamily: SANS,
-                    }}
-                  >
-                    Last issued:{' '}
-                    <Box
-                      component='span'
-                      sx={{ fontFamily: MONO, color: 'text.secondary' }}
-                    >
-                      {formatLocalTimestamp(
-                        data?.instantFormsLastIssuedDate?._seconds,
-                      )}
-                    </Box>
-                  </Typography>
-                </Box>
-              </Stack>
+            {/* 3. KEYLEY LEADS */}
+            <PoolDeliverySection
+              title='Keyley'
+              isActive={isKeyleyActive}
+              statusText={
+                isKeyleyActive
+                  ? `Active: routing to ${states.length} state${states.length === 1 ? '' : 's'} via ${keyleyCrmLabels.join(', ')}.`
+                  : 'Activates automatically once states are set and a CRM is connected for Keyley. Ringy needs its own Keyley connection.'
+              }
+              lastIssuedSeconds={data?.keyleyLastIssuedDate?._seconds}
+              balanceLabel='Outstanding Keyley Leads'
+              balance={data?.keyleyLeads ?? 0}
+            />
 
-              <MetricRow
-                label='Outstanding Instant Form Leads'
-                value={data?.instantForms ?? 0}
-              />
-            </Box>
-
-            {/* 3. LIVE TRANSFERS */}
+            {/* 4. LIVE TRANSFERS */}
             <Box>
               <Typography
                 variant='caption'
