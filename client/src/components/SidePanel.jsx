@@ -260,7 +260,6 @@ const SidePanel = () => {
         {isAuthenticated && (
           <Stack spacing={2} sx={{ pb: 3 }}>
             <List disablePadding>
-              <SectionLabel>OVERVIEW</SectionLabel>
               <ListItem
                 onClick={() => handleItemClick('/leaderboard')}
                 sx={navItemSx(location.pathname === '/leaderboard')}
