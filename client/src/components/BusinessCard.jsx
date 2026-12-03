@@ -56,7 +56,7 @@ const POLICY_ROW_SX = {
   borderRadius: 1.5,
   bgcolor: '#FFFFFF',
   border: '1px solid #D1D5DB',
-  boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
+  boxShadow: 'none',
   transition: 'all 0.15s ease',
   '& .caret': { color: 'text.disabled', transition: 'all 0.15s ease' },
   '&:hover': {
@@ -76,7 +76,7 @@ const QUICK_ACTIONS = [
 // so the icons hold up at 16px inside buttons on a white card.
 const ACTION_ICON = { size: 16, weight: 'light' };
 
-// Matches the live Text button: white, grey border, faint shadow. Neutral so
+// Matches the live Text button: white, grey border, flat. Neutral so
 // it sits quietly on the green sold card.
 const NEUTRAL_ACTION_SX = {
   justifyContent: 'flex-start',
@@ -84,7 +84,7 @@ const NEUTRAL_ACTION_SX = {
   bgcolor: '#FFFFFF',
   color: 'text.primary',
   borderColor: '#D1D5DB',
-  boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
+  boxShadow: 'none',
   '&:hover': { bgcolor: '#F9FAFB', borderColor: '#9CA3AF' },
 };
 
@@ -899,7 +899,7 @@ const BusinessCard = ({
                           bgcolor: '#FFFFFF',
                           color: 'text.primary',
                           borderColor: '#D1D5DB',
-                          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
+                          boxShadow: 'none',
                           '&:hover': {
                             bgcolor: '#F0F7FF',
                             borderColor: '#007AFF',
