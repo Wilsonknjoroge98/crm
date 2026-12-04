@@ -50,7 +50,7 @@ const SALES_PRODUCTS = [
     brand: 'keyley',
     leadType: 'fresh_lead',
     verifiedOnly: true,
-    baseUnitPrice: 45,
+    baseUnitPrice: 39,
   },
   {
     key: 'banked_verified',
