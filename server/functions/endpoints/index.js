@@ -20,6 +20,12 @@ const offersRouter = require('./offers');
 const { createAdPublishRouter } = require('./adPublish');
 const messagesRouter = require('./messages');
 const refundsRouter = require('./refunds');
+const freeLeadsRouter = require('./free_leads');
+const {
+  accessRequestsRouter,
+  publicAccessRequestRouter,
+} = require('./access_requests');
+const { publicStatsRouter } = require('./public_stats');
 
 module.exports = {
   agentRouter,
@@ -44,4 +50,8 @@ module.exports = {
   createAdPublishRouter,
   messagesRouter,
   refundsRouter,
+  freeLeadsRouter,
+  accessRequestsRouter,
+  publicAccessRequestRouter,
+  publicStatsRouter,
 };

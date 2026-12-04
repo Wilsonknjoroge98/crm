@@ -8,22 +8,25 @@ import {
   Box,
   Stack,
 } from '@mui/material';
-import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
-import InsightsIcon from '@mui/icons-material/Insights';
-import PaidOutlinedIcon from '@mui/icons-material/PaidOutlined';
-import LeaderboardOutlinedIcon from '@mui/icons-material/LeaderboardOutlined';
-import BusinessOutlinedIcon from '@mui/icons-material/BusinessOutlined';
-import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
-import QueryStatsOutlinedIcon from '@mui/icons-material/QueryStatsOutlined';
-import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
-import BadgeOutlinedIcon from '@mui/icons-material/BadgeOutlined';
-import LogoutOutlinedIcon from '@mui/icons-material/LogoutOutlined';
-import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
-import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
-import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined';
-import CurrencyExchangeOutlinedIcon from '@mui/icons-material/CurrencyExchangeOutlined';
-import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
-import CampaignOutlinedIcon from '@mui/icons-material/CampaignOutlined';
+import {
+  Trophy,
+  ChatCircle,
+  Folders,
+  Storefront,
+  Receipt,
+  UserCircle,
+  SignOut,
+  LockKeyOpen,
+  IdentificationBadge,
+  ChartLineUp,
+  Bank,
+  ChatCenteredText,
+  Ticket,
+  UserPlus,
+  CurrencyDollar,
+  // FileArrowUp,
+  // Megaphone,
+} from '@phosphor-icons/react';
 
 import { useTheme } from '@mui/material/styles';
 
@@ -31,10 +34,17 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useAgent } from '../hooks/useAgent';
 import { supabase } from '../utils/supabase';
+import { useInboxContext } from '../hooks/useInbox';
+import { formatUnread, unreadBadgeSx } from './Conversation';
 
 const drawerWidth = 220;
 
-const ICON_SX = { '& .MuiSvgIcon-root': { fontSize: '1rem' } };
+// Thin line icons read as editorial beside the serif headings; the active
+// item swaps to the filled weight so it stands out without extra colour.
+const ICON_SIZE = 17;
+const NavIcon = ({ icon: Icon, isActive }) => (
+  <Icon size={ICON_SIZE} weight={isActive ? 'fill' : 'thin'} />
+);
 
 const SidePanel = () => {
   const location = useLocation();
@@ -43,6 +53,7 @@ const SidePanel = () => {
   const { isAuthenticated } = useSelector((state) => state.user);
   const agent = useAgent();
   const theme = useTheme();
+  const { textEnabled, unreadThreads } = useInboxContext();
 
   const agency = agent?.org_id;
 
@@ -68,81 +79,95 @@ const SidePanel = () => {
   };
 
   const salesItems = [
-    { text: 'Business', icon: <PeopleAltOutlinedIcon />, path: '/business' },
-    {
-      text: 'Bulk Upload',
-      icon: <UploadFileOutlinedIcon />,
-      path: '/bulk-upload',
-    },
+    // triage inbound texts first, then work the pipeline
+    ...(textEnabled
+      ? [
+          {
+            text: 'Inbox',
+            icon: ChatCircle,
+            path: '/inbox',
+            badge: unreadThreads,
+          },
+        ]
+      : []),
+    { text: 'Business', icon: Folders, path: '/business' },
+    // Hidden: only GSQ leads come through the CRM now, so agents no longer
+    // bulk-upload their own. The /bulk-upload route still exists.
+    // {
+    //   text: 'Bulk Upload',
+    //   icon: FileArrowUp,
+    //   path: '/bulk-upload',
+    // },
   ];
 
   const managementItems = [
     {
-      text: 'Production',
-      icon: <QueryStatsOutlinedIcon />,
-      path: '/team-production',
-    },
-    {
       text: 'Marketplace',
-      icon: <ShoppingCartOutlinedIcon />,
+      icon: Storefront,
       path: '/purchase-leads',
     },
     {
       text: 'Billing',
-      icon: <SettingsOutlinedIcon />,
+      icon: Receipt,
       path: 'https://billing.stripe.com/p/login/14AdR909SfQz0KedGJ6Ri00',
     },
   ];
 
   const adminItems = [
-    { text: 'Agents', icon: <BadgeOutlinedIcon />, path: '/agents' },
-    { text: 'Insights', icon: <InsightsIcon />, path: '/insights' },
-    { text: 'Cash Flow', icon: <BusinessOutlinedIcon />, path: '/cashflow' },
+    { text: 'Agents', icon: IdentificationBadge, path: '/agents' },
+    { text: 'Insights', icon: ChartLineUp, path: '/insights' },
+    { text: 'Cash Flow', icon: Bank, path: '/cashflow' },
     {
       text: 'Review Triage',
-      icon: <RateReviewOutlinedIcon />,
+      icon: ChatCenteredText,
       path: '/review-triage',
     },
     {
-      text: 'Refunds',
-      icon: <CurrencyExchangeOutlinedIcon />,
-      path: '/refunds',
+      text: 'Lead Credits',
+      icon: Ticket,
+      path: '/lead-credits',
+    },
+    {
+      text: 'Access Requests',
+      icon: UserPlus,
+      path: '/access-requests',
     },
     {
       text: 'Sales Analytics',
-      icon: <PaidOutlinedIcon />,
+      icon: CurrencyDollar,
       path: '/sales-analytics',
     },
-    {
-      text: 'Click + Publish',
-      icon: <CampaignOutlinedIcon />,
-      path: '/ad-publish',
-    },
+    // Hidden for now. The /ad-publish route still exists.
+    // {
+    //   text: 'Click + Publish',
+    //   icon: Megaphone,
+    //   path: '/ad-publish',
+    // },
   ];
 
   const authItems = [
     {
       text: 'Profile',
-      icon: <AccountCircleOutlinedIcon />,
+      icon: UserCircle,
       path: '/profile',
     },
     {
       text: 'Sign Out',
-      icon: <LogoutOutlinedIcon />,
+      icon: SignOut,
       path: '/login',
       onClick: handleSignOut,
     },
     {
       text: 'Reset Password',
-      icon: <LockOpenOutlinedIcon />,
+      icon: LockKeyOpen,
       path: '/reset-password',
     },
   ];
 
   const navItemSx = (isActive, hasPath = true) => ({
     px: 2,
-    py: 0.4,
-    borderRadius: 1,
+    py: 0.6,
+    borderRadius: 1.5,
     cursor: hasPath ? 'pointer' : 'default',
     position: 'relative',
     backgroundColor: isActive ? 'rgba(255,255,255,0.06)' : 'transparent',
@@ -164,15 +189,14 @@ const SidePanel = () => {
   });
 
   const navIconSx = (isActive) => ({
-    ...ICON_SX,
     minWidth: 28,
-    color: isActive ? '#FFFFFF' : 'rgba(255,255,255,0.6)',
+    color: isActive ? '#FFFFFF' : 'rgba(255,255,255,0.8)',
   });
 
   const NavLabel = ({ isActive, children }) => (
     <Typography
       sx={{
-        fontSize: '0.78rem',
+        fontSize: '0.8125rem',
         fontWeight: isActive ? 500 : 400,
         letterSpacing: '0.01em',
         color: isActive ? '#FFFFFF' : 'rgba(255,255,255,0.7)',
@@ -185,12 +209,12 @@ const SidePanel = () => {
   const SectionLabel = ({ children }) => (
     <Typography
       sx={{
-        fontSize: '0.6rem',
+        fontSize: '0.66rem',
         fontWeight: 600,
         letterSpacing: '0.12em',
-        mb: 0.5,
-        px: 1.5,
-        color: 'rgba(255,255,255,0.35)',
+        mb: 0.75,
+        px: 2,
+        color: 'rgba(255,255,255,0.45)',
       }}
     >
       {children}
@@ -212,11 +236,29 @@ const SidePanel = () => {
         },
       }}
     >
-      <Box height={64} />
+      {/* Brand header */}
+      <Box
+        sx={{
+          px: 3,
+          py: 3,
+          display: 'flex',
+          alignItems: 'center',
+          flexShrink: 0,
+        }}
+      >
+        <Box
+          component='img'
+          src='/fexdigital-logo-white.svg'
+          alt='FEX Digital'
+          sx={{ height: 30, width: 'auto', display: 'block', opacity: 1 }}
+        />
+      </Box>
 
-      <Box sx={{ px: 1.5 }}>
+      <Box height={12} />
+
+      <Box sx={{ px: 2 }}>
         {isAuthenticated && (
-          <Stack spacing={0.5}>
+          <Stack spacing={2} sx={{ pb: 3 }}>
             <List disablePadding>
               <ListItem
                 onClick={() => handleItemClick('/leaderboard')}
@@ -225,7 +267,10 @@ const SidePanel = () => {
                 <ListItemIcon
                   sx={navIconSx(location.pathname === '/leaderboard')}
                 >
-                  <LeaderboardOutlinedIcon />
+                  <NavIcon
+                    icon={Trophy}
+                    isActive={location.pathname === '/leaderboard'}
+                  />
                 </ListItemIcon>
                 <ListItemText
                   primary={
@@ -240,7 +285,7 @@ const SidePanel = () => {
             {/* SALES SECTION */}
             <List disablePadding>
               <SectionLabel>SALES</SectionLabel>
-              {salesItems.map(({ text, icon, path }) => {
+              {salesItems.map(({ text, icon, path, badge }) => {
                 const isActive =
                   location.pathname === path ||
                   location.pathname.startsWith(`${path}/`);
@@ -250,10 +295,22 @@ const SidePanel = () => {
                     onClick={() => handleItemClick(path)}
                     sx={navItemSx(isActive)}
                   >
-                    <ListItemIcon sx={navIconSx(isActive)}>{icon}</ListItemIcon>
+                    <ListItemIcon sx={navIconSx(isActive)}>
+                      <NavIcon icon={icon} isActive={isActive} />
+                    </ListItemIcon>
                     <ListItemText
                       primary={<NavLabel isActive={isActive}>{text}</NavLabel>}
                     />
+                    {badge > 0 && (
+                      <Box
+                        component='span'
+                        aria-label={`${badge} unread`}
+                        // inset from the row edge, clear of the hover fill
+                        sx={{ ...unreadBadgeSx, ml: 1, mr: 0.25 }}
+                      >
+                        {formatUnread(badge)}
+                      </Box>
+                    )}
                   </ListItem>
                 );
               })}
@@ -272,7 +329,9 @@ const SidePanel = () => {
                     onClick={() => handleItemClick(path)}
                     sx={navItemSx(isActive, !!path)}
                   >
-                    <ListItemIcon sx={navIconSx(isActive)}>{icon}</ListItemIcon>
+                    <ListItemIcon sx={navIconSx(isActive)}>
+                      <NavIcon icon={icon} isActive={isActive} />
+                    </ListItemIcon>
                     <ListItemText
                       primary={<NavLabel isActive={isActive}>{text}</NavLabel>}
                     />
@@ -294,7 +353,9 @@ const SidePanel = () => {
                     onClick={onClick ? onClick : () => handleItemClick(path)}
                     sx={navItemSx(isActive, !!path)}
                   >
-                    <ListItemIcon sx={navIconSx(isActive)}>{icon}</ListItemIcon>
+                    <ListItemIcon sx={navIconSx(isActive)}>
+                      <NavIcon icon={icon} isActive={isActive} />
+                    </ListItemIcon>
                     <ListItemText
                       primary={<NavLabel isActive={isActive}>{text}</NavLabel>}
                     />
@@ -318,7 +379,7 @@ const SidePanel = () => {
                       sx={navItemSx(isActive)}
                     >
                       <ListItemIcon sx={navIconSx(isActive)}>
-                        {icon}
+                        <NavIcon icon={icon} isActive={isActive} />
                       </ListItemIcon>
                       <ListItemText
                         primary={

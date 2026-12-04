@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Box,
   Button,
+  ButtonBase,
   Checkbox,
   Chip,
   Grid,
@@ -16,40 +17,76 @@ import {
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import CheckIcon from '@mui/icons-material/Check';
 import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
-import CallOutlinedIcon from '@mui/icons-material/CallOutlined';
-import SmsOutlinedIcon from '@mui/icons-material/SmsOutlined';
-import AssignmentTurnedInOutlinedIcon from '@mui/icons-material/AssignmentTurnedInOutlined';
-import EventOutlinedIcon from '@mui/icons-material/EventOutlined';
+import {
+  Phone,
+  ChatCircle,
+  CalendarBlank,
+  SealCheck,
+  FilePlus,
+  Article,
+  CaretRight,
+} from '@phosphor-icons/react';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
-import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import Pill from './Pill';
+import dayjs from 'dayjs';
 import { useMutation } from '@tanstack/react-query';
 import { enqueueSnackbar } from 'notistack';
 import { saveBusinessNotes } from '../utils/query';
-import { SNACKBAR_SUCCESS_OPTIONS } from '../utils/constants';
+import { SEGMENT_CHIPS, SNACKBAR_SUCCESS_OPTIONS } from '../utils/constants';
 import { formatLocalTime } from '../utils/stateTimezones';
 import { toE164 } from '../utils/helpers';
+import { brandLabel, isHouseLead } from '../utils/brands';
 
 const SANS = '"Inter", sans-serif';
 const MONO = '"JetBrains Mono", monospace';
 const NOTES_DEBOUNCE_MS = 800;
-const GSQ_LEAD_VENDOR_ID = '1043bc55-a8cd-485f-bddc-46bcfc06d4ba';
-// Mirrors the server's cutoff in server/functions/endpoints/refunds.js —
-// leads generated before this date were never sold as refund-eligible, so
-// the request action shouldn't even appear for them.
-const REFUND_ELIGIBILITY_CUTOFF = new Date('2026-09-19T00:00:00Z');
 
 // Call/Text/Appointment aren't built yet, so they stay disabled placeholders
 // that route into the "notify me" signup. Mark Sold already has a real flow
 // (CreateClientDialog), so it's wired up separately
 // below instead of joining this list.
+// Policy reference row in the Actions column (see BusinessCard below).
+const POLICY_ROW_SX = {
+  width: '100%',
+  justifyContent: 'flex-start',
+  gap: 1,
+  px: 1.25,
+  py: 0.75,
+  borderRadius: 1.5,
+  bgcolor: '#FFFFFF',
+  border: '1px solid #D1D5DB',
+  boxShadow: 'none',
+  transition: 'all 0.15s ease',
+  '& .caret': { color: 'text.disabled', transition: 'all 0.15s ease' },
+  '&:hover': {
+    bgcolor: 'secondary.light',
+    borderColor: 'secondary.main',
+    '& .caret': { color: 'secondary.main', transform: 'translateX(2px)' },
+  },
+};
+
 const QUICK_ACTIONS = [
-  ['Call', CallOutlinedIcon],
-  ['Text', SmsOutlinedIcon],
-  ['Appointment', EventOutlinedIcon],
+  ['Call', Phone],
+  ['Text', ChatCircle],
+  ['Appointment', CalendarBlank],
 ];
+
+// Phosphor Light for the action column: heavier than the SidePanel's Thin
+// so the icons hold up at 16px inside buttons on a white card.
+const ACTION_ICON = { size: 16, weight: 'light' };
+
+// Matches the live Text button: white, grey border, flat. Neutral so
+// it sits quietly on the green sold card.
+const NEUTRAL_ACTION_SX = {
+  justifyContent: 'flex-start',
+  textTransform: 'none',
+  bgcolor: '#FFFFFF',
+  color: 'text.primary',
+  borderColor: '#D1D5DB',
+  boxShadow: 'none',
+  '&:hover': { bgcolor: '#F9FAFB', borderColor: '#9CA3AF' },
+};
 
 // Sale amount comes from clients.monthly_premium, the sale value captured
 // at close, annualised the same way Total Closed and the leaderboards do
@@ -60,10 +97,38 @@ const annualizedSaleAmount = (monthlyPremium) => {
   return monthly > 0 ? monthly * 12 : null;
 };
 
-// Display-only: the vendor's stored name is "GetSeniorQuotes.com", but the
-// card's Lead Info column is narrow, so use the short brand.
+// Display-only: older rows may still carry the "GetSeniorQuotes.com" vendor
+// name, but the card's Lead Info column is narrow, so use the short brand.
 const formatVendorName = (value) =>
   value === 'GetSeniorQuotes.com' ? 'GSQ' : value;
+
+// Source splits into two tokens: the segment chip (how fresh the inventory
+// was when delivered, from leads.gsq_segment) and the acquisition type. The
+// chip is the app's status chip, like the SALE / LEAD chip above and the
+// marketplace's lead type badges: theme chip typography, a palette tint and
+// a hairline border. Colors live with SEGMENT_CHIPS so the toolbar's Lead Age
+// filter matches.
+const SegmentChip = ({ segment }) => {
+  const { label, bgcolor, color } =
+    SEGMENT_CHIPS[segment] || SEGMENT_CHIPS.fresh;
+  return (
+    <Chip
+      label={label}
+      size='small'
+      sx={{
+        bgcolor,
+        color,
+        border: '1px solid',
+        borderColor: 'divider',
+        textTransform: 'uppercase',
+        // Sits inline in a caption row, so it's kept to the row's height.
+        height: 20,
+        mr: 0.75,
+        verticalAlign: 'middle',
+      }}
+    />
+  );
+};
 
 const formatPhone = (value) => {
   const digits = String(value || '').replace(/\D/g, '');
@@ -71,10 +136,12 @@ const formatPhone = (value) => {
   return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
 };
 
+// dayjs parses a bare YYYY-MM-DD as a local date; new Date() would read it
+// as UTC midnight and render the previous day in US time zones.
 const formatDate = (value) => {
   if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString();
+  const date = dayjs(value);
+  return date.isValid() ? date.format('M/D/YYYY') : null;
 };
 
 const formatCurrency = (value, fractionDigits = 2) =>
@@ -87,14 +154,9 @@ const formatCurrency = (value, fractionDigits = 2) =>
 
 const computeAge = (dateOfBirth) => {
   if (!dateOfBirth) return null;
-  const dob = new Date(dateOfBirth);
-  if (Number.isNaN(dob.getTime())) return null;
-  const now = new Date();
-  let age = now.getFullYear() - dob.getFullYear();
-  const beforeBirthday =
-    now.getMonth() < dob.getMonth() ||
-    (now.getMonth() === dob.getMonth() && now.getDate() < dob.getDate());
-  return beforeBirthday ? age - 1 : age;
+  const dob = dayjs(dateOfBirth);
+  if (!dob.isValid()) return null;
+  return dayjs().diff(dob, 'year');
 };
 
 const formatBuild = ({
@@ -124,9 +186,11 @@ const REFUND_BADGE_LABELS = {
   approved: 'REFUNDED',
   denied: 'REFUND DENIED',
 };
+// approved is plum (theme palette.refunded), not green, so REFUNDED does
+// not look tied to the FRESH chip next to it
 const REFUND_BADGE_COLOR = {
   requested: 'warning',
-  approved: 'success',
+  approved: 'refunded',
   denied: 'error',
 };
 
@@ -198,7 +262,8 @@ const truncateLabel = (text) =>
     ? `${text.slice(0, MAX_QUESTION_LABEL - 1).trimEnd()}…`
     : text;
 
-const hasValue = (value) => value !== null && value !== undefined && value !== '';
+const hasValue = (value) =>
+  value !== null && value !== undefined && value !== '';
 
 // Mirrors the drawer's premiumLabel: a single amount, or a min/max range,
 // whichever the funnel captured.
@@ -237,7 +302,8 @@ const buildFunnelRows = (person) => {
     { label: 'Monthly budget', value: premiumLabel(person) },
     {
       label: 'Age',
-      value: computeAge(person.date_of_birth) ?? formatAnswer(form[FORM_AGE_KEY]),
+      value:
+        computeAge(person.date_of_birth) ?? formatAnswer(form[FORM_AGE_KEY]),
     },
     { label: 'Sex', value: formatAnswer(person.sex) },
     { label: 'Health class', value: healthClassLabel(person.health_class) },
@@ -262,6 +328,73 @@ const buildFunnelRows = (person) => {
           value: formatAnswer(answer),
         };
       }),
+  ];
+};
+
+const yesNo = (value) =>
+  value === true ? 'Yes' : value === false ? 'No' : null;
+
+const money = (value) =>
+  value === null || value === undefined ? null : formatCurrency(value, 0);
+
+// Keyley's Website Data: the mortgage answers first (what the agent quotes
+// from), then the person. The balance notes when the lead corrected the
+// county-record estimate; the owner row says whether their name is on the
+// deed. The property address shows with the contact details.
+const buildMortgageRows = (person) => {
+  const owners = (person.record_owners || []).join(', ');
+  const ownerMatch = yesNo(person.owner_name_match);
+  return [
+    {
+      label: 'Coverage',
+      value: person.face_amount ? formatCurrency(person.face_amount, 0) : null,
+    },
+    {
+      label: 'Term',
+      value: person.term_years ? `${person.term_years} years` : null,
+    },
+    { label: 'Monthly quote', value: premiumLabel(person) },
+    {
+      label: 'Mortgage balance',
+      value:
+        money(person.mortgage_balance) &&
+        `${money(person.mortgage_balance)}${
+          person.mortgage_balance_adjusted ? " (lead's number)" : ''
+        }`,
+    },
+    {
+      label: 'Years left',
+      value:
+        person.mortgage_years_left != null
+          ? String(person.mortgage_years_left)
+          : null,
+    },
+    { label: 'Protecting', value: person.beneficiary || null },
+    { label: 'Homeowner', value: yesNo(person.homeowner) },
+    {
+      label: 'Age',
+      value: computeAge(person.date_of_birth),
+    },
+    { label: 'Sex', value: formatAnswer(person.sex) },
+    {
+      label: 'Smoker',
+      value: yesNo(person.smoker),
+    },
+    { label: 'Home value', value: money(person.home_value) },
+    { label: 'Equity', value: money(person.home_equity) },
+    {
+      label: 'Value confidence',
+      value:
+        person.home_value_confidence != null
+          ? `${person.home_value_confidence}/100`
+          : null,
+    },
+    {
+      label: 'Name on deed',
+      title: owners ? `Record owners: ${owners}` : undefined,
+      value: ownerMatch,
+    },
+    { label: 'Record owners', value: owners || null },
   ];
 };
 
@@ -434,7 +567,10 @@ const BusinessCard = ({
   const localTime = formatLocalTime(person.state, now);
   const receivedAt = person.lead_created_at || person.created_at;
   const saleAmount = annualizedSaleAmount(person.monthly_premium);
-  const funnelRows = buildFunnelRows(person);
+  const isKeyley = person.brand === 'keyley';
+  const funnelRows = isKeyley
+    ? buildMortgageRows(person)
+    : buildFunnelRows(person);
   // Answered rows bubble to the top, then blanks fill out the remainder, so
   // the collapsed column is always exactly COLLAPSED_FUNNEL_ROWS tall and
   // every card opens at the same height.
@@ -451,30 +587,29 @@ const BusinessCard = ({
     : sortedFunnelRows.slice(0, COLLAPSED_FUNNEL_ROWS);
   const canToggleFunnel = hiddenFunnelCount > 0;
   // Only the admin needs to see who else's lead this is — but for every
-  // vendor and lifecycle stage, not just GSQ leads. Creative (the ad
-  // source) only ever exists for GSQ-sourced leads, so it stays scoped.
+  // vendor and lifecycle stage, not just house leads. Creative (the ad
+  // source) only ever exists for house leads (GSQ, Keyley), so it stays
+  // scoped.
   const showAgentAttribution = isAdmin;
-  const isGsqProtected = person.lead_vendor_id === GSQ_LEAD_VENDOR_ID;
-  const showCreativeAttribution = isAdmin && isGsqProtected;
-  // Refunds only exist for GSQ leads — crediting one means crediting the
-  // agent's counters in GSQ's own Firestore, which only exists for leads
-  // that actually came from GSQ. strict false, null means a non-gsq lead
-  // that was never verified either way. Once sold (converted to a client,
+  const isHouse = isHouseLead(person);
+  const showCreativeAttribution = isAdmin && isHouse;
+  // Refunds only exist for house leads — crediting one means crediting the
+  // agent's counters in GSQ's own Firestore. strict false, null means a lead
+  // that was never verified either way. The server refuses Keyley refunds
+  // for now (refund_eligible stays false). Once sold (converted to a client,
   // or a policy attached directly) the lead is no longer eligible even if
-  // it was never marked verified. This gates both the request action and
-  // showing a prior refund's status badge, so it stays independent of the
-  // cutoff below — a lead already carrying refund history should still
-  // show it even if that history predates the cutoff.
+  // it was never marked verified. This gates showing a prior refund's status
+  // badge, independent of the cutoff — a lead already carrying refund
+  // history should still show it even if that history predates the cutoff.
   const isRefundRelevant =
-    isGsqProtected && person.verified === false && !isSale && !person.sold;
-  // receivedAt (lead_created_at, falling back to created_at) is when the
-  // refund offer applies from — leads that dripped in before the cutoff
-  // were never sold as refund-eligible, so only gate the request action.
-  const wasGeneratedAfterCutoff =
-    Boolean(receivedAt) && new Date(receivedAt) >= REFUND_ELIGIBILITY_CUTOFF;
-  const canRequestRefund = isRefundRelevant && wasGeneratedAfterCutoff;
+    isHouse && person.verified === false && !isSale && !person.sold;
+  // The server decides whether a refund can be requested (refund_eligible),
+  // using the refunds route's own rules: the cutoff date, no prior refund,
+  // and not a final-sale marketplace purchase.
+  const canRequestRefund = isRefundRelevant && person.refund_eligible === true;
   const refundBadgeLabel = REFUND_BADGE_LABELS[person.refund_status] || null;
-  const refundBadgeColor = REFUND_BADGE_COLOR[person.refund_status] || 'default';
+  const refundBadgeColor =
+    REFUND_BADGE_COLOR[person.refund_status] || 'default';
   const isRefundDenied = person.refund_status === 'denied';
   // Pending or approved refunds are conceptually still "the client backed
   // out" — selling a lead that's mid-refund would credit the agent in GSQ
@@ -575,7 +710,7 @@ const BusinessCard = ({
                 label={person.lifecycle_status}
                 size='small'
                 sx={{
-                  bgcolor: isSale ? '#E6F1EC' : '#F0F4F8',
+                  bgcolor: isSale ? '#E6F1EC' : 'secondary.light',
                   color: isSale ? 'success.main' : 'secondary.main',
                   border: '1px solid',
                   borderColor: 'divider',
@@ -736,15 +871,18 @@ const BusinessCard = ({
                         isTextAction ? () => onText?.(person) : undefined
                       }
                       startIcon={
-                        <Icon
+                        <Box
+                          component='span'
                           sx={{
-                            fontSize: '1rem !important',
+                            display: 'flex',
                             color: isEnabled
                               ? '#007AFF' // Signature iMessage blue icon
                               : 'text.disabled',
                             transition: 'color 0.15s ease',
                           }}
-                        />
+                        >
+                          <Icon {...ACTION_ICON} />
+                        </Box>
                       }
                       sx={{
                         justifyContent: 'flex-start',
@@ -761,7 +899,7 @@ const BusinessCard = ({
                           bgcolor: '#FFFFFF',
                           color: 'text.primary',
                           borderColor: '#D1D5DB',
-                          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
+                          boxShadow: 'none',
                           '&:hover': {
                             bgcolor: '#F0F7FF',
                             borderColor: '#007AFF',
@@ -791,37 +929,122 @@ const BusinessCard = ({
                 </Tooltip>
               );
             })}
-            {isSale && hasNoPolicies ? (
-              <Button
-                fullWidth
-                size='small'
-                variant='outlined'
-                color='warning'
-                startIcon={<AssignmentTurnedInOutlinedIcon />}
-                onClick={() => onAddPolicy?.(person)}
-                sx={{ justifyContent: 'flex-start', textTransform: 'none' }}
-              >
-                Add Policy
-              </Button>
-            ) : isSale ? (
-              <Button
-                fullWidth
-                size='small'
-                variant='outlined'
-                disabled
-                startIcon={<AssignmentTurnedInOutlinedIcon />}
-                sx={{
-                  justifyContent: 'flex-start',
-                  textTransform: 'none',
-                  '&.Mui-disabled': {
-                    color: 'success.main',
-                    borderColor: 'success.main',
-                    opacity: 0.9,
-                  },
-                }}
-              >
-                Sold
-              </Button>
+            {isSale ? (
+              <>
+                {/* The card's green border and SALE chip already say sold,
+                    so this stays neutral with only the seal in green. */}
+                <Button
+                  fullWidth
+                  size='small'
+                  variant='outlined'
+                  disabled
+                  startIcon={
+                    <Box
+                      component='span'
+                      sx={{ display: 'flex', color: 'success.main' }}
+                    >
+                      <SealCheck size={ACTION_ICON.size} weight='fill' />
+                    </Box>
+                  }
+                  sx={{
+                    justifyContent: 'flex-start',
+                    textTransform: 'none',
+                    '&.Mui-disabled': {
+                      bgcolor: '#FFFFFF',
+                      color: 'text.secondary',
+                      borderColor: '#E5E7EB',
+                    },
+                  }}
+                >
+                  Sold
+                </Button>
+                {/* Optional, and most agents never add one, so neutral
+                    rather than a warning. Once a policy exists its pill
+                    takes this slot. */}
+                {hasNoPolicies ? (
+                  <Button
+                    fullWidth
+                    size='small'
+                    variant='outlined'
+                    startIcon={
+                      <Box
+                        component='span'
+                        sx={{ display: 'flex', color: 'text.secondary' }}
+                      >
+                        <FilePlus {...ACTION_ICON} />
+                      </Box>
+                    }
+                    onClick={() => onAddPolicy?.(person)}
+                    sx={NEUTRAL_ACTION_SX}
+                  >
+                    Add Policy
+                  </Button>
+                ) : (
+                  // A record to open, like an account number in a banking
+                  // app: white and bordered like its neighbours, slate on
+                  // hover.
+                  <ButtonBase
+                    onClick={() => onEditPolicy?.(person, latestPolicy)}
+                    aria-label='View or edit policy'
+                    sx={POLICY_ROW_SX}
+                  >
+                    <Box
+                      component='span'
+                      sx={{ display: 'flex', color: 'secondary.main' }}
+                    >
+                      <Article {...ACTION_ICON} />
+                    </Box>
+                    <Typography
+                      component='span'
+                      sx={{
+                        fontSize: '0.66rem',
+                        fontWeight: 600,
+                        letterSpacing: '0.12em',
+                        textTransform: 'uppercase',
+                        color: 'text.secondary',
+                        flexShrink: 0,
+                      }}
+                    >
+                      Policy
+                    </Typography>
+                    <Typography
+                      component='span'
+                      noWrap
+                      sx={{
+                        fontFamily: MONO,
+                        fontSize: '0.8rem',
+                        color: 'text.primary',
+                        minWidth: 0,
+                        flex: 1,
+                        textAlign: 'left',
+                      }}
+                    >
+                      #{latestPolicy.policy_number}
+                    </Typography>
+                    {person.policies.length > 1 && (
+                      <Typography
+                        component='span'
+                        aria-label={`${person.policies.length - 1} more policies`}
+                        sx={{
+                          fontSize: '0.7rem',
+                          fontWeight: 600,
+                          color: 'secondary.main',
+                          flexShrink: 0,
+                        }}
+                      >
+                        +{person.policies.length - 1}
+                      </Typography>
+                    )}
+                    <Box
+                      component='span'
+                      className='caret'
+                      sx={{ display: 'flex' }}
+                    >
+                      <CaretRight size={12} weight='bold' />
+                    </Box>
+                  </ButtonBase>
+                )}
+              </>
             ) : (
               <Tooltip
                 title={
@@ -836,7 +1059,7 @@ const BusinessCard = ({
                     size='small'
                     variant='outlined'
                     disabled={isRefundLocked}
-                    startIcon={<AssignmentTurnedInOutlinedIcon />}
+                    startIcon={<SealCheck {...ACTION_ICON} />}
                     onClick={() => onMarkSold?.(person)}
                     sx={{ justifyContent: 'flex-start', textTransform: 'none' }}
                   >
@@ -851,7 +1074,7 @@ const BusinessCard = ({
         {/* Column 4: funnel data — answered rows first, blanks behind show-more */}
         <Grid size={{ xs: 20, md: 4 }}>
           <ColumnHeading>
-            {isInstantForm ? 'Form Responses' : 'Funnel Data'}
+            {isInstantForm ? 'Form Responses' : 'Website Data'}
           </ColumnHeading>
           <Box component='ul' sx={{ m: 0, pl: 2 }}>
             {visibleFunnelRows.map((row) => (
@@ -903,11 +1126,21 @@ const BusinessCard = ({
             <LabeledValue
               label='Source'
               value={
-                isGsqProtected && person.lead_vendor_name
-                  ? `${formatVendorName(person.lead_vendor_name)} (${
-                      isInstantForm ? 'Instant Forms' : 'Funnel'
-                    })`
-                  : formatVendorName(person.lead_vendor_name)
+                isHouse ? (
+                  <>
+                    <SegmentChip segment={person.gsq_segment} />
+                    {/* Worded like the toolbar's Source filter
+                        (SOURCE_FILTER_OPTIONS): GSQ names its product,
+                        Keyley has only the one. */}
+                    {isKeyley
+                      ? brandLabel(person.brand)
+                      : `${brandLabel(person.brand)} ${
+                          isInstantForm ? 'Instant Form' : 'Website'
+                        }`}
+                  </>
+                ) : (
+                  formatVendorName(person.lead_vendor_name)
+                )
               }
             />
             <LabeledValue
@@ -963,31 +1196,6 @@ const BusinessCard = ({
               value={saleAmount ? formatCurrency(saleAmount) : null}
               mono={Boolean(saleAmount)}
             />
-            {latestPolicy && (
-              <Pill
-                onClick={() => onEditPolicy?.(person, latestPolicy)}
-                aria-label='View or edit policy'
-                sx={{ my: 1, alignSelf: 'flex-start' }}
-                icon={
-                  <ArticleOutlinedIcon
-                    sx={{ fontSize: 14, color: 'text.secondary' }}
-                  />
-                }
-              >
-                <Typography
-                  variant='body2'
-                  sx={{
-                    fontFamily: MONO,
-                    fontSize: '0.8rem',
-                    color: 'text.secondary',
-                  }}
-                >
-                  #{latestPolicy.policy_number}
-                  {person.policies.length > 1 &&
-                    ` (+${person.policies.length - 1} more)`}
-                </Typography>
-              </Pill>
-            )}
             {showAgentAttribution && (
               <Box
                 sx={{

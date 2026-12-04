@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="500" zoomAndPan="magnify" viewBox="0 0 375 374.999991" height="500" preserveAspectRatio="xMidYMid meet" version="1.0"><rect x="-37.5" width="450" fill="#ffffff" y="-37.499999" height="449.999989" fill-opacity="1"/><rect x="-37.5" width="450" fill="#233dff" y="-37.499999" height="449.999989" fill-opacity="1"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -16.99 95.87 95.87">
+  <!-- The two tiles from the logo's top-left cluster, each grown 8% toward
+       the other from its outer corner so they read larger at tab size -->
+  <polygon fill="#233dff" points="57.085 0 47.981 36.785 84.766 36.785 93.87 0"/>
+  <polygon fill="#050a30" points="8.629 27.006 0 61.89 34.895 61.89 43.524 27.006"/>
+</svg>

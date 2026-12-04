@@ -9,19 +9,9 @@ export const createAppTheme = () => {
       },
       secondary: {
         main: '#2F4E6F', // Slate Blue
+        light: '#F0F4F8', // Slate Tint (for neutral info chips: LEAD, inventory counts)
         contrastText: '#F2F2F2',
       },
-
-      // 1. BRAND GOLD (Primary CTAs & Leaderboard Badges)
-      // NOTE: `main`/`contrastText` are the deliberate brand-gold accent
-      // (CTA buttons via color='action', leaderboard/rank accents). We do
-      // NOT touch `active`/`disabled*` — only `hover`/`selected`/`focus`,
-      // which MUI reads as raw background colors for the *default* hover
-      // state of unrelated components (MenuItem, ListItemButton, Chip,
-      // TableRow, Autocomplete, PaginationItem, Skeleton...). Left alone,
-      // those all render solid gold on hover — replaced here with a quiet,
-      // warm-neutral wash (tinted off text.primary) for the airy, editorial
-      // feel used across the Leaderboard and BusinessCard.
       action: {
         main: '#D4AF37', // Metallic Executive Gold
         hover: alpha('#1C1A17', 0.04),
@@ -66,11 +56,23 @@ export const createAppTheme = () => {
         contrastText: '#FFFFFF',
       },
 
+      // REFUNDED: Muted Plum & Lilac Tint. Its own hue, because green
+      // already means fresh, sold and verified, and the REFUNDED badge sits
+      // beside the FRESH chip on the business card.
+      refunded: {
+        main: '#6B4E71', // Muted Plum
+        light: '#F4EEF5', // Lilac Tint (for chips)
+        dark: '#4A3550',
+        contrastText: '#FFFFFF',
+      },
+
       background: {
         default: '#FFFFFF',
         paper: '#FFFFFF',
         // Warm off-white behind white cards (form fills, the Marketplace).
         tinted: '#FAFAF7',
+        // Neutral grey behind inactive chips and badges (Unverified, Paused).
+        muted: '#F3F4F6',
       },
       text: {
         primary: '#1C1A17', // Dark Warm Charcoal

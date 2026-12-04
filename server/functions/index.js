@@ -2,6 +2,8 @@ const functions = require('firebase-functions');
 const { onSchedule } = require('firebase-functions/scheduler');
 
 const { inboundGSQ, inboundSendblueNumber } = require('./integrations/GSQ');
+const { inboundShepherdsSale } = require('./integrations/shepherds');
+const { inboundSendblue } = require('./integrations/sendblue');
 const { updatePolicyStatus } = require('./jobs/update_policy_status');
 
 const expressApp = require('./server.js');
@@ -18,6 +20,7 @@ exports.app = functions.https.onRequest(
       'SUPABASE_SERVICE_ROLE_KEY',
       'META_CONVERSIONS_TOKEN',
       'META_CONVERSIONS_URL',
+      'KEYLEY_META_PIXEL_ID',
       'META_AD_ACCOUNT_IDS',
       'META_PUBLISHING_AD_ACCOUNT_ID',
       'META_PAGE_ID',
@@ -30,6 +33,7 @@ exports.app = functions.https.onRequest(
       'SEND_BLUE_SECRET_KEY',
       'TRESTLE_API_KEY',
       'ANTHROPIC_ADMIN_KEY',
+      'SENDGRID_API_KEY',
     ],
   },
   expressApp,
@@ -49,6 +53,33 @@ exports.sendblueNumber = functions.https.onRequest(
     secrets: ['SUPABASE_SERVICE_ROLE_KEY'],
   },
   inboundSendblueNumber,
+);
+
+// shepherds financial's crm -> crm: a sale on a gsq lead issued to one of
+// their agents. Authenticated with its own SHEPHERDS_TOKEN.
+exports.shepherdsSale = functions.https.onRequest(
+  {
+    secrets: [
+      'SHEPHERDS_TOKEN',
+      'SUPABASE_SERVICE_ROLE_KEY',
+      'GSQ_SERVICE_ACCOUNT_KEY',
+      'GSQ_PROJECT_ID',
+      'HYROS_SECRET_KEY',
+      'META_CONVERSIONS_TOKEN',
+      'META_CONVERSIONS_URL',
+      'KEYLEY_META_PIXEL_ID',
+    ],
+  },
+  inboundShepherdsSale,
+);
+
+// sendblue -> crm: message and status events, stored in public.messages.
+// Authenticated with the sb-signing-secret header.
+exports.sendblueWebhook = functions.https.onRequest(
+  {
+    secrets: ['SUPABASE_SERVICE_ROLE_KEY', 'SEND_BLUE_WEBHOOK_SECRET'],
+  },
+  inboundSendblue,
 );
 
 exports.updatePolicyStatus = onSchedule(

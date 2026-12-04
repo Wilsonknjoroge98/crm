@@ -8,6 +8,11 @@ const {
   findOwnedPerson,
 } = require('./business_access');
 const STATE_ABBREV_MAP = require('../shared/constants/state_abbrev_map');
+const {
+  isMarketplaceSale,
+  isRefundCandidate,
+} = require('../shared/refund_eligibility');
+const { isHouseLead } = require('../shared/brands');
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 100;
@@ -17,7 +22,16 @@ const MAX_INDEXED_SEARCH_IDS = 100;
 const MAX_NOTES_LENGTH = 10000;
 const METRICS_PAGE_SIZE = 1000;
 const METRICS_ID_CHUNK_SIZE = 100;
-const GSQ_LEAD_VENDOR_ID = '1043bc55-a8cd-485f-bddc-46bcfc06d4ba';
+// leads.gsq_segment's check constraint; see add_lead_gsq_segment.sql.
+const GSQ_SEGMENTS = new Set(['fresh', 'banked', 'aged_second', 'aged_third']);
+
+// The business card's Source line: brand plus, for GSQ, the product
+// (gsq_instant_form). Keys mirror the client's SOURCE_FILTER_OPTIONS.
+const SOURCE_FILTERS = Object.freeze({
+  gsq_website: 'and(brand.eq.gsq,gsq_instant_form.is.false)',
+  gsq_instant_form: 'and(brand.eq.gsq,gsq_instant_form.is.true)',
+  keyley: 'brand.eq.keyley',
+});
 // Card rows surface contact, notes, and the underwriting summary directly,
 // so the list projection carries what the drawer alone used to need.
 // `policies` is deliberately absent: the view builds it with a per-row lateral,
@@ -45,6 +59,7 @@ const BUSINESS_LIST_FIELDS = [
   'beneficiary',
   'why',
   'notes',
+  'brand',
   'lead_vendor_id',
   'lead_vendor_name',
   'lead_created_at',
@@ -83,10 +98,23 @@ const BUSINESS_LIST_FIELDS = [
   'gsq_id',
   'gsq_live_transfer',
   'gsq_instant_form',
+  'gsq_segment',
   'client_created_at',
   'updated_at',
   // the card's Sale amount: clients.monthly_premium captured at close
   'monthly_premium',
+  // Keyley's mortgage answers (add_lead_mortgage_columns.sql); the property
+  // address rides on address/city/zip above
+  'mortgage_balance',
+  'mortgage_balance_adjusted',
+  'mortgage_years_left',
+  'term_years',
+  'homeowner',
+  'home_value',
+  'home_equity',
+  'home_value_confidence',
+  'record_owners',
+  'owner_name_match',
 ].join(',');
 // Detail is a single row looked up by id with no ORDER BY, so the lateral runs
 // once and the rollup can stay in the projection.
@@ -133,8 +161,22 @@ const BUSINESS_DETAIL_FIELDS = [
   'gsq_id',
   'gsq_live_transfer',
   'gsq_instant_form',
+  'gsq_segment',
+  'brand',
   'lead_vendor_id',
   'lead_vendor_name',
+  // Keyley's mortgage answers (add_lead_mortgage_columns.sql); the property
+  // address rides on address/city/zip above
+  'mortgage_balance',
+  'mortgage_balance_adjusted',
+  'mortgage_years_left',
+  'term_years',
+  'homeowner',
+  'home_value',
+  'home_equity',
+  'home_value_confidence',
+  'record_owners',
+  'owner_name_match',
   'notes',
   'lead_created_at',
   'client_created_at',
@@ -220,7 +262,7 @@ const fetchVisibleClientIds = async ({
   supabase,
   agentId,
   isSuperuser,
-  gsqOnly = false,
+  houseOnly = false,
 }) => {
   const buildQuery = (ownershipFilter) => {
     let query = supabase
@@ -228,8 +270,8 @@ const fetchVisibleClientIds = async ({
       .select('client_id')
       .not('client_id', 'is', null)
       .order('client_id', { ascending: true });
-    if (gsqOnly) {
-      query = query.eq('lead_vendor_id', GSQ_LEAD_VENDOR_ID);
+    if (houseOnly) {
+      query = query.not('brand', 'is', null);
     }
     return ownershipFilter(query);
   };
@@ -318,6 +360,47 @@ const attachRefundStatus = async (supabase, rows) => {
       refund_denial_reason: refund?.refund_denial_reason ?? null,
     };
   });
+};
+
+// refund_eligible tells the card whether to offer Request Refund, using the
+// refunds route's rules. Only rows that pass the crm-side checks are read
+// from GSQ, to rule out marketplace (final sale) purchases. If that read
+// fails they stay eligible: the refunds route re-checks, so a failed read
+// only costs the hint, not the list.
+const attachRefundEligibility = async (createFirestore, rows) => {
+  const candidates = rows.filter(
+    (row) =>
+      row.lead_id &&
+      row.lifecycle_status !== 'SALE' &&
+      // the view's created_at is the client's once converted; the lead's
+      // own generation time is lead_created_at
+      isRefundCandidate({ ...row, created_at: row.lead_created_at }),
+  );
+  const marketplaceGsqIds = new Set();
+  if (candidates.some((row) => row.gsq_id)) {
+    try {
+      const db = createFirestore();
+      const gsqIds = [
+        ...new Set(candidates.map((row) => row.gsq_id).filter(Boolean)),
+      ];
+      const snaps = await db.getAll(
+        ...gsqIds.map((gsqId) => db.doc(`leads/${gsqId}`)),
+      );
+      snaps.forEach((snap, index) => {
+        if (isMarketplaceSale(snap.data())) marketplaceGsqIds.add(gsqIds[index]);
+      });
+    } catch (error) {
+      logger.error('Failed to read GSQ leads for refund eligibility', {
+        error,
+      });
+    }
+  }
+  const eligible = new Set(
+    candidates
+      .filter((row) => !row.gsq_id || !marketplaceGsqIds.has(row.gsq_id))
+      .map((row) => row.id),
+  );
+  return rows.map((row) => ({ ...row, refund_eligible: eligible.has(row.id) }));
 };
 
 // Chunked .in() lookups keep request URLs under PostgREST's length limits.
@@ -418,7 +501,8 @@ const parsePeopleQuery = (query) => {
     throw new QueryValidationError('status must be lead or sale');
   }
   const status = normalizedStatus ? normalizedStatus.toUpperCase() : null;
-  const gsqOnly = query.gsqOnly === 'true';
+  // House Leads: only leads from our own brands (leads.brand set)
+  const houseOnly = query.houseOnly === 'true';
 
   if (query.state !== undefined && typeof query.state !== 'string') {
     throw new QueryValidationError('state must be a string');
@@ -435,7 +519,48 @@ const parsePeopleQuery = (query) => {
     throw new QueryValidationError('Unsupported state');
   }
 
-  return { page, limit, sortBy, sortOrder, search, status, gsqOnly, states };
+  if (query.segment !== undefined && typeof query.segment !== 'string') {
+    throw new QueryValidationError('segment must be a string');
+  }
+  const segments = [
+    ...new Set(
+      (query.segment || '')
+        .split(',')
+        .map((value) => value.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ];
+  if (segments.some((value) => !GSQ_SEGMENTS.has(value))) {
+    throw new QueryValidationError('Unsupported segment');
+  }
+
+  if (query.source !== undefined && typeof query.source !== 'string') {
+    throw new QueryValidationError('source must be a string');
+  }
+  const sources = [
+    ...new Set(
+      (query.source || '')
+        .split(',')
+        .map((value) => value.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ];
+  if (sources.some((value) => !Object.hasOwn(SOURCE_FILTERS, value))) {
+    throw new QueryValidationError('Unsupported source');
+  }
+
+  return {
+    page,
+    limit,
+    sortBy,
+    sortOrder,
+    search,
+    status,
+    houseOnly,
+    states,
+    segments,
+    sources,
+  };
 };
 
 // Contains-search: every whitespace-separated term becomes an escaped
@@ -542,8 +667,10 @@ const applyPeopleFilters = ({
   isSuperuser,
   searchMatches,
   status,
-  gsqOnly,
+  houseOnly,
   states,
+  segments = [],
+  sources = [],
 }) => {
   let filteredQuery = query;
 
@@ -559,8 +686,8 @@ const applyPeopleFilters = ({
     filteredQuery = filteredQuery.eq('lifecycle_status', status);
   }
 
-  if (gsqOnly) {
-    filteredQuery = filteredQuery.eq('lead_vendor_id', GSQ_LEAD_VENDOR_ID);
+  if (houseOnly) {
+    filteredQuery = filteredQuery.not('brand', 'is', null);
   }
 
   // prod has a sprinkle of two-letter codes next to the full names, match both.
@@ -573,6 +700,23 @@ const applyPeopleFilters = ({
         .flatMap((value) => [value, STATE_ABBREV_MAP[value]])
         .map((value) => `state.ilike."${value}"`)
         .join(','),
+    );
+  }
+
+  // gsq_segment defaults to fresh on every lead, so a segment only means
+  // something on a house delivery; scope to house leads the way the card only
+  // shows the segment chip for them.
+  if (segments.length > 0) {
+    filteredQuery = filteredQuery
+      .not('brand', 'is', null)
+      .in('gsq_segment', segments);
+  }
+
+  // Values are whitelisted against SOURCE_FILTERS, so only our own clauses
+  // reach the or().
+  if (sources.length > 0) {
+    filteredQuery = filteredQuery.or(
+      sources.map((value) => SOURCE_FILTERS[value]).join(','),
     );
   }
 
@@ -630,10 +774,13 @@ const resolveAgentScope = async (req, supabase) => {
   const isRealSuperuser = realAgentId === SUPERUSER_ID;
   const requestedAgentId = isRealSuperuser ? req.query.agentId : null;
 
+  // isSuperuser drives ownership filters and drops to false while scoped;
+  // isRealSuperuser keeps admin-only extras (e.g. agent names) on either way.
   if (!requestedAgentId) {
     return {
       agentId: realAgentId,
       isSuperuser: isRealSuperuser,
+      isRealSuperuser,
       agentEmail: req.agent?.email,
     };
   }
@@ -647,6 +794,7 @@ const resolveAgentScope = async (req, supabase) => {
   return {
     agentId: requestedAgentId,
     isSuperuser: false,
+    isRealSuperuser,
     agentEmail: targetAgent?.email,
   };
 };
@@ -669,9 +817,22 @@ const createBusinessRouter = ({
       throw error;
     }
 
-    const { page, limit, sortBy, sortOrder, search, status, gsqOnly, states } =
-      parsedQuery;
-    const { agentId, isSuperuser } = await resolveAgentScope(req, supabase);
+    const {
+      page,
+      limit,
+      sortBy,
+      sortOrder,
+      search,
+      status,
+      houseOnly,
+      states,
+      segments,
+      sources,
+    } = parsedQuery;
+    const { agentId, isSuperuser, isRealSuperuser } = await resolveAgentScope(
+      req,
+      supabase,
+    );
 
     if (!agentId) {
       return res.status(403).json({ error: 'Agent profile required' });
@@ -706,8 +867,10 @@ const createBusinessRouter = ({
         isSuperuser,
         searchMatches,
         status,
-        gsqOnly,
+        houseOnly,
         states,
+        segments,
+        sources,
       });
 
       const offset = (page - 1) * limit;
@@ -728,8 +891,10 @@ const createBusinessRouter = ({
           isSuperuser,
           searchMatches,
           status,
-          gsqOnly,
+          houseOnly,
           states,
+          segments,
+          sources,
         });
         const { error: countError, count: filteredCount } = await countQuery;
         if (countError) throw countError;
@@ -749,7 +914,8 @@ const createBusinessRouter = ({
 
       let rows = await attachPolicies(supabase, data || []);
       rows = await attachRefundStatus(supabase, rows);
-      if (isSuperuser) {
+      rows = await attachRefundEligibility(createFirestore, rows);
+      if (isRealSuperuser) {
         rows = await attachAgentNames(supabase, rows);
       }
 
@@ -788,14 +954,14 @@ const createBusinessRouter = ({
 
   // Header strip: all-time financial figures. Lead spend is the account's
   // actual Stripe charge history rather than a per-lead price estimate.
-  // gsqOnly scopes leadsDelivered/closedSales/totalClosed to the GSQ vendor,
+  // houseOnly scopes leadsDelivered/closedSales/totalClosed to house leads,
   // mirroring the GSQ switch on the list below.
   router.get('/metrics', async (req, res) => {
     const { agentId, isSuperuser, agentEmail } = await resolveAgentScope(
       req,
       supabase,
     );
-    const gsqOnly = req.query.gsqOnly === 'true';
+    const houseOnly = req.query.houseOnly === 'true';
 
     if (!agentId) {
       return res.status(403).json({ error: 'Agent profile required' });
@@ -808,25 +974,25 @@ const createBusinessRouter = ({
       if (!isSuperuser) {
         leadsQuery = leadsQuery.eq('agent_id', agentId);
       }
-      if (gsqOnly) {
-        leadsQuery = leadsQuery.eq('lead_vendor_id', GSQ_LEAD_VENDOR_ID);
+      if (houseOnly) {
+        leadsQuery = leadsQuery.not('brand', 'is', null);
       }
 
       // The superuser's fast path (fetchAllClientPremiums, no client-id join)
-      // only applies when every client is in scope; gsqOnly needs the same
+      // only applies when every client is in scope; houseOnly needs the same
       // client-id filter regular agents use, just without the ownership leg.
       const fetchClients = async () => {
-        if (isSuperuser && !gsqOnly) return fetchAllClientPremiums(supabase);
+        if (isSuperuser && !houseOnly) return fetchAllClientPremiums(supabase);
         const visibleClientIds = await fetchVisibleClientIds({
           supabase,
           agentId,
           isSuperuser,
-          gsqOnly,
+          houseOnly,
         });
         return fetchClientPremiumsForClientIds(supabase, visibleClientIds);
       };
 
-      // Not gated on gsqOnly: every dollar in stripe_orders was already spent
+      // Not gated on houseOnly: every dollar in stripe_orders was already spent
       // buying GSQ leads, so it's the same total whichever way the switch is set.
       const [leadsResult, clients, leadSpendRaw] = await Promise.all([
         leadsQuery,
@@ -985,7 +1151,7 @@ const createBusinessRouter = ({
     try {
       let peopleQuery = supabase
         .from('business')
-        .select('id,lead_id,client_id,lifecycle_status,lead_vendor_id')
+        .select('id,lead_id,client_id,lifecycle_status,brand')
         .in('id', ids);
 
       if (!isSuperuser) {
@@ -1000,15 +1166,11 @@ const createBusinessRouter = ({
           .json({ error: 'One or more people were not found' });
       }
 
-      // GSQ leads/clients are tracked permanently and never eligible for
-      // deletion, regardless of who requests it or how they were converted.
+      // House leads/clients (GSQ, Keyley) are tracked permanently and never
+      // eligible for deletion, regardless of who requests it or how they were
+      // converted.
       const protectedIdSet = new Set(
-        people
-          .filter(
-            ({ lead_vendor_id: leadVendorId }) =>
-              leadVendorId === GSQ_LEAD_VENDOR_ID,
-          )
-          .map(({ id }) => id),
+        people.filter(isHouseLead).map(({ id }) => id),
       );
       const deletablePeople = people.filter(
         ({ id }) => !protectedIdSet.has(id),
@@ -1164,4 +1326,4 @@ module.exports.createBusinessRouter = createBusinessRouter;
 module.exports.parsePeopleQuery = parsePeopleQuery;
 module.exports.buildSearchPatterns = buildSearchPatterns;
 module.exports.parseBulkPersonIds = parseBulkPersonIds;
-module.exports.GSQ_LEAD_VENDOR_ID = GSQ_LEAD_VENDOR_ID;
+module.exports.fetchAllRows = fetchAllRows;

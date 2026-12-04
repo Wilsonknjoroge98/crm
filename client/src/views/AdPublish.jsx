@@ -2,8 +2,6 @@ import {
   Alert,
   Box,
   Button,
-  CircularProgress,
-  Container,
   Divider,
   IconButton,
   InputAdornment,
@@ -29,6 +27,8 @@ import { Navigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAgent } from '../hooks/useAgent';
 import { publishAds } from '../utils/query';
+import PageContainer from '../components/PageContainer';
+import PageLoader from '../components/PageLoader';
 
 const MAX_TOTAL_DAILY_BUDGET = 500;
 const MAX_TOTAL_UPLOAD_BYTES = 30 * 1024 * 1024;
@@ -47,7 +47,12 @@ const filenameToAdName = (filename) => {
 
 const initialsForAgent = (agent) =>
   [agent?.first_name, agent?.last_name]
-    .map((name) => String(name || '').trim().charAt(0).toUpperCase())
+    .map((name) =>
+      String(name || '')
+        .trim()
+        .charAt(0)
+        .toUpperCase(),
+    )
     .join('');
 
 const publishDate = () => {
@@ -70,7 +75,8 @@ const AdPublish = () => {
   const [dailyBudget, setDailyBudget] = useState('10');
 
   const budget = Number(dailyBudget);
-  const total = Number.isFinite(budget) && budget > 0 ? assets.length * budget : 0;
+  const total =
+    Number.isFinite(budget) && budget > 0 ? assets.length * budget : 0;
   const isOverBudget = total > MAX_TOTAL_DAILY_BUDGET;
   const isBudgetValid =
     /^\d+(\.\d{1,2})?$/.test(dailyBudget.trim()) && budget > 0;
@@ -133,18 +139,14 @@ const AdPublish = () => {
   };
 
   if (!agent) {
-    return (
-      <Stack alignItems='center' justifyContent='center' sx={{ py: 8 }}>
-        <CircularProgress />
-      </Stack>
-    );
+    return <PageLoader inline />;
   }
   if (!['admin', 'owner'].includes(agent.role)) {
     return <Navigate to='/business' replace />;
   }
 
   return (
-    <Container maxWidth='lg' sx={{ mt: 4, mb: 6 }}>
+    <PageContainer>
       <Stack spacing={3}>
         <Box>
           <Typography variant='h4'>Click + Publish</Typography>
@@ -399,7 +401,7 @@ const AdPublish = () => {
           </Button>
         </Stack>
       </Stack>
-    </Container>
+    </PageContainer>
   );
 };
 

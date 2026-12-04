@@ -6,7 +6,6 @@ import {
   Button,
   Checkbox,
   CircularProgress,
-  Container,
   Divider,
   FormControlLabel,
   Link,
@@ -46,6 +45,7 @@ import {
   BORDER,
   MONO,
   MarketplaceHeader,
+  MarketplacePage,
   OrderLines,
   SummaryRow,
   formatMoney,
@@ -380,7 +380,7 @@ function CheckoutContent({
                 By placing this order I agree to the{' '}
                 <Link
                   component={RouterLink}
-                  to={`${MARKETPLACE_PATH}/terms-of-service`}
+                  to='/terms-of-service'
                   target='_blank'
                   rel='noopener noreferrer'
                   color='text.primary'
@@ -391,7 +391,7 @@ function CheckoutContent({
                 and{' '}
                 <Link
                   component={RouterLink}
-                  to={`${MARKETPLACE_PATH}/privacy-policy`}
+                  to='/privacy-policy'
                   target='_blank'
                   rel='noopener noreferrer'
                   color='text.primary'
@@ -460,13 +460,17 @@ function CheckoutContent({
 
         <Divider sx={{ my: 2 }} />
         <Stack spacing={1}>
-          <SummaryRow label='Subtotal' value={formatMoney(subtotal)} />
+          {/* Subtotal only shows when a promo code makes it differ from
+              the total; there is no tax or shipping. */}
           {discount > 0 && (
-            <SummaryRow
-              label={promoLabel ? `Discount (${promoLabel})` : 'Discount'}
-              value={`−${formatMoney(discount)}`}
-              color='success.main'
-            />
+            <>
+              <SummaryRow label='Subtotal' value={formatMoney(subtotal)} />
+              <SummaryRow
+                label={promoLabel ? `Discount (${promoLabel})` : 'Discount'}
+                value={`−${formatMoney(discount)}`}
+                color='success.main'
+              />
+            </>
           )}
           <SummaryRow label='Total' value={formatMoney(total)} strong />
         </Stack>
@@ -629,7 +633,7 @@ export default function Checkout() {
   const leadCount = linesCount(items);
 
   return (
-    <Container maxWidth={false} sx={{ py: 3, px: { xs: 2, md: 3 } }}>
+    <MarketplacePage>
       <Stack spacing={2.5}>
         <MarketplaceHeader
           title='Checkout'
@@ -667,6 +671,6 @@ export default function Checkout() {
           />
         </CheckoutElementsProvider>
       </Stack>
-    </Container>
+    </MarketplacePage>
   );
 }

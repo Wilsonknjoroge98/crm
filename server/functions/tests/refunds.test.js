@@ -1,4 +1,4 @@
-/* global jest, describe, test, expect */
+/* global jest, describe, test, expect, beforeEach, afterEach */
 
 const express = require('express');
 const request = require('supertest');
@@ -8,15 +8,22 @@ jest.mock('firebase-functions/logger', () => ({
   error: jest.fn(),
 }));
 
-const {
-  createRefundsRouter,
-  GSQ_LEAD_VENDOR_ID,
-} = require('../endpoints/refunds');
+const { createRefundsRouter } = require('../endpoints/refunds');
 const { SUPERUSER_ID } = require('../endpoints/business_access');
 const {
   GSQ_PLATFORM_EMAIL,
   SUPER_ADMIN_EMAIL,
 } = require('../integrations/GSQ');
+
+// Fixtures date their leads in September 2026; pin the clock inside the
+// refund window for them so the 14-day rule doesn't age them out.
+const FIXTURE_NOW = Date.parse('2026-09-24T00:00:00Z');
+beforeEach(() => {
+  jest.spyOn(Date, 'now').mockReturnValue(FIXTURE_NOW);
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 // Each entry is one `supabase.from(table)` call, in the order the route
 // under test is expected to make them. Every query is both awaitable
@@ -47,13 +54,20 @@ const makeSupabase = (calls) => {
 };
 
 // Fake Firestore: doc('leads/<id>') and doc('agents/<email>') resolve from
-// the maps passed in; agentUpdate lets a test force the credit write to fail.
-const makeFirestore = ({ leadsDocs = {}, agentsDocs = {}, agentUpdate } = {}) => {
+// the maps passed in; agentUpdate lets a test force the credit write to fail,
+// leadUpdate the refunded stamp on the gsq lead doc.
+const makeFirestore = ({
+  leadsDocs = {},
+  agentsDocs = {},
+  agentUpdate,
+  leadUpdate,
+} = {}) => {
   const doc = jest.fn((path) => {
     if (path.startsWith('leads/')) {
       const id = path.slice('leads/'.length);
       return {
         get: jest.fn().mockResolvedValue({ data: () => leadsDocs[id] }),
+        update: leadUpdate || jest.fn().mockResolvedValue(undefined),
       };
     }
     if (path.startsWith('agents/')) {
@@ -114,7 +128,7 @@ describe('POST /refunds', () => {
             refund_status: null,
             agent_id: 'agent-1',
             gsq_id: 'gsq-1',
-            lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+            brand: 'gsq',
           },
           error: null,
         },
@@ -156,6 +170,35 @@ describe('POST /refunds', () => {
     expect(supabase.callCount()).toBe(1);
   });
 
+  // Keyley's pool has no refund credit path yet (decided 2026-11-14)
+  test('refuses a Keyley lead, even an unverified one', async () => {
+    const supabase = makeSupabase([
+      {
+        table: 'leads',
+        result: {
+          data: {
+            id: 'lead-1',
+            verified: false,
+            sold: false,
+            refund_status: null,
+            agent_id: 'agent-1',
+            gsq_id: 'keyley-session-1',
+            brand: 'keyley',
+            created_at: '2026-09-20T00:00:00Z',
+          },
+          error: null,
+        },
+      },
+    ]);
+    const app = makeApp({ supabase });
+
+    const res = await request(app).post('/refunds').send({ leadId: 'lead-1' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/keyley/i);
+    expect(supabase.callCount()).toBe(1);
+  });
+
   test('rejects a sold lead even if unverified', async () => {
     const supabase = makeSupabase([
       {
@@ -168,7 +211,7 @@ describe('POST /refunds', () => {
             refund_status: null,
             agent_id: 'agent-1',
             gsq_id: 'gsq-1',
-            lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+            brand: 'gsq',
           },
           error: null,
         },
@@ -194,7 +237,7 @@ describe('POST /refunds', () => {
             refund_status: 'requested',
             agent_id: 'agent-1',
             gsq_id: 'gsq-1',
-            lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+            brand: 'gsq',
           },
           error: null,
         },
@@ -219,7 +262,7 @@ describe('POST /refunds', () => {
             refund_status: null,
             agent_id: 'agent-1',
             gsq_id: 'gsq-1',
-            lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+            brand: 'gsq',
           },
           error: null,
         },
@@ -234,6 +277,95 @@ describe('POST /refunds', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/first issued to/i);
+  });
+
+  describe('marketplace final sale', () => {
+    const unverifiedLead = () =>
+      makeSupabase([
+        {
+          table: 'leads',
+          result: {
+            data: {
+              id: 'lead-1',
+              first_name: 'Ada',
+              last_name: 'Lovelace',
+              email: 'ada@example.com',
+              phone: '2025550100',
+              verified: false,
+              sold: false,
+              refund_status: null,
+              agent_id: 'agent-1',
+              gsq_id: 'gsq-1',
+              brand: 'gsq',
+              created_at: '2026-09-20T00:00:00Z',
+            },
+            error: null,
+          },
+        },
+        { table: 'leads', result: { data: { id: 'lead-1' }, error: null } },
+        { table: 'leads', result: { data: { id: 'lead-1' }, error: null } },
+      ]);
+
+    test('rejects a banked lead bought by the requesting agent', async () => {
+      const supabase = unverifiedLead();
+      const createFirestore = makeFirestore({
+        leadsDocs: {
+          'gsq-1': {
+            issuedTo: 'agent-1@example.com',
+            marketplaceSegment: 'banked',
+            marketplaceSessionId: 'cs_1',
+            marketplaceReservedUntil: null,
+          },
+        },
+      });
+      const app = makeApp({ supabase, createFirestore });
+
+      const res = await request(app).post('/refunds').send({ leadId: 'lead-1' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/final sale/i);
+      expect(supabase.callCount()).toBe(1);
+    });
+
+    test('rejects an aged lead even when an admin files it', async () => {
+      const supabase = unverifiedLead();
+      const createFirestore = makeFirestore({
+        leadsDocs: {
+          'gsq-1': {
+            issuedTo: 'original@example.com',
+            redistributedTo: ['agent-1@example.com'],
+          },
+        },
+      });
+      const app = makeApp({
+        supabase,
+        createFirestore,
+        agent: { id: SUPERUSER_ID, email: SUPER_ADMIN_EMAIL },
+      });
+
+      const res = await request(app).post('/refunds').send({ leadId: 'lead-1' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/final sale/i);
+    });
+
+    test('allows a lead that is only held by an unpaid checkout', async () => {
+      const supabase = unverifiedLead();
+      const createFirestore = makeFirestore({
+        leadsDocs: {
+          'gsq-1': {
+            issuedTo: 'agent-1@example.com',
+            marketplaceSegment: 'aged_second',
+            marketplaceReservedUntil: { toMillis: () => Date.now() + 60000 },
+          },
+        },
+      });
+      const app = makeApp({ supabase, createFirestore });
+
+      const res = await request(app).post('/refunds').send({ leadId: 'lead-1' });
+
+      expect(res.status).toBe(201);
+    });
   });
 
   test('normalizes the gsq platform email before comparing issuedTo', async () => {
@@ -252,7 +384,7 @@ describe('POST /refunds', () => {
             refund_status: null,
             agent_id: 'agent-1',
             gsq_id: 'gsq-1',
-            lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+            brand: 'gsq',
             created_at: '2026-09-20T00:00:00Z',
           },
           error: null,
@@ -291,7 +423,7 @@ describe('POST /refunds', () => {
             refund_status: null,
             agent_id: 'agent-1',
             gsq_id: 'gsq-1',
-            lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+            brand: 'gsq',
             created_at: '2026-09-20T00:00:00Z',
           },
           error: null,
@@ -359,7 +491,7 @@ describe('POST /refunds', () => {
             refund_status: null,
             agent_id: 'agent-1',
             gsq_id: 'gsq-1',
-            lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+            brand: 'gsq',
             created_at: '2026-09-18T23:59:59Z',
           },
           error: null,
@@ -395,8 +527,122 @@ describe('POST /refunds', () => {
             refund_status: null,
             agent_id: 'agent-1',
             gsq_id: 'gsq-1',
-            lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+            brand: 'gsq',
             created_at: '2026-09-19T00:00:00Z',
+          },
+          error: null,
+        },
+      },
+      {
+        table: 'leads',
+        result: {
+          data: { id: 'lead-1', refund_status: 'requested' },
+          error: null,
+        },
+      },
+      { table: 'leads', result: { data: { id: 'lead-1' }, error: null } },
+    ]);
+    const createFirestore = makeFirestore({
+      leadsDocs: { 'gsq-1': { issuedTo: 'agent-1@example.com' } },
+    });
+    const app = makeApp({ supabase, createFirestore });
+
+    const res = await request(app).post('/refunds').send({ leadId: 'lead-1' });
+
+    expect(res.status).toBe(201);
+  });
+
+  test('rejects a lead delivered more than 14 days ago', async () => {
+    Date.now.mockReturnValue(Date.parse('2026-10-04T00:00:01Z'));
+    const supabase = makeSupabase([
+      {
+        table: 'leads',
+        result: {
+          data: {
+            id: 'lead-1',
+            first_name: 'Ada',
+            last_name: 'Lovelace',
+            email: 'ada@example.com',
+            phone: '2025550100',
+            verified: false,
+            sold: false,
+            refund_status: null,
+            agent_id: 'agent-1',
+            gsq_id: 'gsq-1',
+            brand: 'gsq',
+            created_at: '2026-09-20T00:00:00Z',
+          },
+          error: null,
+        },
+      },
+    ]);
+    const createFirestore = makeFirestore({
+      leadsDocs: { 'gsq-1': { issuedTo: 'agent-1@example.com' } },
+    });
+    const app = makeApp({ supabase, createFirestore });
+
+    const res = await request(app).post('/refunds').send({ leadId: 'lead-1' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/within 14 days of delivery/i);
+    expect(supabase.callCount()).toBe(1);
+  });
+
+  test('applies the 14-day window to admins filing for an agent', async () => {
+    Date.now.mockReturnValue(Date.parse('2026-10-04T00:00:01Z'));
+    const supabase = makeSupabase([
+      {
+        table: 'leads',
+        result: {
+          data: {
+            id: 'lead-1',
+            first_name: 'Ada',
+            last_name: 'Lovelace',
+            email: 'ada@example.com',
+            phone: '2025550100',
+            verified: false,
+            sold: false,
+            refund_status: null,
+            agent_id: 'agent-1',
+            gsq_id: 'gsq-1',
+            brand: 'gsq',
+            created_at: '2026-09-20T00:00:00Z',
+          },
+          error: null,
+        },
+      },
+    ]);
+    const app = makeApp({
+      supabase,
+      agent: { id: SUPERUSER_ID, email: SUPER_ADMIN_EMAIL },
+      role: 'admin',
+    });
+
+    const res = await request(app).post('/refunds').send({ leadId: 'lead-1' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/within 14 days of delivery/i);
+  });
+
+  test('accepts a lead delivered exactly 14 days ago', async () => {
+    Date.now.mockReturnValue(Date.parse('2026-10-04T00:00:00Z'));
+    const supabase = makeSupabase([
+      {
+        table: 'leads',
+        result: {
+          data: {
+            id: 'lead-1',
+            first_name: 'Ada',
+            last_name: 'Lovelace',
+            email: 'ada@example.com',
+            phone: '2025550100',
+            verified: false,
+            sold: false,
+            refund_status: null,
+            agent_id: 'agent-1',
+            gsq_id: 'gsq-1',
+            brand: 'gsq',
+            created_at: '2026-09-20T00:00:00Z',
           },
           error: null,
         },
@@ -432,7 +678,7 @@ describe('POST /refunds', () => {
             refund_status: null,
             agent_id: 'agent-1',
             gsq_id: 'gsq-1',
-            lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+            brand: 'gsq',
           },
           error: null,
         },
@@ -461,7 +707,7 @@ describe('POST /refunds', () => {
             refund_status: 'denied',
             agent_id: 'agent-1',
             gsq_id: 'gsq-1',
-            lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+            brand: 'gsq',
           },
           error: null,
         },
@@ -493,7 +739,7 @@ describe('POST /refunds', () => {
             refund_status: null,
             agent_id: 'agent-1',
             gsq_id: 'gsq-1',
-            lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+            brand: 'gsq',
             created_at: '2026-09-20T00:00:00Z',
           },
           error: null,
@@ -532,7 +778,7 @@ describe('POST /refunds', () => {
             refund_status: null,
             agent_id: null,
             gsq_id: 'gsq-1',
-            lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+            brand: 'gsq',
           },
           error: null,
         },
@@ -565,7 +811,7 @@ describe('POST /refunds', () => {
             refund_status: null,
             agent_id: 'agent-1',
             gsq_id: 'gsq-1',
-            lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+            brand: 'gsq',
             created_at: '2026-09-20T00:00:00Z',
           },
           error: null,
@@ -703,6 +949,76 @@ describe('POST /refunds/:leadId/approve', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data.refund_status).toBe('approved');
+  });
+
+  test('stamps the gsq lead refunded so the marketplace stops reselling it', async () => {
+    const supabase = makeSupabase([
+      {
+        table: 'leads',
+        result: {
+          data: {
+            refund_status: 'requested',
+            gsq_id: 'gsq-1',
+            requested_by: { email: 'agent-1@example.com' },
+          },
+          error: null,
+        },
+      },
+      {
+        table: 'leads',
+        result: { data: { id: 'lead-1' }, error: null },
+      },
+    ]);
+    const leadUpdate = jest.fn().mockResolvedValue(undefined);
+    const createFirestore = makeFirestore({
+      agentsDocs: { 'agent-1@example.com': {} },
+      leadUpdate,
+    });
+    const app = makeApp({ supabase, createFirestore, role: 'admin' });
+
+    const res = await request(app).post('/refunds/lead-1/approve');
+
+    expect(res.status).toBe(200);
+    expect(leadUpdate).toHaveBeenCalledTimes(1);
+    expect(leadUpdate.mock.calls[0][0].refunded).toBe(true);
+  });
+
+  test('credits nothing and reverts when the refunded stamp fails', async () => {
+    const supabase = makeSupabase([
+      {
+        table: 'leads',
+        result: {
+          data: {
+            refund_status: 'requested',
+            gsq_id: 'gsq-1',
+            requested_by: { email: 'agent-1@example.com' },
+          },
+          error: null,
+        },
+      },
+      {
+        table: 'leads',
+        result: { data: { id: 'lead-1' }, error: null },
+      },
+      {
+        table: 'leads',
+        result: { data: { id: 'lead-1' }, error: null },
+      },
+    ]);
+    const agentUpdate = jest.fn().mockResolvedValue(undefined);
+    const createFirestore = makeFirestore({
+      agentsDocs: { 'agent-1@example.com': {} },
+      agentUpdate,
+      leadUpdate: jest.fn().mockRejectedValue(new Error('firestore down')),
+    });
+    const app = makeApp({ supabase, createFirestore, role: 'admin' });
+
+    const res = await request(app).post('/refunds/lead-1/approve');
+
+    expect(res.status).toBe(500);
+    expect(agentUpdate).not.toHaveBeenCalled();
+    const revertUpdate = supabase.from.mock.results[2].value.update.mock.calls[0][0];
+    expect(revertUpdate.refund_status).toBe('requested');
   });
 
   test('rejects a lead that is not pending', async () => {

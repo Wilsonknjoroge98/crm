@@ -1,11 +1,5 @@
 import { useState } from 'react';
-import {
-  Alert,
-  CircularProgress,
-  Container,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { Alert, Stack, Typography } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import AccountDetails from '../components/AccountDetails';
@@ -14,6 +8,8 @@ import AgentCardIntroDialog, {
 } from '../components/AgentCardIntroDialog';
 import { useAgent } from '../hooks/useAgent';
 import { getAccount } from '../utils/query';
+import PageContainer from '../components/PageContainer';
+import PageLoader from '../components/PageLoader';
 
 const PRODUCER_PAGE_TAB_INDEX = 3;
 
@@ -33,10 +29,10 @@ const Profile = () => {
   });
 
   return (
-    <Container sx={{ mt: 4 }}>
+    <PageContainer>
       <AgentCardIntroDialog open={introOpen} setOpen={setIntroOpen} />
       <Stack spacing={0.25} mb={3}>
-        <Typography variant='h4' sx={{ fontWeight: 700 }}>
+        <Typography variant='h4'>
           {displayName || user?.email || 'Agent Profile'}
         </Typography>
         {displayName && user?.email && (
@@ -46,11 +42,7 @@ const Profile = () => {
         )}
       </Stack>
 
-      {isLoading && (
-        <Stack alignItems='center' sx={{ py: 8 }}>
-          <CircularProgress />
-        </Stack>
-      )}
+      {isLoading && <PageLoader inline />}
       {isError && error?.response?.status !== 404 && (
         <Alert severity='error'>
           Failed to load your account. Please refresh or try again later.
@@ -62,7 +54,7 @@ const Profile = () => {
           defaultTab={introOpen ? PRODUCER_PAGE_TAB_INDEX : undefined}
         />
       )}
-    </Container>
+    </PageContainer>
   );
 };
 

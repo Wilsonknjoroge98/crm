@@ -1,15 +1,7 @@
 // OrderConfirmation.jsx — Stripe's return_url. Calls completeOrder (which
 // captures the payment and fulfills the leads), retrying while the session
 // is still settling, then offers the CSV download.
-import {
-  Box,
-  Button,
-  CircularProgress,
-  Container,
-  Paper,
-  Stack,
-  Typography,
-} from '@mui/material';
+import { Box, Button, Paper, Stack, Typography } from '@mui/material';
 import { Fragment, useEffect, useState, useRef } from 'react';
 import { useSearchParams, Link as RouterLink } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
@@ -19,7 +11,8 @@ import HourglassTopIcon from '@mui/icons-material/HourglassTop';
 import DownloadIcon from '@mui/icons-material/Download';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { MARKETPLACE_PATH, marketplaceFetch } from './api.js';
-import { BORDER, GOLD, MarketplaceHeader } from './ui.jsx';
+import { BORDER, GOLD, MarketplaceHeader, MarketplacePage } from './ui.jsx';
+import PageLoader from '../../components/PageLoader';
 
 function formatCrmList(methods) {
   const strong = (name) => (
@@ -160,7 +153,7 @@ export default function OrderConfirmation() {
   );
 
   return (
-    <Container maxWidth={false} sx={{ py: 3, px: { xs: 2, md: 3 } }}>
+    <MarketplacePage>
       <Stack spacing={4}>
         <MarketplaceHeader
           title='Order Confirmation'
@@ -169,7 +162,14 @@ export default function OrderConfirmation() {
 
         {status === 'loading' && (
           <StatusCard
-            icon={<CircularProgress size={40} sx={{ color: GOLD }} />}
+            icon={
+              <PageLoader
+                inline
+                size='sm'
+                minHeight={0}
+                label='Finalizing order'
+              />
+            }
             title='Finalizing your order…'
           >
             <Typography variant='body2' color='text.secondary'>
@@ -259,6 +259,6 @@ export default function OrderConfirmation() {
           </StatusCard>
         )}
       </Stack>
-    </Container>
+    </MarketplacePage>
   );
 }

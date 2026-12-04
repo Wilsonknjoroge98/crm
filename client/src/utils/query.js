@@ -1,6 +1,7 @@
 import axios from 'axios';
 import store from './redux/store';
 import { supabase } from './supabase.js';
+import { sessionRecovery } from './sessionRecovery.js';
 
 const isDev = import.meta.env.MODE === 'development';
 
@@ -17,6 +18,7 @@ export const apiClient = axios.create({
   baseURL: BASE_URL,
 });
 apiClient.interceptors.request.use(async (config) => {
+  sessionRecovery.beforeRequest(config);
   // can't use a selector for redux state since we aren't in a react component
   const token = (await supabase.auth.getSession())?.data?.session?.access_token;
   // console.log('Attaching token to request:', token);
@@ -24,8 +26,12 @@ apiClient.interceptors.request.use(async (config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
-  return config;
+  return sessionRecovery.beforeRequest(config);
 });
+apiClient.interceptors.response.use(
+  (response) => response,
+  sessionRecovery.onResponseError,
+);
 const getOrganizations = async () => {
   const options = {
     method: 'GET',
@@ -120,7 +126,9 @@ const getBusinessRecords = async ({
   search = '',
   status = 'all',
   state = [],
-  gsqOnly = false,
+  segment = [],
+  source = [],
+  houseOnly = false,
   agentId,
 } = {}) => {
   const response = await apiClient.request({
@@ -134,7 +142,9 @@ const getBusinessRecords = async ({
       search: search || undefined,
       status: status === 'all' ? undefined : status,
       state: state.length > 0 ? state.join(',') : undefined,
-      gsqOnly: gsqOnly ? 'true' : undefined,
+      segment: segment.length > 0 ? segment.join(',') : undefined,
+      source: source.length > 0 ? source.join(',') : undefined,
+      houseOnly: houseOnly ? 'true' : undefined,
       // Superuser-only: view the list scoped to a specific agent instead of
       // the caller's own. Ignored server-side for anyone else.
       agentId: agentId || undefined,
@@ -152,12 +162,12 @@ const getPerson = async (id) => {
   return response.data?.data;
 };
 
-const getBusinessMetrics = async ({ gsqOnly = false, agentId } = {}) => {
+const getBusinessMetrics = async ({ houseOnly = false, agentId } = {}) => {
   const response = await apiClient.request({
     method: 'GET',
     url: '/business/metrics',
     params: {
-      gsqOnly: gsqOnly ? 'true' : undefined,
+      houseOnly: houseOnly ? 'true' : undefined,
       // Superuser-only: view metrics scoped to a specific agent instead of
       // the caller's own. Ignored server-side for anyone else.
       agentId: agentId || undefined,
@@ -202,6 +212,27 @@ const sendMessage = async ({ phone, content }) => {
     data: { phone, content },
   });
   return response.data;
+};
+
+const getInbox = async ({ before, unreadOnly, search } = {}) => {
+  const response = await apiClient.request({
+    method: 'GET',
+    url: '/messages/inbox',
+    params: {
+      before: before || undefined,
+      unread: unreadOnly ? 'true' : undefined,
+      search: search || undefined,
+    },
+  });
+  return response.data;
+};
+
+const markMessagesRead = async ({ phone }) => {
+  await apiClient.request({
+    method: 'POST',
+    url: '/messages/read',
+    data: { phone },
+  });
 };
 
 const subscribeReleaseNotifications = async ({ email } = {}) => {
@@ -284,6 +315,15 @@ const patchInsurDialConfig = async ({ data }) => {
   return response.data;
 };
 
+// Session-scoped server side, no email param on purpose
+const getSendblueConfig = async () => {
+  const response = await apiClient.request({
+    method: 'GET',
+    url: '/gsq/sendblue-config',
+  });
+  return response.data;
+};
+
 const getSalesAnalytics = async ({ startDate, endDate }) => {
   const response = await apiClient.request({
     method: 'GET',
@@ -334,6 +374,67 @@ const reviewRefund = async ({ leadId, action, reason }) => {
   const response = await apiClient.request({
     method: 'POST',
     url: `/refunds/${leadId}/${action}`,
+    data: action === 'deny' ? { reason } : undefined,
+  });
+  return response.data?.data;
+};
+
+// Free leads given from the Lead Credits page, newest first (admins only)
+const getFreeLeads = async () => {
+  const response = await apiClient.request({
+    method: 'GET',
+    url: '/free-leads',
+  });
+  return response.data?.data;
+};
+
+// freeLeads is { id, agentId, leadType, quantity, reason }; the id is made
+// once and resent on retry (FreeLeads.jsx); resolves to { data: row }
+const giveFreeLeads = async (freeLeads) => {
+  const response = await apiClient.request({
+    method: 'POST',
+    url: '/free-leads',
+    data: freeLeads,
+  });
+  return response.data;
+};
+
+// The landing page's "Get access" form. Public: no session is needed.
+const postAccessRequest = async (request) => {
+  const response = await apiClient.request({
+    method: 'POST',
+    url: '/access-request',
+    data: request,
+  });
+  return response.data;
+};
+
+// The landing page's headline totals: { totalClosed, closedSales }, the same
+// figures as the admin's Total Closed and Closed Sales cards. Public.
+const getPublicStats = async () => {
+  const response = await apiClient.request({
+    method: 'GET',
+    url: '/public-stats',
+  });
+  return response.data?.data;
+};
+
+// status is 'requested' (default, the review queue), 'approved', 'denied',
+// or 'all'
+const getAccessRequests = async ({ status } = {}) => {
+  const response = await apiClient.request({
+    method: 'GET',
+    url: '/access-requests',
+    params: status ? { status } : undefined,
+  });
+  return response.data?.data;
+};
+
+// action is 'approve' (the result carries invite_token) or 'deny'
+const reviewAccessRequest = async ({ id, action, reason }) => {
+  const response = await apiClient.request({
+    method: 'POST',
+    url: `/access-requests/${id}/${action}`,
     data: action === 'deny' ? { reason } : undefined,
   });
   return response.data?.data;
@@ -1089,11 +1190,11 @@ const getHierarchy = async ({ startDate, endDate } = {}) => {
   }
 };
 
-const getTeamLeaderboard = async ({ startDate, endDate, gsqOnly }) => {
+const getTeamLeaderboard = async ({ startDate, endDate, houseOnly }) => {
   const options = {
     method: 'GET',
     url: '/team-leaderboard',
-    params: { startDate, endDate, gsqOnly, mode: import.meta.env.MODE },
+    params: { startDate, endDate, houseOnly, mode: import.meta.env.MODE },
   };
   try {
     const response = await apiClient.request(options);
@@ -1119,11 +1220,11 @@ const getPersonalSummary = async ({ startDate, endDate }) => {
   }
 };
 
-const getTeamSummary = async ({ startDate, endDate, gsqOnly }) => {
+const getTeamSummary = async ({ startDate, endDate, houseOnly }) => {
   const options = {
     method: 'GET',
     url: '/summary/team',
-    params: { startDate, endDate, gsqOnly, mode: import.meta.env.MODE },
+    params: { startDate, endDate, houseOnly, mode: import.meta.env.MODE },
   };
   try {
     const response = await apiClient.request(options);
@@ -1214,18 +1315,27 @@ export {
   subscribeReleaseNotifications,
   getMessages,
   sendMessage,
+  getInbox,
+  markMessagesRead,
   postLead,
   patchLead,
   deleteBusinessRecords,
   patchAccount,
   getInsurDialConfig,
   patchInsurDialConfig,
+  getSendblueConfig,
   getSalesAnalytics,
   getUnmatchedReviews,
   matchReview,
   dismissUnmatchedReview,
   getRefunds,
   reviewRefund,
+  getFreeLeads,
+  giveFreeLeads,
+  postAccessRequest,
+  getPublicStats,
+  getAccessRequests,
+  reviewAccessRequest,
   postError,
   getInvites,
   createInvite,

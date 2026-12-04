@@ -1,4 +1,4 @@
-/* global jest, describe, test, expect */
+/* global jest, describe, test, expect, beforeEach, afterEach */
 
 const express = require('express');
 const request = require('supertest');
@@ -13,7 +13,6 @@ const {
   parsePeopleQuery,
   parseBulkPersonIds,
   buildSearchPatterns,
-  GSQ_LEAD_VENDOR_ID,
 } = require('../endpoints/business');
 
 // Independent copies of the API's projections. If a route starts selecting a
@@ -40,6 +39,7 @@ const EXPECTED_LIST_FIELDS = [
   'beneficiary',
   'why',
   'notes',
+  'brand',
   'lead_vendor_id',
   'lead_vendor_name',
   'lead_created_at',
@@ -66,9 +66,20 @@ const EXPECTED_LIST_FIELDS = [
   'gsq_id',
   'gsq_live_transfer',
   'gsq_instant_form',
+  'gsq_segment',
   'client_created_at',
   'updated_at',
   'monthly_premium',
+  'mortgage_balance',
+  'mortgage_balance_adjusted',
+  'mortgage_years_left',
+  'term_years',
+  'homeowner',
+  'home_value',
+  'home_equity',
+  'home_value_confidence',
+  'record_owners',
+  'owner_name_match',
 ].join(',');
 // The page query must not ask for `policies`: combined with ORDER BY it makes
 // PostgreSQL build the rollup for every row in the view before paging.
@@ -116,8 +127,20 @@ const EXPECTED_DETAIL_FIELDS = [
   'gsq_id',
   'gsq_live_transfer',
   'gsq_instant_form',
+  'gsq_segment',
+  'brand',
   'lead_vendor_id',
   'lead_vendor_name',
+  'mortgage_balance',
+  'mortgage_balance_adjusted',
+  'mortgage_years_left',
+  'term_years',
+  'homeowner',
+  'home_value',
+  'home_equity',
+  'home_value_confidence',
+  'record_owners',
+  'owner_name_match',
   'notes',
   'lead_created_at',
   'client_created_at',
@@ -237,10 +260,19 @@ const makeSupabase = (results) => {
 // email to the stripe_orders docs it should return. An unfiltered `.get()`
 // (the superuser path) returns every doc across every email, as if reading
 // the whole collection.
+// options.leads maps a GSQ lead id to its leads/{id} doc, read via getAll.
 const makeFirestore = (docsByEmail = {}, options = {}) => {
   const calls = [];
   const toDocs = (data) => data.map((doc) => ({ data: () => doc }));
   const db = {
+    doc: (path) => ({ path }),
+    getAll: async (...refs) => {
+      calls.push({ getAll: refs.map((ref) => ref.path) });
+      if (options.error) throw options.error;
+      return refs.map((ref) => ({
+        data: () => options.leads?.[ref.path.slice('leads/'.length)],
+      }));
+    },
     collection: (name) => ({
       get: async () => {
         calls.push({ name });
@@ -258,6 +290,16 @@ const makeFirestore = (docsByEmail = {}, options = {}) => {
   };
   return { calls, createFirestore: () => db };
 };
+
+// Fixtures date their leads in September 2026; pin the clock inside the
+// refund window for them so the 14-day rule doesn't age them out.
+const FIXTURE_NOW = Date.parse('2026-09-24T00:00:00Z');
+beforeEach(() => {
+  jest.spyOn(Date, 'now').mockReturnValue(FIXTURE_NOW);
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 const makeApp = (supabase, agent, firestore = makeFirestore()) => {
   const app = express();
@@ -327,8 +369,10 @@ describe('parsePeopleQuery', () => {
       sortOrder: 'desc',
       search: '',
       status: null,
-      gsqOnly: false,
+      houseOnly: false,
       states: [],
+      segments: [],
+      sources: [],
     });
   });
 
@@ -341,8 +385,10 @@ describe('parsePeopleQuery', () => {
         direction: 'ASC',
         search: ' (555) 123-4567 ',
         status: ' Sale ',
-        gsqOnly: 'true',
+        houseOnly: 'true',
         state: ' Texas , Georgia,Texas ',
+        segment: ' Banked,aged_second ,banked',
+        source: ' Keyley,gsq_instant_form ,keyley',
       }),
     ).toEqual({
       page: 2,
@@ -351,8 +397,10 @@ describe('parsePeopleQuery', () => {
       sortOrder: 'asc',
       search: '5551234567',
       status: 'SALE',
-      gsqOnly: true,
+      houseOnly: true,
       states: ['Texas', 'Georgia'],
+      segments: ['banked', 'aged_second'],
+      sources: ['keyley', 'gsq_instant_form'],
     });
   });
 
@@ -368,6 +416,10 @@ describe('parsePeopleQuery', () => {
     [{ status: ['lead'] }, 'status must be lead or sale'],
     [{ state: 'Texas,Nowhere' }, 'Unsupported state'],
     [{ state: ['Texas'] }, 'state must be a string'],
+    [{ segment: 'banked,stale' }, 'Unsupported segment'],
+    [{ segment: ['banked'] }, 'segment must be a string'],
+    [{ source: 'gsq,keyley' }, 'Unsupported source'],
+    [{ source: ['keyley'] }, 'source must be a string'],
   ])('rejects invalid query input', (query, message) => {
     expect(() => parsePeopleQuery(query)).toThrow(message);
   });
@@ -450,6 +502,7 @@ describe('GET /people', () => {
           id: 'person-1',
           first_name: 'Ada',
           policies: [{ id: 'policy-1', carrier_name: 'Ladder' }],
+          refund_eligible: false,
         },
       ],
       pagination: {
@@ -568,6 +621,7 @@ describe('GET /people', () => {
         policies: [],
         refund_status: 'denied',
         refund_denial_reason: 'Lead looks legitimate',
+        refund_eligible: false,
       },
       {
         id: 'person-2',
@@ -576,6 +630,7 @@ describe('GET /people', () => {
         policies: [],
         refund_status: null,
         refund_denial_reason: null,
+        refund_eligible: false,
       },
       {
         id: 'person-3',
@@ -584,6 +639,7 @@ describe('GET /people', () => {
         policies: [],
         refund_status: null,
         refund_denial_reason: null,
+        refund_eligible: false,
       },
     ]);
 
@@ -593,6 +649,148 @@ describe('GET /people', () => {
       method: 'in',
       args: ['id', ['lead-1']],
     });
+  });
+
+  test('marks only refundable GSQ leads refund eligible, excluding marketplace sales', async () => {
+    const gsqLead = (id, gsqId) => ({
+      id,
+      lead_id: `lead-${id}`,
+      lifecycle_status: 'LEAD',
+      verified: false,
+      sold: false,
+      brand: 'gsq',
+      gsq_id: gsqId,
+      lead_created_at: '2026-09-20T00:00:00Z',
+    });
+    const supabase = makeSupabase({
+      business: [
+        {
+          data: [
+            gsqLead('banked', 'gsq-banked'),
+            gsqLead('aged', 'gsq-aged'),
+            gsqLead('fresh', 'gsq-fresh'),
+            gsqLead('held', 'gsq-held'),
+            {
+              ...gsqLead('old', 'gsq-old'),
+              lead_created_at: '2026-09-01T00:00:00Z',
+            },
+            { ...gsqLead('verified', 'gsq-verified'), verified: true },
+          ],
+          error: null,
+          count: 6,
+        },
+        rollupFor([]),
+      ],
+      leads: [{ data: [], error: null }],
+    });
+    const firestore = makeFirestore(
+      {},
+      {
+        leads: {
+          'gsq-banked': {
+            marketplaceSegment: 'banked',
+            marketplaceReservedUntil: null,
+          },
+          'gsq-aged': { redistributedTo: ['buyer@example.com'] },
+          'gsq-fresh': { issuedTo: 'agent@example.com' },
+          'gsq-held': {
+            marketplaceSegment: 'aged_second',
+            marketplaceReservedUntil: { seconds: 1 },
+          },
+        },
+      },
+    );
+
+    const response = await request(
+      makeApp(supabase, { id: 'agent-1' }, firestore),
+    ).get('/business');
+
+    expect(response.status).toBe(200);
+    expect(
+      Object.fromEntries(
+        response.body.data.map((row) => [row.id, row.refund_eligible]),
+      ),
+    ).toEqual({
+      banked: false,
+      aged: false,
+      fresh: true,
+      held: true,
+      old: false,
+      verified: false,
+    });
+    // Only rows that pass the crm-side checks are read from GSQ.
+    expect(firestore.calls).toContainEqual({
+      getAll: [
+        'leads/gsq-banked',
+        'leads/gsq-aged',
+        'leads/gsq-fresh',
+        'leads/gsq-held',
+      ],
+    });
+  });
+
+  test('stops offering a refund once the 14-day window has passed', async () => {
+    Date.now.mockReturnValue(Date.parse('2026-10-04T00:00:01Z'));
+    const supabase = makeSupabase({
+      business: [
+        {
+          data: [
+            {
+              id: 'person-1',
+              lead_id: 'lead-1',
+              verified: false,
+              lifecycle_status: 'LEAD',
+              brand: 'gsq',
+              gsq_id: 'gsq-1',
+              lead_created_at: '2026-09-20T00:00:00Z',
+            },
+          ],
+          error: null,
+          count: 1,
+        },
+        rollupFor([]),
+      ],
+      leads: [{ data: [], error: null }],
+    });
+
+    const response = await request(
+      makeApp(supabase, { id: 'agent-1' }),
+    ).get('/business');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data[0].refund_eligible).toBe(false);
+  });
+
+  test('keeps refundable leads eligible when the GSQ lookup fails', async () => {
+    const supabase = makeSupabase({
+      business: [
+        {
+          data: [
+            {
+              id: 'person-1',
+              lead_id: 'lead-1',
+              verified: false,
+              lifecycle_status: 'LEAD',
+              brand: 'gsq',
+              gsq_id: 'gsq-1',
+              lead_created_at: '2026-09-20T00:00:00Z',
+            },
+          ],
+          error: null,
+          count: 1,
+        },
+        rollupFor([]),
+      ],
+      leads: [{ data: [], error: null }],
+    });
+    const firestore = makeFirestore({}, { error: new Error('firestore down') });
+
+    const response = await request(
+      makeApp(supabase, { id: 'agent-1' }, firestore),
+    ).get('/business');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data[0].refund_eligible).toBe(true);
   });
 
   test('skips the rollup read entirely for an empty page', async () => {
@@ -665,7 +863,7 @@ describe('GET /people', () => {
     });
   });
 
-  test('limits the list to GSQ-sourced people when gsqOnly is set', async () => {
+  test('limits the list to GSQ-sourced people when houseOnly is set', async () => {
     const supabase = makeSupabase({
       agent_clients: [{ data: [{ client_id: 'client-1' }], error: null }],
       business: [
@@ -675,28 +873,73 @@ describe('GET /people', () => {
     });
 
     const response = await request(makeApp(supabase, { id: 'agent-1' })).get(
-      '/business?gsqOnly=true',
+      '/business?houseOnly=true',
     );
 
     expect(response.status).toBe(200);
     expect(findQuery(supabase, 'business').calls).toContainEqual({
-      method: 'eq',
-      args: ['lead_vendor_id', '1043bc55-a8cd-485f-bddc-46bcfc06d4ba'],
+      method: 'not',
+      args: ['brand', 'is', null],
     });
   });
 
-  test('omits the vendor filter unless gsqOnly is exactly true', async () => {
+  test('limits the list to GSQ deliveries from the requested segments', async () => {
+    const supabase = makeSupabase({
+      agent_clients: [{ data: [{ client_id: 'client-1' }], error: null }],
+      business: [
+        { data: [{ id: 'person-1' }], error: null, count: 1 },
+        rollupFor([{ id: 'person-1' }]),
+      ],
+    });
+
+    const response = await request(makeApp(supabase, { id: 'agent-1' })).get(
+      '/business?segment=banked,aged_third',
+    );
+
+    expect(response.status).toBe(200);
+    const { calls } = findQuery(supabase, 'business');
+    expect(calls).toContainEqual({
+      method: 'not',
+      args: ['brand', 'is', null],
+    });
+    expect(calls).toContainEqual({
+      method: 'in',
+      args: ['gsq_segment', ['banked', 'aged_third']],
+    });
+  });
+
+  test('limits the list to leads from the requested sources', async () => {
+    const supabase = makeSupabase({
+      agent_clients: [{ data: [{ client_id: 'client-1' }], error: null }],
+      business: [
+        { data: [{ id: 'person-1' }], error: null, count: 1 },
+        rollupFor([{ id: 'person-1' }]),
+      ],
+    });
+
+    const response = await request(makeApp(supabase, { id: 'agent-1' })).get(
+      '/business?source=gsq_website,keyley',
+    );
+
+    expect(response.status).toBe(200);
+    expect(findQuery(supabase, 'business').calls).toContainEqual({
+      method: 'or',
+      args: ['and(brand.eq.gsq,gsq_instant_form.is.false),brand.eq.keyley'],
+    });
+  });
+
+  test('omits the vendor filter unless houseOnly is exactly true', async () => {
     const supabase = makeSupabase({
       agent_clients: [{ data: [{ client_id: 'client-1' }], error: null }],
       business: [{ data: [], error: null, count: 0 }],
     });
 
     await request(makeApp(supabase, { id: 'agent-1' })).get(
-      '/business?gsqOnly=1',
+      '/business?houseOnly=1',
     );
 
     const vendorCalls = findQuery(supabase, 'business').calls.filter(
-      (call) => call.method === 'eq' && call.args[0] === 'lead_vendor_id',
+      (call) => call.method === 'not' && call.args[0] === 'brand',
     );
     expect(vendorCalls).toHaveLength(0);
   });
@@ -980,7 +1223,7 @@ describe('GET /people', () => {
             {
               id: 'person-1',
               agent_id: 'agent-9',
-              lead_vendor_id: '1043bc55-a8cd-485f-bddc-46bcfc06d4ba',
+              brand: 'gsq',
             },
           ],
           error: null,
@@ -1011,6 +1254,66 @@ describe('GET /people', () => {
       method: 'in',
       args: ['id', ['agent-9']],
     });
+  });
+
+  test('scopes the list to ?agentId for the superuser and keeps agent names', async () => {
+    const supabase = makeSupabase({
+      agents: [
+        { data: { email: 'jane@example.com' }, error: null },
+        {
+          data: [{ id: 'agent-9', first_name: 'Jane', last_name: 'Doe' }],
+          error: null,
+        },
+      ],
+      agent_clients: [{ data: [], error: null }],
+      business: [
+        {
+          data: [{ id: 'person-1', agent_id: 'agent-9' }],
+          error: null,
+          count: 1,
+        },
+        rollupFor([{ id: 'person-1' }]),
+      ],
+    });
+
+    const response = await request(
+      makeApp(supabase, { id: SUPERUSER_ID }),
+    ).get('/business?agentId=agent-9');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data[0].agent_name).toBe('Jane Doe');
+
+    const peopleQuery = findQuery(supabase, 'business');
+    expect(
+      peopleQuery.calls.some(
+        ({ method, args }) =>
+          method === 'or' && args[0].includes('agent_id.eq.agent-9'),
+      ),
+    ).toBe(true);
+  });
+
+  test('ignores ?agentId for non-superusers', async () => {
+    const supabase = makeSupabase({
+      agent_clients: [{ data: [], error: null }],
+      business: [
+        { data: [], error: null, count: 0 },
+        rollupFor([]),
+      ],
+    });
+
+    const response = await request(
+      makeApp(supabase, { id: 'agent-1' }),
+    ).get('/business?agentId=agent-9');
+
+    expect(response.status).toBe(200);
+    expect(supabase.from).not.toHaveBeenCalledWith('agents');
+    const peopleQuery = findQuery(supabase, 'business');
+    expect(
+      peopleQuery.calls.some(
+        ({ method, args }) =>
+          method === 'or' && args[0].includes('agent_id.eq.agent-1'),
+      ),
+    ).toBe(true);
   });
 
   test('skips the agent name lookup for non-superusers', async () => {
@@ -1195,7 +1498,7 @@ describe('GET /business/metrics', () => {
     });
   });
 
-  test('scopes leadsDelivered, closedSales, and totalClosed to the GSQ vendor when gsqOnly is set', async () => {
+  test('scopes leadsDelivered, closedSales, and totalClosed to the GSQ vendor when houseOnly is set', async () => {
     const supabase = makeSupabase({
       leads: [{ data: null, error: null, count: 4 }],
       business: [{ data: [{ client_id: 'client-1' }], error: null }],
@@ -1212,7 +1515,7 @@ describe('GET /business/metrics', () => {
 
     const response = await request(
       makeApp(supabase, { id: 'agent-1', email: 'agent-1@example.com' }, firestore),
-    ).get('/business/metrics?gsqOnly=true');
+    ).get('/business/metrics?houseOnly=true');
 
     expect(response.status).toBe(200);
     expect(response.body.data).toEqual({
@@ -1226,20 +1529,20 @@ describe('GET /business/metrics', () => {
 
     const leadsQuery = findQuery(supabase, 'leads');
     expect(leadsQuery.calls).toContainEqual({
-      method: 'eq',
-      args: ['lead_vendor_id', '1043bc55-a8cd-485f-bddc-46bcfc06d4ba'],
+      method: 'not',
+      args: ['brand', 'is', null],
     });
 
     // Clients come through the client-id lookup (not fetchAllClientPremiums),
     // so the GSQ vendor filter on `business` applies even for this agent.
     const visibleIdsQuery = findQuery(supabase, 'business');
     expect(visibleIdsQuery.calls).toContainEqual({
-      method: 'eq',
-      args: ['lead_vendor_id', '1043bc55-a8cd-485f-bddc-46bcfc06d4ba'],
+      method: 'not',
+      args: ['brand', 'is', null],
     });
   });
 
-  test('superuser gsqOnly skips the all-clients fast path for the vendor-filtered lookup', async () => {
+  test('superuser houseOnly skips the all-clients fast path for the vendor-filtered lookup', async () => {
     const supabase = makeSupabase({
       leads: [{ data: null, error: null, count: 9 }],
       business: [{ data: [{ client_id: 'client-1' }], error: null }],
@@ -1260,7 +1563,7 @@ describe('GET /business/metrics', () => {
         { id: SUPERUSER_ID, email: 'super@example.com' },
         firestore,
       ),
-    ).get('/business/metrics?gsqOnly=true');
+    ).get('/business/metrics?houseOnly=true');
 
     expect(response.status).toBe(200);
     expect(response.body.data).toEqual({
@@ -1276,8 +1579,8 @@ describe('GET /business/metrics', () => {
     // with no ownership `or` filter applied.
     const visibleIdsQuery = findQuery(supabase, 'business');
     expect(visibleIdsQuery.calls).toContainEqual({
-      method: 'eq',
-      args: ['lead_vendor_id', '1043bc55-a8cd-485f-bddc-46bcfc06d4ba'],
+      method: 'not',
+      args: ['brand', 'is', null],
     });
     expect(visibleIdsQuery.calls).not.toContainEqual(
       expect.objectContaining({ method: 'or' }),
@@ -1465,7 +1768,7 @@ describe('POST /business/release-notifications', () => {
       args: [
         {
           email: 'agent-1@example.com',
-          feature: 'business_quick_actions',
+          feature: 'crm_texter_dialer',
           agent_id: 'agent-1',
         },
         { onConflict: 'email,feature', ignoreDuplicates: true },
@@ -1891,8 +2194,9 @@ describe('DELETE /people', () => {
   });
 
   const gsqLeadId = '55555555-5555-4555-8555-555555555555';
+  const keyleyLeadId = '66666666-6666-4666-8666-666666666666';
 
-  test('excludes GSQ-sourced people from the cascade and reports them as protected', async () => {
+  test('excludes house leads (GSQ, Keyley) from the cascade and reports them as protected', async () => {
     const supabase = makeSupabase({
       business: [
         {
@@ -1909,7 +2213,14 @@ describe('DELETE /people', () => {
               lead_id: gsqLeadId,
               client_id: null,
               lifecycle_status: 'LEAD',
-              lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+              brand: 'gsq',
+            },
+            {
+              id: keyleyLeadId,
+              lead_id: keyleyLeadId,
+              client_id: null,
+              lifecycle_status: 'LEAD',
+              brand: 'keyley',
             },
           ],
           error: null,
@@ -1921,12 +2232,12 @@ describe('DELETE /people', () => {
 
     const response = await request(app)
       .delete('/business')
-      .send({ ids: [leadOnlyId, gsqLeadId] });
+      .send({ ids: [leadOnlyId, gsqLeadId, keyleyLeadId] });
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       deletedIds: [leadOnlyId],
-      protectedIds: [gsqLeadId],
+      protectedIds: [gsqLeadId, keyleyLeadId],
     });
     expect(findQuery(supabase, 'leads').calls).toContainEqual({
       method: 'in',
@@ -1944,7 +2255,7 @@ describe('DELETE /people', () => {
               lead_id: gsqLeadId,
               client_id: null,
               lifecycle_status: 'LEAD',
-              lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+              brand: 'gsq',
             },
           ],
           error: null,
@@ -1977,7 +2288,7 @@ describe('DELETE /people', () => {
               lead_id: saleLeadId,
               client_id: clientId,
               lifecycle_status: 'SALE',
-              lead_vendor_id: GSQ_LEAD_VENDOR_ID,
+              brand: 'gsq',
             },
           ],
           error: null,

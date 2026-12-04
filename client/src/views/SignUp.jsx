@@ -16,10 +16,13 @@ import { postAgent, validateInvite } from '../utils/query';
 import { enqueueSnackbar } from 'notistack';
 import { toTitleCase } from '../utils/helpers';
 import {
+  NPN_HELP,
+  NPN_PATTERN,
   SNACKBAR_SUCCESS_OPTIONS,
   SNACKBAR_ERROR_OPTIONS,
 } from '../utils/constants';
 import { supabase } from '../utils/supabase';
+import PageLoader from '../components/PageLoader';
 
 export default function SignUp() {
   const navigate = useNavigate();
@@ -55,6 +58,18 @@ export default function SignUp() {
       );
     }
   }, []);
+
+  // An invite that came from an approved access request carries the
+  // applicant's details; start the form with them, without overwriting
+  // anything already typed.
+  useEffect(() => {
+    const prefill = tokenValidation?.prefill;
+    if (!prefill) return;
+    setFirstName((v) => v || prefill.first_name || '');
+    setLastName((v) => v || prefill.last_name || '');
+    setEmail((v) => v || prefill.email || '');
+    setNpn((v) => v || (prefill.npn || '').replace(/\D/g, ''));
+  }, [tokenValidation]);
 
   useEffect(() => {
     if (tokenErrorData) {
@@ -126,18 +141,7 @@ export default function SignUp() {
   };
 
   if (tokenLoading) {
-    return (
-      <Box
-        sx={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <CircularProgress />
-      </Box>
-    );
+    return <PageLoader />;
   }
 
   if (tokenInvalid) {
@@ -235,9 +239,13 @@ export default function SignUp() {
               type='text'
               fullWidth
               size='small'
-              inputProps={{ maxLength: 10 }}
+              inputProps={{ inputMode: 'numeric', maxLength: 10 }}
               value={npn}
-              onChange={(e) => setNpn(e.target.value)}
+              onChange={(e) => setNpn(e.target.value.replace(/\D/g, ''))}
+              error={npn.length > 0 && !NPN_PATTERN.test(npn)}
+              helperText={
+                npn.length > 0 && !NPN_PATTERN.test(npn) ? NPN_HELP : ''
+              }
               required
             />
             <TextField
@@ -268,7 +276,7 @@ export default function SignUp() {
               variant='contained'
               color='primary'
               fullWidth
-              disabled={loading || npn.length !== 8}
+              disabled={loading || !NPN_PATTERN.test(npn)}
               sx={{ mt: 1 }}
             >
               {loading ? <CircularProgress size={20} /> : 'Create Account'}

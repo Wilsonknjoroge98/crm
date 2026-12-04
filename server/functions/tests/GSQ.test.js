@@ -33,7 +33,7 @@ const {
   inboundGSQ,
   inboundSendblueNumber,
   markSoldInGSQ,
-  isGSQLiveTransfer,
+  isLiveTransfer,
 } = require('../integrations/GSQ');
 const { parsePremium } = require('../integrations/premium');
 
@@ -44,6 +44,19 @@ const makeLookupQuery = (result) => {
     single: jest.fn().mockResolvedValue(result),
   };
   return query;
+};
+
+// The leads table both answers the aged-order source lookup and takes the
+// insert; a plain fresh delivery never touches the lookup.
+const makeLeadsTable = (insert, sourceResult = { data: [], error: null }) => {
+  const query = {
+    select: jest.fn(() => query),
+    eq: jest.fn(() => query),
+    not: jest.fn(() => query),
+    order: jest.fn(() => query),
+    limit: jest.fn().mockResolvedValue(sourceResult),
+  };
+  return { insert, ...query };
 };
 
 const makeResponse = () => {
@@ -205,6 +218,44 @@ describe('inboundGSQ premium payload', () => {
   );
 
   test.each([
+    ['omitted', undefined, 'fresh'],
+    ['banked', 'banked', 'banked'],
+    ['31–90 day aged', 'aged_second', 'aged_second'],
+    ['91–180 day aged', 'aged_third', 'aged_third'],
+    ['an instant-form segment', 'instant_aged_third', 'aged_third'],
+    ['unrecognised', 'bogus', 'fresh'],
+  ])(
+    'stores the delivery segment as gsq_segment when %s',
+    async (_label, segment, expected) => {
+      const insert = jest.fn().mockResolvedValue({ error: null });
+      mockSupabaseFrom.mockImplementation((table) => {
+        if (table === 'lead_vendors') {
+          return makeLookupQuery({ data: { id: 'vendor-id' }, error: null });
+        }
+        if (table === 'agents') {
+          return makeLookupQuery({ data: { id: 'agent-id' }, error: null });
+        }
+        if (table === 'leads') {
+          return makeLeadsTable(insert);
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      });
+
+      const request = makeRequest('67.35');
+      if (segment !== undefined) {
+        request.body.segment = segment;
+      }
+
+      const res = makeResponse();
+      await inboundGSQ(request, res);
+
+      expect(insert).toHaveBeenCalledWith(
+        expect.objectContaining({ gsq_segment: expected }),
+      );
+    },
+  );
+
+  test.each([
     ['omitted', undefined, null],
     ['blank', '', null],
     ['provided', 'Female', 'Female'],
@@ -234,6 +285,102 @@ describe('inboundGSQ premium payload', () => {
       expect.objectContaining({ sex: expected }),
     );
   });
+});
+
+describe('inboundGSQ aged order source', () => {
+  const originalToken = process.env.GSQ_TOKEN;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.GSQ_TOKEN = 'test-gsq-token';
+    mockGetHyrosSource.mockResolvedValue('hyros-source');
+  });
+
+  afterAll(() => {
+    if (originalToken === undefined) {
+      delete process.env.GSQ_TOKEN;
+    } else {
+      process.env.GSQ_TOKEN = originalToken;
+    }
+  });
+
+  const mockTables = (leadsTable) =>
+    mockSupabaseFrom.mockImplementation((table) => {
+      if (table === 'lead_vendors') {
+        return makeLookupQuery({ data: { id: 'vendor-id' }, error: null });
+      }
+      if (table === 'agents') {
+        return makeLookupQuery({ data: { id: 'agent-id' }, error: null });
+      }
+      if (table === 'leads') {
+        return leadsTable;
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    });
+
+  const sendAged = async (segment) => {
+    const request = makeRequest('67.35');
+    request.body.segment = segment;
+    const res = makeResponse();
+    await inboundGSQ(request, res);
+    return res;
+  };
+
+  test.each(['aged_second', 'aged_third'])(
+    'carries the fresh lead source over for %s without calling Hyros',
+    async (segment) => {
+      const insert = jest.fn().mockResolvedValue({ error: null });
+      const leads = makeLeadsTable(insert, {
+        data: [{ gsq_source: 'FE Grandkids v3' }],
+        error: null,
+      });
+      mockTables(leads);
+
+      const res = await sendAged(segment);
+
+      expect(leads.eq).toHaveBeenCalledWith('gsq_id', 'gsq-test-id');
+      expect(mockGetHyrosSource).not.toHaveBeenCalled();
+      expect(insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          gsq_source: 'FE Grandkids v3',
+          gsq_segment: segment,
+        }),
+      );
+      expect(res.status).toHaveBeenCalledWith(201);
+    },
+  );
+
+  test.each([
+    ['no fresh lead has a source', { data: [], error: null }],
+    ['the lookup fails', { data: null, error: { message: 'boom' } }],
+  ])('falls back to Hyros when %s', async (_label, sourceResult) => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    mockTables(makeLeadsTable(insert, sourceResult));
+
+    await sendAged('aged_second');
+
+    expect(mockGetHyrosSource).toHaveBeenCalledWith('2025550199');
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ gsq_source: 'hyros-source' }),
+    );
+  });
+
+  test.each(['fresh', 'banked'])(
+    'still asks Hyros for a %s delivery',
+    async (segment) => {
+      const insert = jest.fn().mockResolvedValue({ error: null });
+      const leads = makeLeadsTable(insert);
+      mockTables(leads);
+
+      await sendAged(segment);
+
+      expect(leads.select).not.toHaveBeenCalled();
+      expect(mockGetHyrosSource).toHaveBeenCalledWith('2025550199');
+      expect(insert).toHaveBeenCalledWith(
+        expect.objectContaining({ gsq_source: 'hyros-source' }),
+      );
+    },
+  );
 });
 
 describe('inboundGSQ instant form payload', () => {
@@ -303,7 +450,7 @@ describe('inboundGSQ instant form payload', () => {
         last_name: null,
         email: null,
         state: null,
-        date_of_birth: undefined,
+        date_of_birth: null,
         smoker: false,
         availability: 'morning',
         why: 'final_expenses',
@@ -315,6 +462,83 @@ describe('inboundGSQ instant form payload', () => {
       }),
     );
     expect(mockGetHyrosSource).not.toHaveBeenCalled();
+  });
+
+  test('stores the instant_form_leads doc id as gsq_id', async () => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    mockTables(insert);
+
+    const res = makeResponse();
+    await inboundGSQ(makeInstantFormRequest({ gsqId: 'if-doc-1' }), res);
+
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ gsq_id: 'if-doc-1', gsq_instant_form: true }),
+    );
+  });
+
+  // The 11/18 prefill form: Meta prefills gender, date of birth and state,
+  // and asks no tobacco question. gsq sends dob and sex top-level.
+  test('stores the prefill form\'s dob and sex, smoker unknown', async () => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    mockTables(insert);
+
+    const res = makeResponse();
+    await inboundGSQ(
+      makeInstantFormRequest({
+        state: 'Texas',
+        dob: '1958-03-07',
+        sex: 'Male',
+        fields: {
+          'what_is_your_coverage_for?': 'final_expenses',
+          'how_much_coverage_do_you_want?': '$10k_to_$25k',
+          'when_are_you_best_available?': 'morning',
+          'gender': 'male',
+        },
+      }),
+      res,
+    );
+
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        state: 'Texas',
+        date_of_birth: '1958-03-07',
+        sex: 'Male',
+        smoker: null,
+        why: 'final_expenses',
+        availability: 'morning',
+        raw_fields: { coverage: '$10k_to_$25k' },
+      }),
+    );
+  });
+
+  test('keeps a top-level sex when the form has no sex question', async () => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    mockTables(insert);
+
+    const res = makeResponse();
+    await inboundGSQ(makeInstantFormRequest({ sex: 'Female' }), res);
+
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ sex: 'Female', smoker: false }),
+    );
+  });
+
+  test('falls back to the gender answer when gsq sends no sex', async () => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    mockTables(insert);
+
+    const res = makeResponse();
+    await inboundGSQ(
+      makeInstantFormRequest({ fields: { 'gender': 'female' } }),
+      res,
+    );
+
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ sex: 'female', smoker: null, raw_fields: {} }),
+    );
   });
 
   // gsq runs more than one Meta form and each words its questions
@@ -385,6 +609,160 @@ describe('inboundGSQ instant form payload', () => {
   });
 });
 
+describe('inboundGSQ brand', () => {
+  const originalToken = process.env.GSQ_TOKEN;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.GSQ_TOKEN = 'test-gsq-token';
+    mockGetHyrosSource.mockResolvedValue('keyley-ad');
+  });
+
+  afterAll(() => {
+    if (originalToken === undefined) {
+      delete process.env.GSQ_TOKEN;
+    } else {
+      process.env.GSQ_TOKEN = originalToken;
+    }
+  });
+
+  const makeKeyleyRequest = (overrides = {}) => ({
+    headers: { authorization: 'Bearer test-gsq-token' },
+    body: {
+      brand: 'keyley',
+      leadType: 'keyley',
+      firstName: 'Jane',
+      lastName: 'Doe',
+      email: 'jane@example.com',
+      phone: '5125550101',
+      state: 'Texas',
+      dob: '1975-04-09',
+      sex: 'Female',
+      smoker: false,
+      faceAmount: '215000',
+      premium: '$39-$47',
+      healthClass: 'P',
+      issuedTo: 'agent@example.com',
+      sold: false,
+      verified: true,
+      gsqId: '00000000-0000-4000-8000-000000000010',
+      beneficiary: 'Spouse or partner, Children',
+      why: 'Mortgage protection',
+      mortgageBalance: 212340,
+      mortgageBalanceAdjusted: false,
+      mortgageYearsLeft: 22,
+      termYears: 20,
+      homeowner: true,
+      address: '1208 Maple St',
+      city: 'Austin',
+      zip: '78701',
+      homeValue: 400000,
+      homeEquity: 187660,
+      homeValueConfidence: 82,
+      recordOwners: ['JANE A DOE', 'JOHN DOE'],
+      ownerNameMatch: true,
+      ...overrides,
+    },
+  });
+
+  // lead_vendors is never queried: house leads carry a brand instead
+  const mockTables = (insert) =>
+    mockSupabaseFrom.mockImplementation((table) => {
+      if (table === 'agents') {
+        return makeLookupQuery({ data: { id: 'agent-id' }, error: null });
+      }
+      if (table === 'leads') return makeLeadsTable(insert);
+      throw new Error(`Unexpected table: ${table}`);
+    });
+
+  test('files a Keyley lead under its brand, mortgage answers in typed columns, Hyros source', async () => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    mockTables(insert);
+    const res = makeResponse();
+
+    await inboundGSQ(makeKeyleyRequest(), res);
+
+    expect(res.status).toHaveBeenCalledWith(201);
+    // same Hyros account as GSQ: the Keyley ad is found by phone
+    expect(mockGetHyrosSource).toHaveBeenCalledWith('5125550101');
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        brand: 'keyley',
+        lead_vendor_id: null,
+        face_amount: 215000,
+        premium_min: 39,
+        premium_max: 47,
+        health_class: 'P',
+        gsq_source: 'keyley-ad',
+        gsq_instant_form: false,
+        beneficiary: 'Spouse or partner, Children',
+        why: 'Mortgage protection',
+        mortgage_balance: 212340,
+        mortgage_balance_adjusted: false,
+        mortgage_years_left: 22,
+        term_years: 20,
+        homeowner: true,
+        address: '1208 Maple St',
+        city: 'Austin',
+        zip: '78701',
+        home_value: 400000,
+        home_equity: 187660,
+        home_value_confidence: 82,
+        record_owners: ['JANE A DOE', 'JOHN DOE'],
+        owner_name_match: true,
+      }),
+    );
+    const payload = insert.mock.calls[0][0];
+    expect(payload).not.toHaveProperty('raw_fields');
+    expect(payload).not.toHaveProperty('others_on_mortgage');
+    expect(payload).not.toHaveProperty('street_address');
+  });
+
+  test('lands malformed or missing mortgage answers as null', async () => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    mockTables(insert);
+    const res = makeResponse();
+
+    await inboundGSQ(
+      makeKeyleyRequest({
+        mortgageBalance: 'lots',
+        homeowner: 'yes',
+        homeValueConfidence: 140,
+        recordOwners: undefined,
+        homeValue: null,
+        address: { line1: '1208 Maple St', line2: 'Austin, TX 78701' },
+      }),
+      res,
+    );
+
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mortgage_balance: null,
+        homeowner: null,
+        home_value_confidence: null,
+        record_owners: null,
+        home_value: null,
+        address: null,
+      }),
+    );
+  });
+
+  test('anything without brand keyley is a GSQ lead with no mortgage columns', async () => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    mockTables(insert);
+    const res = makeResponse();
+
+    await inboundGSQ(makeRequest('67.35'), res);
+
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ brand: 'gsq', lead_vendor_id: null }),
+    );
+    expect(insert.mock.calls[0][0]).not.toHaveProperty('mortgage_balance');
+  });
+});
+
 describe('markSoldInGSQ', () => {
   const originalKey = process.env.GSQ_SERVICE_ACCOUNT_KEY;
 
@@ -439,9 +817,11 @@ describe('markSoldInGSQ', () => {
       phone: '2025550199',
       sold: true,
     });
+    const keyley = makeDoc('keyley_leads', 'keyley-1', { phone: '2025550199' });
     mockCollections({
       leads: { phone: [funnel, alreadySold] },
       instant_form_leads: { phone: [instant] },
+      keyley_leads: { phone: [keyley] },
     });
 
     await markSoldInGSQ('(202) 555-0199', 'someone@example.com');
@@ -459,10 +839,18 @@ describe('markSoldInGSQ', () => {
         op: 'in',
         values: ['(202) 555-0199', '2025550199'],
       },
+      {
+        name: 'keyley_leads',
+        field: 'phone',
+        op: 'in',
+        values: ['(202) 555-0199', '2025550199'],
+      },
     ]);
-    expect(batchUpdate).toHaveBeenCalledTimes(2);
+    // a sale flips the phone in both brands
+    expect(batchUpdate).toHaveBeenCalledTimes(3);
     expect(batchUpdate).toHaveBeenCalledWith(funnel.ref, { sold: true });
     expect(batchUpdate).toHaveBeenCalledWith(instant.ref, { sold: true });
+    expect(batchUpdate).toHaveBeenCalledWith(keyley.ref, { sold: true });
     expect(batchCommit).toHaveBeenCalledTimes(1);
   });
 
@@ -486,7 +874,7 @@ describe('markSoldInGSQ', () => {
   });
 });
 
-describe('isGSQLiveTransfer', () => {
+describe('isLiveTransfer', () => {
   const originalKey = process.env.GSQ_SERVICE_ACCOUNT_KEY;
   const AGENT = 'agent@example.com';
   const PHONE = '+12025550199';
@@ -528,7 +916,7 @@ describe('isGSQLiveTransfer', () => {
   test('matches the e164 caller phone and the bare lead phone', async () => {
     mockGSQ({});
 
-    await isGSQLiveTransfer('(202) 555-0199', AGENT);
+    await isLiveTransfer('(202) 555-0199', AGENT);
 
     const leadPhones = ['(202) 555-0199', '2025550199'];
     const callerPhones = [...leadPhones, PHONE];
@@ -543,25 +931,25 @@ describe('isGSQLiveTransfer', () => {
   test('true for a call bridged to the selling agent', async () => {
     mockGSQ({ telnyx_calls: [bridgedCall({ bridgedAgentEmail: 'Agent@Example.com' })] });
 
-    await expect(isGSQLiveTransfer('2025550199', AGENT)).resolves.toBe(true);
+    await expect(isLiveTransfer('2025550199', AGENT)).resolves.toBe(true);
   });
 
   test('true for a logged call bridged to the selling agent', async () => {
     mockGSQ({ telnyx_logs: [bridgedCall()] });
 
-    await expect(isGSQLiveTransfer('2025550199', AGENT)).resolves.toBe(true);
+    await expect(isLiveTransfer('2025550199', AGENT)).resolves.toBe(true);
   });
 
   test('false when the call was bridged to another agent', async () => {
     mockGSQ({ telnyx_calls: [bridgedCall({ bridgedAgentEmail: 'other@example.com' })] });
 
-    await expect(isGSQLiveTransfer('2025550199', AGENT)).resolves.toBe(false);
+    await expect(isLiveTransfer('2025550199', AGENT)).resolves.toBe(false);
   });
 
   test('false when the caller never reached an agent', async () => {
     mockGSQ({ telnyx_calls: [bridgedCall({ bridged: false })] });
 
-    await expect(isGSQLiveTransfer('2025550199', AGENT)).resolves.toBe(false);
+    await expect(isLiveTransfer('2025550199', AGENT)).resolves.toBe(false);
   });
 
   test.each(['leads', 'instant_form_leads'])(
@@ -572,14 +960,56 @@ describe('isGSQLiveTransfer', () => {
         [collection]: [{ phone: '2025550199' }],
       });
 
-      await expect(isGSQLiveTransfer('2025550199', AGENT)).resolves.toBe(false);
+      await expect(isLiveTransfer('2025550199', AGENT)).resolves.toBe(false);
     },
   );
+
+  test('a Keyley sale checks only Keyley calls and Keyley leads', async () => {
+    mockGSQ({});
+
+    await isLiveTransfer('(202) 555-0199', AGENT, 'keyley');
+
+    expect(whereCalls.map(({ name }) => name)).toEqual([
+      'telnyx_calls',
+      'telnyx_logs',
+      'keyley_leads',
+    ]);
+  });
+
+  test('true for a call bridged on the Keyley number for a Keyley sale', async () => {
+    mockGSQ({ telnyx_calls: [bridgedCall({ brandLabel: 'Keyley' })] });
+
+    await expect(isLiveTransfer('2025550199', AGENT, 'keyley')).resolves.toBe(true);
+  });
+
+  test("a call on the other brand's number does not count", async () => {
+    mockGSQ({ telnyx_calls: [bridgedCall({ brandLabel: 'Keyley' })] });
+    await expect(isLiveTransfer('2025550199', AGENT, 'gsq')).resolves.toBe(false);
+
+    mockGSQ({ telnyx_calls: [bridgedCall({ brandLabel: 'GSQ' })] });
+    await expect(isLiveTransfer('2025550199', AGENT, 'keyley')).resolves.toBe(false);
+  });
+
+  test("a call from before brandLabel existed is GSQ's", async () => {
+    mockGSQ({ telnyx_logs: [bridgedCall()] });
+
+    await expect(isLiveTransfer('2025550199', AGENT, 'keyley')).resolves.toBe(false);
+    await expect(isLiveTransfer('2025550199', AGENT, 'gsq')).resolves.toBe(true);
+  });
+
+  test('false for a Keyley sale when the phone is already a keyley_leads doc', async () => {
+    mockGSQ({
+      telnyx_calls: [bridgedCall({ brandLabel: 'Keyley' })],
+      keyley_leads: [{ phone: '2025550199' }],
+    });
+
+    await expect(isLiveTransfer('2025550199', AGENT, 'keyley')).resolves.toBe(false);
+  });
 
   test('false without an agent email, without querying gsq', async () => {
     mockGSQ({ telnyx_calls: [bridgedCall()] });
 
-    await expect(isGSQLiveTransfer('2025550199', undefined)).resolves.toBe(false);
+    await expect(isLiveTransfer('2025550199', undefined)).resolves.toBe(false);
     expect(whereCalls).toEqual([]);
   });
 });

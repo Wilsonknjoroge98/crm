@@ -1,24 +1,28 @@
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import App from '../App';
-import { MoonLoader } from 'react-spinners';
+import PageLoader from '../components/PageLoader';
+import AdminRoute from '../components/AdminRoute';
 
 const Clients = lazy(() => import('../views/Clients'));
 const Policies = lazy(() => import('../views/Policies'));
 const Login = lazy(() => import('../views/Login'));
+const Landing = lazy(() => import('../views/Landing'));
 const SignUp = lazy(() => import('../views/SignUp'));
 const Insights = lazy(() => import('../views/Insights'));
 const Premiums = lazy(() => import('../views/Premiums'));
 const CashFlow = lazy(() => import('../views/CashFlow'));
 const Leads = lazy(() => import('../views/Leads'));
 const Business = lazy(() => import('../views/Business'));
+const Inbox = lazy(() => import('../views/Inbox'));
 const BulkUpload = lazy(() => import('../views/BulkUpload'));
 const Purchase = lazy(() => import('../views/Purchase'));
 const Leaderboard = lazy(() => import('../views/Leaderboard'));
 const Production = lazy(() => import('../views/Production'));
 const Agents = lazy(() => import('../views/Agents'));
 const ReviewTriage = lazy(() => import('../views/ReviewTriage'));
-const Refunds = lazy(() => import('../views/Refunds'));
+const LeadCredits = lazy(() => import('../views/LeadCredits'));
+const AccessRequests = lazy(() => import('../views/AccessRequests'));
 const SalesAnalytics = lazy(() => import('../views/SalesAnalytics'));
 const ResetPassword = lazy(() => import('../views/ResetPassword'));
 const ForgotPassword = lazy(() => import('../views/ForgotPassword'));
@@ -38,28 +42,20 @@ const MarketplaceTermsOfService = lazy(
 );
 import ErrorBoundary from '../views/ErrorBoundary';
 
-// Lead storefront pages, nested under the Marketplace tab (/purchase-leads).
-const marketplaceRoute = (path, Page) => ({
-  path: `/purchase-leads${path}`,
+const lazyRoute = (path, Page) => ({
+  path,
   element: (
     <Suspense
-      fallback={
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            height: '100vh',
-          }}
-        >
-          <MoonLoader color='#1A1A1A' size={150} loading={true} />
-        </div>
-      }
+      fallback={<PageLoader />}
     >
       <Page />
     </Suspense>
   ),
 });
+
+// Lead storefront pages, nested under the Marketplace tab (/purchase-leads).
+const marketplaceRoute = (path, Page) =>
+  lazyRoute(`/purchase-leads${path}`, Page);
 
 const router = createBrowserRouter([
   {
@@ -67,26 +63,13 @@ const router = createBrowserRouter([
     element: <App />,
     errorElement: <ErrorBoundary />,
     children: [
-      {
-        index: true,
-        element: <Navigate to='/business' replace />,
-      },
+      // Public landing page; it sends logged-in agents on to /business.
+      { index: true, element: lazyRoute('/', Landing).element },
       {
         path: '/premiums',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <Premiums />
           </Suspense>
@@ -97,18 +80,7 @@ const router = createBrowserRouter([
         path: '/insights',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <Insights />
           </Suspense>
@@ -118,18 +90,7 @@ const router = createBrowserRouter([
         path: '/team-production',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <Production />
           </Suspense>
@@ -140,18 +101,7 @@ const router = createBrowserRouter([
         path: '/agents',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <Agents />
           </Suspense>
@@ -161,41 +111,34 @@ const router = createBrowserRouter([
         path: '/review-triage',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <ReviewTriage />
           </Suspense>
         ),
       },
       {
-        path: '/refunds',
+        path: '/lead-credits',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
-            <Refunds />
+            <LeadCredits />
+          </Suspense>
+        ),
+      },
+      // the page was called Refunds; old bookmarks still land on it
+      {
+        path: '/refunds',
+        element: <Navigate to='/lead-credits' replace />,
+      },
+      {
+        path: '/access-requests',
+        element: (
+          <Suspense
+            fallback={<PageLoader />}
+          >
+            <AccessRequests />
           </Suspense>
         ),
       },
@@ -203,18 +146,7 @@ const router = createBrowserRouter([
         path: '/sales-analytics',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <SalesAnalytics />
           </Suspense>
@@ -224,18 +156,7 @@ const router = createBrowserRouter([
         path: '/purchase-leads',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <Purchase />
           </Suspense>
@@ -260,24 +181,22 @@ const router = createBrowserRouter([
         '/:leadType/order-confirmation',
         MarketplaceOrderConfirmation,
       ),
-      marketplaceRoute('/privacy-policy', MarketplacePrivacyPolicy),
-      marketplaceRoute('/terms-of-service', MarketplaceTermsOfService),
+      lazyRoute('/privacy-policy', MarketplacePrivacyPolicy),
+      lazyRoute('/terms-of-service', MarketplaceTermsOfService),
+      // Legal pages used to live under the Marketplace tab.
+      {
+        path: '/purchase-leads/privacy-policy',
+        element: <Navigate to='/privacy-policy' replace />,
+      },
+      {
+        path: '/purchase-leads/terms-of-service',
+        element: <Navigate to='/terms-of-service' replace />,
+      },
       {
         path: '/insights',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <Insights />
           </Suspense>
@@ -287,20 +206,19 @@ const router = createBrowserRouter([
         path: '/business',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <Business />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/inbox',
+        element: (
+          <Suspense
+            fallback={<PageLoader />}
+          >
+            <Inbox />
           </Suspense>
         ),
       },
@@ -308,18 +226,7 @@ const router = createBrowserRouter([
         path: '/leads',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <Leads />
           </Suspense>
@@ -329,18 +236,7 @@ const router = createBrowserRouter([
         path: '/bulk-upload',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <BulkUpload />
           </Suspense>
@@ -350,18 +246,7 @@ const router = createBrowserRouter([
         path: '/leaderboard',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <Leaderboard />
           </Suspense>
@@ -371,20 +256,11 @@ const router = createBrowserRouter([
         path: '/cashflow',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
-            <CashFlow />
+            <AdminRoute>
+              <CashFlow />
+            </AdminRoute>
           </Suspense>
         ),
       },
@@ -392,18 +268,7 @@ const router = createBrowserRouter([
         path: '/clients',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <Clients />
           </Suspense>
@@ -413,18 +278,7 @@ const router = createBrowserRouter([
         path: '/policies',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <Policies />
           </Suspense>
@@ -434,18 +288,7 @@ const router = createBrowserRouter([
         path: '/login',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <Login />
           </Suspense>
@@ -455,18 +298,7 @@ const router = createBrowserRouter([
         path: '/signup',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <SignUp />
           </Suspense>
@@ -476,18 +308,7 @@ const router = createBrowserRouter([
         path: '/forgot-password',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <ForgotPassword />
           </Suspense>
@@ -497,18 +318,7 @@ const router = createBrowserRouter([
         path: '/profile',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <Profile />
           </Suspense>
@@ -518,18 +328,7 @@ const router = createBrowserRouter([
         path: '/ad-publish',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <AdPublish />
           </Suspense>
@@ -539,18 +338,7 @@ const router = createBrowserRouter([
         path: '/reset-password',
         element: (
           <Suspense
-            fallback={
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  height: '100vh',
-                }}
-              >
-                <MoonLoader color='#1A1A1A' size={150} loading={true} />
-              </div>
-            }
+            fallback={<PageLoader />}
           >
             <ResetPassword />
           </Suspense>

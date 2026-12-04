@@ -17,9 +17,9 @@ import AddIcon from '@mui/icons-material/Add';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import RemoveIcon from '@mui/icons-material/Remove';
 import ShoppingBagOutlinedIcon from '@mui/icons-material/ShoppingBagOutlined';
-import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import QtyInput from './QtyInput.jsx';
-import { CART_PATH, SEGMENTS, storePath } from './cartState.js';
+import PageContainer from '../../components/PageContainer';
+import { CART_PATH, SEGMENTS, groupByAge, storePath } from './cartState.js';
 
 export const MONO = '"JetBrains Mono", monospace';
 export const SANS = '"Inter", sans-serif';
@@ -28,6 +28,9 @@ export const DIVIDER = '#F0F0F0';
 export const INK = '#051118';
 export const SLATE = '#2F4E6F';
 export const GOLD = '#D4AF37';
+// Header row shade in the store's tier tables: the same light grey as the
+// column headers on every DataGrid in the CRM.
+export const HEADER_SHADE = '#FAFAFA';
 
 // Small uppercase label used above values and sections across the CRM.
 export const labelSx = {
@@ -45,6 +48,18 @@ export const formatMoney = (amount) =>
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
+
+/**
+ * Shell for every Marketplace page: the condensed, centered lg container
+ * that Profile and Cash Flow use, so the store reads as one compact column.
+ */
+export function MarketplacePage({ sx, children }) {
+  return (
+    <PageContainer width='lg' sx={sx}>
+      {children}
+    </PageContainer>
+  );
+}
 
 /**
  * Page title row, matching the Business tab: serif h4 on the left, actions on
@@ -142,8 +157,9 @@ export function CartButton({ count, total, to = CART_PATH, compact }) {
 }
 
 /**
- * Switches between the 31–90 / 91–180 / Banked storefronts. `activeCount`
- * shows the selected segment's availability inline, e.g. "31–90 Day Aged (333)".
+ * Switches between every storefront segment, quote-funnel and instant-form,
+ * in one row that scrolls sideways when it doesn't fit. `activeCount` shows
+ * the selected segment's availability inline, e.g. "Funnel 31–90 (333)".
  */
 export function SegmentToggle({ segmentKey, activeCount }) {
   const navigate = useNavigate();
@@ -152,6 +168,7 @@ export function SegmentToggle({ segmentKey, activeCount }) {
       value={segmentKey}
       exclusive
       size='small'
+      sx={{ maxWidth: '100%', overflowX: 'auto' }}
       onChange={(event, value) => {
         if (!value || value === segmentKey) return;
         navigate(storePath(value));
@@ -161,9 +178,14 @@ export function SegmentToggle({ segmentKey, activeCount }) {
         <ToggleButton
           key={segment.key}
           value={segment.key}
-          sx={{ px: 2, fontWeight: 600, textTransform: 'none' }}
+          sx={{
+            px: 2,
+            fontWeight: 600,
+            textTransform: 'none',
+            whiteSpace: 'nowrap',
+          }}
         >
-          {segment.label}
+          {segment.shortLabel}
           {segment.key === segmentKey && activeCount != null && (
             <Box
               component='span'
@@ -183,31 +205,52 @@ export function SegmentToggle({ segmentKey, activeCount }) {
   );
 }
 
-/** Verified / Unverified pill, in the CRM's muted status tints. */
+/**
+ * Verified / Unverified status chip, styled like the Business page's
+ * SALE / LEAD chips: the theme's chip type, a muted status tint and a
+ * hairline border.
+ */
 export function LeadTypeChip({ verified, label }) {
-  return verified ? (
-    <Chip
-      size='small'
-      icon={<CheckCircleOutlinedIcon />}
-      label={label || 'Text Verified'}
-      sx={{
-        bgcolor: 'success.light',
-        color: 'success.main',
-        '& .MuiChip-icon': { color: 'success.main', fontSize: 16 },
-      }}
-    />
-  ) : (
-    <Chip
-      size='small'
-      label={label || 'Unverified'}
-      sx={{ bgcolor: 'warning.light', color: 'warning.dark' }}
+  return (
+    <StatusChip
+      label={label || (verified ? 'Text Verified' : 'Unverified')}
+      tone={verified ? 'success' : 'neutral'}
     />
   );
 }
 
-/** Accent color for a lead type's card stripe and dots. */
-export const leadTypeColor = (verified) =>
-  verified ? 'success.main' : 'warning.main';
+/**
+ * The marketplace's small uppercase chip: a muted tint and a hairline
+ * border. Neutral stays grey, since gold is the marketplace's CTA accent
+ * (same grey as the profile's Paused chip).
+ */
+export function StatusChip({ label, tone = 'neutral' }) {
+  const success = tone === 'success';
+  return (
+    <Chip
+      size='small'
+      label={label}
+      sx={{
+        bgcolor: success ? '#E6F1EC' : 'background.muted',
+        color: success ? 'success.main' : 'text.secondary',
+        border: '1px solid',
+        borderColor: 'divider',
+        textTransform: 'uppercase',
+        flexShrink: 0,
+      }}
+    />
+  );
+}
+
+/**
+ * Accent color for a lead type's card stripe and dots. Unverified gets the
+ * landing page's muted grey stripe; its dots use a darker grey so they still
+ * show up at 6px.
+ */
+export const leadTypeColor = (verified, { dot = false } = {}) => {
+  if (verified) return 'success.main';
+  return dot ? 'text.disabled' : BORDER;
+};
 
 /**
  * Segmented − [qty] + input group, squared off like the CRM's text fields;
@@ -296,69 +339,86 @@ export function SummaryRow({ label, value, strong, color }) {
 }
 
 /**
- * Cart / checkout summary lines, e.g. "Texas · Verified × 3", grouped under a
- * segment heading when the order spans more than one segment.
+ * Cart / checkout summary lines, e.g. "Texas · Verified × 3" with its source
+ * (GSQ Website) beneath, grouped under an age heading (31–90 Day Aged) when
+ * the order spans more than one age.
  */
 export function OrderLines({ items }) {
-  const groups = SEGMENTS.map((segment) => ({
-    segment,
-    lines: items.filter((item) => item.segment === segment.key),
-  })).filter((group) => group.lines.length);
+  const groups = groupByAge(items);
   const showHeadings = groups.length > 1;
 
   return (
     <Stack spacing={2}>
-      {groups.map(({ segment, lines }) => (
-        <Stack key={segment.key} spacing={1.25}>
+      {groups.map((group) => (
+        <Stack key={group.key} spacing={1.25}>
           {showHeadings && (
-            <Typography
-              variant='caption'
-              sx={{ fontWeight: 700, color: 'text.secondary' }}
-            >
-              {segment.label}
-            </Typography>
+            // uppercase, like the cart's age band
+            <Typography sx={labelSx}>{group.label}</Typography>
           )}
-          {lines.map((item) => (
-            <Stack
-              key={item.id}
-              direction='row'
-              justifyContent='space-between'
-              alignItems='center'
-              spacing={2}
-            >
+          {group.sources.flatMap(({ label, lines }) =>
+            lines.map((item) => (
               <Stack
+                key={item.id}
                 direction='row'
-                spacing={1}
+                justifyContent='space-between'
                 alignItems='center'
-                minWidth={0}
+                spacing={2}
               >
-                <Box
-                  sx={{
-                    width: 6,
-                    height: 6,
-                    flexShrink: 0,
-                    borderRadius: '50%',
-                    bgcolor: leadTypeColor(item.type === 'verified'),
-                  }}
-                />
-                <Typography variant='body2' noWrap>
-                  {item.state} ·{' '}
-                  {item.type === 'verified' ? 'Verified' : 'Unverified'}
-                  <Box
-                    component='span'
-                    sx={{ fontFamily: MONO, color: 'text.secondary', ml: 0.75 }}
+                <Box minWidth={0}>
+                  <Stack
+                    direction='row'
+                    spacing={1}
+                    alignItems='center'
+                    minWidth={0}
                   >
-                    ×{item.qty}
-                  </Box>
+                    <Box
+                      sx={{
+                        width: 6,
+                        height: 6,
+                        flexShrink: 0,
+                        borderRadius: '50%',
+                        bgcolor: leadTypeColor(item.type === 'verified', {
+                          dot: true,
+                        }),
+                      }}
+                    />
+                    <Typography variant='body2' noWrap>
+                      {item.state} ·{' '}
+                      {item.type === 'verified' ? 'Verified' : 'Unverified'}
+                      <Box
+                        component='span'
+                        sx={{
+                          fontFamily: MONO,
+                          color: 'text.secondary',
+                          ml: 0.75,
+                        }}
+                      >
+                        ×{item.qty}
+                      </Box>
+                    </Typography>
+                  </Stack>
+                  {/* the source, lined up with the text past the dot */}
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                    noWrap
+                    sx={{ display: 'block', pl: 1.75 }}
+                  >
+                    {label}
+                  </Typography>
+                </Box>
+                <Typography
+                  sx={{
+                    fontFamily: MONO,
+                    fontWeight: 600,
+                    fontSize: '0.875rem',
+                  }}
+                >
+                  {formatMoney(item.qty * item.price)}
                 </Typography>
               </Stack>
-              <Typography
-                sx={{ fontFamily: MONO, fontWeight: 600, fontSize: '0.875rem' }}
-              >
-                {formatMoney(item.qty * item.price)}
-              </Typography>
-            </Stack>
-          ))}
+            )),
+          )}
         </Stack>
       ))}
     </Stack>

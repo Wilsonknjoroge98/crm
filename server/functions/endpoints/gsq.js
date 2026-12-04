@@ -9,6 +9,8 @@ const {
 } = require('firebase-admin/firestore');
 const { supabaseService } = require('../services/supabase');
 const { SUPER_ADMIN_EMAIL } = require('../integrations/GSQ');
+const { bioProblem, normalizeBio } = require('../shared/bio');
+const { getAgentSendblueKeys } = require('../integrations/sendblue');
 
 // eslint-disable-next-line new-cap
 const gsqRouter = express.Router();
@@ -140,6 +142,47 @@ gsqRouter.patch('/insurdial-config', async (req, res) => {
   res.status(200).send({ message: 'InsurDial API key saved successfully' });
 });
 
+// The agent's own Sendblue subaccount keys for the profile CRMs tab.
+// Email comes from the session only, never the query, so an agent can
+// only ever read their own keys.
+gsqRouter.get('/sendblue-config', async (req, res) => {
+  const { data: authData, error: authError } =
+    await req.supabase.auth.getUser();
+  const email = authData?.user?.email;
+  if (authError || !email) {
+    return res.status(403).send({ message: 'Forbidden' });
+  }
+
+  // Anyone with a line can see their keys, whether dispatch is on or off
+  if (!req.agent?.sendblue_number) {
+    return res
+      .status(403)
+      .send({ message: 'No Sendblue line is set up for this account' });
+  }
+
+  res.set('Cache-Control', 'no-store');
+
+  let keys;
+  try {
+    keys = await getAgentSendblueKeys(email);
+  } catch (error) {
+    logger.error('Sendblue key lookup failed in endpoints/gsq.js', {
+      email,
+      errorMessage: error?.message,
+    });
+    return res
+      .status(503)
+      .send({ message: 'Could not load Sendblue API keys' });
+  }
+
+  return res.status(200).send({
+    configured: keys.configured,
+    apiKey: keys.apiKey,
+    apiSecret: keys.apiSecret,
+    sendblueNumber: keys.sendblueNumber,
+  });
+});
+
 gsqRouter.get('/', async (req, res) => {
   const { data: authData, error: authError } =
     await req.supabase.auth.getUser();
@@ -267,6 +310,7 @@ gsqRouter.patch('/', async (req, res) => {
       ringyEnabled,
       ghlEnabled,
       insurDialEnabled,
+      sendBlueEnabled,
       bio,
       imageUrl,
       image,
@@ -317,6 +361,14 @@ gsqRouter.patch('/', async (req, res) => {
       configCollection: 'id_config',
       label: 'InsurDial',
     },
+    {
+      field: 'sendBlueEnabled',
+      value: sendBlueEnabled,
+      configCollection: 'sendblue_config',
+      // gsq keys sendblue_config by lowercased email
+      configDocId: email.toLowerCase(),
+      label: 'Sendblue',
+    },
   ];
 
   for (const integration of integrationUpdates) {
@@ -332,7 +384,7 @@ gsqRouter.patch('/', async (req, res) => {
     if (integration.value === true) {
       const configSnapshot = await db
         .collection(integration.configCollection)
-        .doc(email)
+        .doc(integration.configDocId ?? email)
         .get();
 
       if (!configSnapshot.exists) {
@@ -355,12 +407,14 @@ gsqRouter.patch('/', async (req, res) => {
   }
 
   if (bio !== undefined) {
-    if (typeof bio !== 'string' || bio.trim().length > 200) {
-      return res
-        .status(400)
-        .send({ message: 'Bio must be 200 characters or fewer' });
+    if (typeof bio !== 'string') {
+      return res.status(400).send({ message: 'Bio must be text' });
     }
-    updateObject.bio = bio.trim();
+    const bioError = bioProblem(bio);
+    if (bioError) {
+      return res.status(400).send({ message: bioError });
+    }
+    updateObject.bio = normalizeBio(bio);
   }
 
   const agentName = [req.agent?.first_name, req.agent?.last_name]
@@ -666,6 +720,31 @@ const SALES_PRODUCTS = [
     verifiedOnly: false,
     baseUnitPrice: 1.5,
   },
+  // Marketplace instant-form segments. Instant-form leads are all verified,
+  // so each segment has only a verified product.
+  {
+    key: 'banked_instant_form',
+    name: 'Banked Instant Form Leads',
+    leadType: 'banked_instant_form_lead',
+    verifiedOnly: true,
+    baseUnitPrice: 18,
+  },
+  {
+    key: 'aged_instant_form_31_90',
+    name: 'Aged Instant Form Leads / 31-90 Days',
+    leadType: 'aged_instant_form_lead',
+    tier: 'second',
+    verifiedOnly: true,
+    baseUnitPrice: 3,
+  },
+  {
+    key: 'aged_instant_form_91_180',
+    name: 'Aged Instant Form Leads / 91-180 Days',
+    leadType: 'aged_instant_form_lead',
+    tier: 'third',
+    verifiedOnly: true,
+    baseUnitPrice: 1.5,
+  },
   // Monthly subscriptions: one doc per paid invoice (new or renewal), so
   // volume is months billed and baseUnitPrice is the monthly list price.
   {
@@ -690,6 +769,8 @@ const SALES_CATEGORIES = [
   ['live_transfer', 'Live Transfers'],
   ['instant_form_lead', 'Instant Form Leads'],
   ['aged_lead', 'Aged Leads'],
+  ['banked_instant_form_lead', 'Banked Instant Form Leads'],
+  ['aged_instant_form_lead', 'Aged Instant Form Leads'],
   ['sendblue_line', 'SendBlue Line'],
   ['sendblue_bot', 'SendBlue Bot'],
 ];

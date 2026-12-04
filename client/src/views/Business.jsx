@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   Checkbox,
-  Container,
   Fade,
   InputAdornment,
   Paper,
@@ -14,16 +13,15 @@ import {
   TextField,
   ToggleButton,
   ToggleButtonGroup,
-  Tooltip,
   Typography,
 } from '@mui/material';
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined';
 import AddIcon from '@mui/icons-material/Add';
-import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownRounded';
 import DownloadOutlinedIcon from '@mui/icons-material/DownloadOutlined';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
+import { useSearchParams } from 'react-router-dom';
 import { enqueueSnackbar } from 'notistack';
 import {
   deleteBusinessRecords,
@@ -41,24 +39,24 @@ import {
 } from '../utils/constants';
 import NewLeadDialog from '../components/NewLeadDialog';
 import StateFilter from '../components/StateFilter';
+import SegmentFilter from '../components/SegmentFilter';
+import SourceFilter from '../components/SourceFilter';
+import AgentFilter from '../components/AgentFilter';
 import CreateClientDialog from '../components/CreateClientDialog';
 import CreatePolicyDialog from '../components/CreatePolicyDialog';
 import UpdatePolicyDialog from '../components/UpdatePolicyDialog';
 import UpdateClientDialog from '../components/UpdateClientDialog';
 import BusinessCard from '../components/BusinessCard';
-import MessagesDrawer from '../components/MessagesDrawer';
+import InboxDrawer from '../components/InboxDrawer';
 import ReleaseNotificationDialog, {
   STORAGE_KEY as RELEASE_NOTIFICATION_STORAGE_KEY,
 } from '../components/ReleaseNotificationDialog';
+import PageContainer from '../components/PageContainer';
+import { isHouseLead } from '../utils/brands';
 
 const SANS = '"Inter", sans-serif';
 const LOCAL_TIME_TICK_MS = 30000;
 const SUPERUSER_ID = 'beeb19f7-c42e-4175-9477-0a91c393101c';
-// GSQ leads/clients stay selectable (export, etc.) but the backend refuses
-// to delete them, so bulk-delete messaging needs to call them out by name.
-const GSQ_LEAD_VENDOR_ID = '1043bc55-a8cd-485f-bddc-46bcfc06d4ba';
-// TEMPORARY TEST OVERRIDE — remove after testing. Superuser-only: scopes the
-// list and metrics queries to this agent instead of the caller's own.
 
 // Same columns Clients.jsx exported before the business view replaced the
 // separate Clients/Policies pages — one row per person, one row per policy.
@@ -257,10 +255,20 @@ const Business = () => {
   const { user, isAuthenticated } = useSelector((state) => state.user);
   const isAdmin = user?.id === SUPERUSER_ID;
   const agent = useAgent();
-  const [searchInput, setSearchInput] = useState('');
-  const [search, setSearch] = useState('');
+  // ?search= seeds the box, the inbox's lead link lands here that way
+  const [searchParams] = useSearchParams();
+  const [searchInput, setSearchInput] = useState(
+    () => searchParams.get('search') || '',
+  );
+  const [search, setSearch] = useState(() => searchParams.get('search') || '');
   const [statusFilter, setStatusFilter] = useState('all');
   const [stateFilter, setStateFilter] = useState([]);
+  const [segmentFilter, setSegmentFilter] = useState([]);
+  const [sourceFilter, setSourceFilter] = useState([]);
+  // Superuser-only: scopes the list and metrics to one agent. The server
+  // ignores agentId for anyone else.
+  const [agentFilter, setAgentFilter] = useState(null);
+  const scopedAgentId = isAdmin ? agentFilter : null;
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [selectedById, setSelectedById] = useState(new Map());
@@ -275,6 +283,7 @@ const Business = () => {
   const [editClientOpen, setEditClientOpen] = useState(false);
   const [releaseDialogOpen, setReleaseDialogOpen] = useState(false);
   const [textTarget, setTextTarget] = useState(null);
+  const [inboxOpen, setInboxOpen] = useState(false);
   // Once an agent has seen the release notification once, don't reopen it —
   // the triggering buttons fall back to a plain disabled look.
   const [releaseNotificationSeen, setReleaseNotificationSeen] = useState(
@@ -313,7 +322,17 @@ const Business = () => {
     isPlaceholderData,
     error: businessError,
   } = useQuery({
-    queryKey: ['business', page, pageSize, search, statusFilter, stateFilter],
+    queryKey: [
+      'business',
+      page,
+      pageSize,
+      search,
+      statusFilter,
+      stateFilter,
+      segmentFilter,
+      sourceFilter,
+      scopedAgentId,
+    ],
     queryFn: () =>
       getBusinessRecords({
         page: page + 1,
@@ -324,6 +343,9 @@ const Business = () => {
         search,
         status: statusFilter,
         state: stateFilter,
+        segment: segmentFilter,
+        source: sourceFilter,
+        agentId: scopedAgentId,
       }),
     placeholderData: (previous) => previous,
   });
@@ -333,11 +355,12 @@ const Business = () => {
     isPending: isMetricsPending,
     error: metricsError,
   } = useQuery({
-    queryKey: ['businessMetrics'],
-    queryFn: () => getBusinessMetrics(),
+    queryKey: ['businessMetrics', scopedAgentId],
+    queryFn: () => getBusinessMetrics({ agentId: scopedAgentId }),
   });
 
-  // Only needed for UpdatePolicyDialog's split-policy agent picker.
+  // UpdatePolicyDialog's split-policy agent picker, plus the superuser's
+  // agent filter.
   const { data: agents = [] } = useQuery({
     queryKey: ['agents'],
     queryFn: () => getAgents(),
@@ -417,29 +440,27 @@ const Business = () => {
     });
   };
 
-  // GSQ-sourced people stay selectable (e.g. for CSV export) but the backend
-  // refuses to delete them, so the confirmation should say so rather than
-  // implying every selected record will go.
+  // House leads (GSQ, Keyley) stay selectable (e.g. for CSV export) but the
+  // backend refuses to delete them, so the confirmation should say so rather
+  // than implying every selected record will go.
   const handleBulkDelete = () => {
     if (!selectedIds.length) return;
-    const gsqSelectedCount = selectedRows.filter(
-      (row) => row.lead_vendor_id === GSQ_LEAD_VENDOR_ID,
-    ).length;
-    const deletableCount = selectedIds.length - gsqSelectedCount;
+    const houseSelectedCount = selectedRows.filter(isHouseLead).length;
+    const deletableCount = selectedIds.length - houseSelectedCount;
 
     if (deletableCount === 0) {
       enqueueSnackbar(
-        'Selected records are GSQ, which are kept for tracking and cannot be deleted',
+        'Selected records are House Leads (GSQ, Keyley), which are kept for tracking and cannot be deleted',
         SNACKBAR_ERROR_OPTIONS,
       );
       return;
     }
 
     const message =
-      gsqSelectedCount > 0
+      houseSelectedCount > 0
         ? `${deletableCount} of the ${selectedIds.length} selected records ` +
-          `will be deleted. ${gsqSelectedCount} GSQ ${
-            gsqSelectedCount === 1 ? 'record is' : 'records are'
+          `will be deleted. ${houseSelectedCount} House Lead ${
+            houseSelectedCount === 1 ? 'record is' : 'records are'
           } kept for tracking and will be skipped.`
         : `Delete ${selectedIds.length} selected ${
             selectedIds.length === 1 ? 'record' : 'records'
@@ -510,18 +531,9 @@ const Business = () => {
   };
 
   return (
-    <Container maxWidth='xl' sx={{ py: 3, px: { xs: 2, md: 3 } }}>
+    <PageContainer width='xl'>
       <Stack spacing={2.5}>
-        <Stack
-          direction={{ xs: 'column', md: 'row' }}
-          justifyContent='space-between'
-          alignItems={{ md: 'center' }}
-          spacing={2}
-        >
-          <Box>
-            <Typography variant='h4'>Business</Typography>
-          </Box>
-        </Stack>
+        <Typography variant='h4'>Business</Typography>
 
         {metricsError && (
           <Alert severity='error'>Failed to load business metrics.</Alert>
@@ -626,70 +638,33 @@ const Business = () => {
                   setPage(0);
                 }}
               />
-              {/* Placeholder filters from BUSINESS_VIEW.png; same coming-soon
-                  treatment as the card action buttons. */}
-              {['Disposition tags', 'Automations'].map((label) => (
-                <Tooltip
-                  key={label}
-                  title={
-                    releaseNotificationSeen
-                      ? ''
-                      : 'Coming soon - click to get notified'
-                  }
-                >
-                  <Box
-                    component='span'
-                    onClick={
-                      releaseNotificationSeen
-                        ? undefined
-                        : handleOpenReleaseDialog
-                    }
-                    sx={{
-                      cursor: releaseNotificationSeen ? 'default' : 'pointer',
-                    }}
-                  >
-                    {/* Mirrors the StateFilter trigger so the toolbar's
-                        dropdowns read as one set. */}
-                    <Button
-                      size='small'
-                      disabled
-                      disableRipple
-                      sx={{
-                        height: 38,
-                        px: 1.5,
-                        borderRadius: 1.5,
-                        border: '1px solid #E5E7EB',
-                        bgcolor: '#FFFFFF',
-                        textTransform: 'none',
-                        boxShadow: '0 1px 2px rgba(0, 0, 0, 0.03)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 1,
-                        pointerEvents: 'none',
-                        '&.Mui-disabled': {
-                          color: 'text.secondary',
-                          opacity: releaseNotificationSeen ? 0.6 : 1,
-                        },
-                      }}
-                    >
-                      <Typography
-                        variant='body2'
-                        sx={{
-                          fontFamily: '"Inter", sans-serif',
-                          fontWeight: 600,
-                          fontSize: '0.8125rem',
-                          color: 'inherit',
-                        }}
-                      >
-                        {label}
-                      </Typography>
-                      <KeyboardArrowDownRoundedIcon
-                        sx={{ fontSize: '1.1rem', color: 'inherit' }}
-                      />
-                    </Button>
-                  </Box>
-                </Tooltip>
-              ))}
+              <SegmentFilter
+                value={segmentFilter}
+                onChange={(next) => {
+                  clearSelection();
+                  setSegmentFilter(next);
+                  setPage(0);
+                }}
+              />
+              <SourceFilter
+                value={sourceFilter}
+                onChange={(next) => {
+                  clearSelection();
+                  setSourceFilter(next);
+                  setPage(0);
+                }}
+              />
+              {isAdmin && (
+                <AgentFilter
+                  value={agentFilter}
+                  agents={agents}
+                  onChange={(next) => {
+                    clearSelection();
+                    setAgentFilter(next);
+                    setPage(0);
+                  }}
+                />
+              )}
             </Stack>
             <Button
               variant='contained'
@@ -785,7 +760,10 @@ const Business = () => {
                 releaseNotificationSeen={releaseNotificationSeen}
                 onQuickAction={handleOpenReleaseDialog}
                 textEnabled={textEnabled}
-                onText={setTextTarget}
+                onText={(target) => {
+                  setTextTarget(target);
+                  setInboxOpen(true);
+                }}
                 onMarkSold={handleMarkSold}
                 onAddPolicy={handleAddPolicy}
                 onEditPolicy={handleEditPolicy}
@@ -867,11 +845,16 @@ const Business = () => {
         onClose={() => setReleaseDialogOpen(false)}
       />
 
-      <MessagesDrawer
-        open={Boolean(textTarget)}
-        person={textTarget}
-        onClose={() => setTextTarget(null)}
-      />
+      {textEnabled && (
+        <InboxDrawer
+          open={inboxOpen}
+          onClose={() => {
+            setInboxOpen(false);
+            setTextTarget(null);
+          }}
+          initialPerson={textTarget}
+        />
+      )}
 
       {clientDialogOpen && (
         <CreateClientDialog
@@ -918,7 +901,7 @@ const Business = () => {
           refetchClients={refreshBusiness}
         />
       )}
-    </Container>
+    </PageContainer>
   );
 };
 

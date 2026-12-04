@@ -1,8 +1,10 @@
 const axios = require('axios');
 const logger = require('firebase-functions/logger');
 const { Firestore } = require('firebase-admin/firestore');
+const { supabaseService } = require('../services/supabase');
 
 const SENDBLUE_BASE_URL = 'https://api.sendblue.co';
+const SENDBLUE_TIMEOUT_MS = 15000;
 
 // gsq writes each agent's Sendblue subaccount credentials here when it
 // provisions their line (gsq utils/sendblue.js), keyed by lowercased email
@@ -81,6 +83,37 @@ const getSendblueCredentials = async (email) => {
   return sharedCredentials();
 };
 
+/**
+ * The agent's own Sendblue subaccount keys, for display in their profile.
+ * Unlike getSendblueCredentials this never falls back to the shared
+ * account, those secrets must not reach the client. Not gated on the
+ * sendBlueEnabled dispatch flag: agents keep access to their keys with
+ * dispatch off, the caller gates on the agent having a line.
+ * @param {string} email authenticated agent email
+ * @return {Promise<object>} { configured, apiKey?, apiSecret?, sendblueNumber? }
+ */
+const getAgentSendblueKeys = async (email) => {
+  const docId = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (!docId) return { configured: false };
+
+  const snap = await getGsqDb()
+    .collection(SENDBLUE_CONFIG_COLLECTION)
+    .doc(docId)
+    .get();
+
+  const data = snap.exists ? snap.data() : null;
+  if (!data?.apiKey || !data?.apiSecret) {
+    return { configured: false };
+  }
+
+  return {
+    configured: true,
+    apiKey: data.apiKey,
+    apiSecret: data.apiSecret,
+    sendblueNumber: data.sendblueNumber || null,
+  };
+};
+
 const sendblueHeaders = (credentials) => {
   if (!credentials?.apiKey || !credentials?.apiSecret) {
     const missing = new Error('Sendblue credentials are not configured');
@@ -112,11 +145,23 @@ const toMessage = (m) => ({
 });
 
 const toSendblueError = (error, fallback) => {
+  // Only carry safe scalar fields across the integration boundary, never the
+  // Axios config/request/response objects (the config contains API credentials).
+  if (error?.code === 'ECONNABORTED' || error?.code === 'ETIMEDOUT') {
+    const timeout = new Error(
+      'Sendblue did not respond within 15 seconds. ' +
+      'Delivery is unconfirmed; check the conversation before sending again.',
+    );
+    timeout.status = 504;
+    timeout.code = error.code;
+    return timeout;
+  }
   const data = error?.response?.data;
   const message =
     data?.error_message || data?.message || error?.message || fallback;
   const wrapped = new Error(message);
   wrapped.status = error?.response?.status ?? null;
+  wrapped.code = error?.code ?? null;
   return wrapped;
 };
 
@@ -131,6 +176,7 @@ const fetchMessages = async ({
   try {
     response = await axios.get(`${SENDBLUE_BASE_URL}/api/v2/messages`, {
       headers,
+      timeout: SENDBLUE_TIMEOUT_MS,
       params: {
         number,
         sendblue_number: sendblueNumber,
@@ -158,7 +204,7 @@ const sendMessage = async ({ credentials, fromNumber, toNumber, content }) => {
     response = await axios.post(
       `${SENDBLUE_BASE_URL}/api/send-message`,
       { from_number: fromNumber, number: toNumber, content },
-      { headers },
+      { headers, timeout: SENDBLUE_TIMEOUT_MS },
     );
   } catch (error) {
     throw toSendblueError(error, 'Failed to send message through Sendblue');
@@ -175,11 +221,54 @@ const sendMessage = async ({ credentials, fromNumber, toNumber, content }) => {
   return toMessage(response.data);
 };
 
+const isFromSendblue = (req) =>
+  Boolean(process.env.SEND_BLUE_WEBHOOK_SECRET) &&
+  req.headers['sb-signing-secret'] === process.env.SEND_BLUE_WEBHOOK_SECRET;
+
+const inboundSendblue = async (req, res) => {
+  if (!isFromSendblue(req)) {
+    logger.warn('Rejected sendblue webhook, bad secret');
+    return res.status(401).send({ message: 'Unauthorized' });
+  }
+
+  const m = req.body || {};
+  const number = toE164(m.number || (m.is_outbound ? m.to_number : m.from_number));
+  // outbound events come with sendblue_number null, our line is only in from_number
+  const line = m.sendblue_number || (m.is_outbound ? m.from_number : m.to_number);
+  if (!m.message_handle || !number || !line) {
+    logger.warn('Ignored sendblue webhook, missing fields', { body: m });
+    return res.status(400).send({ message: 'Missing required fields' });
+  }
+
+  // upsert so retry is a no op
+  const { error } = await supabaseService.from('messages').upsert(
+    {
+      message_handle: m.message_handle,
+      sendblue_number: line,
+      number,
+      content: m.content ?? '',
+      is_outbound: Boolean(m.is_outbound),
+      status: m.status ?? null,
+      error_message: m.error_message || null,
+      sent_at: m.date_sent || m.date_updated || null,
+    },
+    { onConflict: 'message_handle' },
+  );
+
+  if (error) {
+    logger.error('Sendblue webhook upsert failed', { error });
+    return res.status(500).send({ message: 'Failed to store message' });
+  }
+  return res.status(200).send({ message: 'OK' });
+};
+
 module.exports = {
   SENDBLUE_CONFIG_COLLECTION,
   toE164,
   getSendblueCredentials,
+  getAgentSendblueKeys,
   fetchMessages,
   sendMessage,
+  inboundSendblue,
   setFirestoreFactory,
 };

@@ -10,6 +10,7 @@ import {
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../utils/supabase';
+import PageLoader from '../components/PageLoader';
 
 const ResetPassword = () => {
   const [sessionReady, setSessionReady] = useState(false);
@@ -100,12 +101,7 @@ const ResetPassword = () => {
           justifyContent: 'center',
         }}
       >
-        <Stack spacing={2} alignItems='center'>
-          <CircularProgress size={32} />
-          <Typography variant='body2' color='text.secondary'>
-            Verifying your reset link…
-          </Typography>
-        </Stack>
+        <PageLoader inline caption='Verifying your reset link…' />
       </Box>
     );
   }

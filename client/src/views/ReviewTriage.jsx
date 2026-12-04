@@ -5,8 +5,6 @@ import {
   Button,
   Card,
   CardContent,
-  CircularProgress,
-  Container,
   Rating,
   Stack,
   TextField,
@@ -31,16 +29,14 @@ import {
   SNACKBAR_ERROR_OPTIONS,
   SNACKBAR_SUCCESS_OPTIONS,
 } from '../utils/constants';
+import PageContainer from '../components/PageContainer';
+import PageLoader from '../components/PageLoader';
 
 const ReviewTriage = () => {
   const [selectedAgents, setSelectedAgents] = useState({});
   const queryClient = useQueryClient();
 
-  const {
-    data,
-    isLoading,
-    isError,
-  } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['unmatched-reviews'],
     queryFn: getUnmatchedReviews,
   });
@@ -88,26 +84,21 @@ const ReviewTriage = () => {
   });
 
   if (isLoading) {
-    return (
-      <Stack alignItems='center' justifyContent='center' sx={{ py: 8 }}>
-        <CircularProgress />
-      </Stack>
-    );
+    return <PageLoader inline />;
   }
 
   if (isError) {
     return (
       <Stack alignItems='center' justifyContent='center' sx={{ py: 4 }}>
         <Alert severity='error'>
-          Failed to load unmatched reviews. Please refresh or try again
-          later.
+          Failed to load unmatched reviews. Please refresh or try again later.
         </Alert>
       </Stack>
     );
   }
 
   return (
-    <Container sx={{ mt: 4, mb: 6 }}>
+    <PageContainer>
       <Stack
         direction='row'
         justifyContent='space-between'
@@ -140,7 +131,9 @@ const ReviewTriage = () => {
                     <Stack direction='row' spacing={1.5} alignItems='center'>
                       <Avatar
                         src={review.reviewerPhotoUrl}
-                        sx={{ bgcolor: stringToColor(review.reviewerName || '') }}
+                        sx={{
+                          bgcolor: stringToColor(review.reviewerName || ''),
+                        }}
                       >
                         {review.reviewerName?.[0]?.toUpperCase()}
                       </Avatar>
@@ -222,7 +215,7 @@ const ReviewTriage = () => {
           })}
         </Stack>
       )}
-    </Container>
+    </PageContainer>
   );
 };
 
