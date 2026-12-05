@@ -406,7 +406,9 @@ const inboundSendblueNumber = async (req, res) => {
 // Every gsq collection that holds a sellable lead identity, in both brands.
 // The fexdigital storefront only lists docs with sold == false, and Keyley
 // drops a sold phone as a past customer, so once an agent sells a phone every
-// copy of it flips, in either brand (decided 2026-11-14).
+// copy of it flips, in either brand (decided 2026-11-14). Only house-lead
+// sales (GSQ, Keyley) call this; an agent's sale on their own lead doesn't
+// (decided 2026-12-05).
 
 // gsq stores phones as 10 bare digits, crm clients can carry formatting
 const phoneVariants = (phone) => {

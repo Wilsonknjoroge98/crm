@@ -88,11 +88,11 @@ const baseClient = {
 describe('POST /client', () => {
   // Refund gating lives in the business card (mark-sold is disabled while a
   // refund is requested or approved), not here.
-  test('marks the matching lead sold in GSQ and creates the client', async () => {
+  test('marks the matching house lead sold in GSQ and creates the client', async () => {
     const supabase = makeSupabase([
       {
         result: {
-          data: [{ id: 'lead-1', gsq_source: null }],
+          data: [{ id: 'lead-1', gsq_source: null, brand: 'gsq' }],
           error: null,
         },
       },
