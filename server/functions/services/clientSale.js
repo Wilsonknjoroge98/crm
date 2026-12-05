@@ -82,19 +82,25 @@ const createClientSale = async ({
   // reaches this endpoint.
   const existingLead = existingLeads?.[0] || null;
 
-  await markSoldInGSQ(client.phone, client.email);
+  if (!existingLead && sourceError) {
+    return { status: 400, body: { error: sourceError } };
+  }
+
+  // the brand of the sale: the linked lead's, or the one picked for a new lead
+  const saleBrand = existingLead
+    ? existingLead.brand ?? null
+    : source.brand ?? null;
+
+  // Only a house-lead sale flips the phone sold in gsq. An agent's sale on
+  // their own lead (Referral, Self Generated, other vendors) must not pull
+  // the person off the storefront or out of house leads issued to others.
+  if (isBrand(saleBrand)) {
+    await markSoldInGSQ(client.phone, client.email);
+  }
 
   let liveTransfer = false;
 
-  // the brand of the sale: the linked lead's, or the one picked for a new lead
-  let saleBrand = existingLead ? existingLead.brand ?? null : null;
-
   if (!existingLead) {
-    if (sourceError) {
-      return { status: 400, body: { error: sourceError } };
-    }
-    saleBrand = source.brand ?? null;
-
     let hyrosSource = null;
     if (isBrand(saleBrand)) {
       hyrosSource = await getHyrosSource(client.phone);

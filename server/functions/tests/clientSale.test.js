@@ -130,6 +130,66 @@ describe('createClientSale Purchase pixel', () => {
   });
 });
 
+describe('createClientSale gsq sold sync', () => {
+  beforeEach(() => mockMarkSoldInGSQ.mockClear());
+
+  const saleOnLead = (leadBrand) => {
+    mockCalls([
+      { data: [{ id: 'lead-1', gsq_source: 'ad', brand: leadBrand }], error: null },
+      { data: { id: 'client-1', ...CLIENT }, error: null },
+      { data: null, error: null },
+    ]);
+    return createClientSale({ agent: AGENT, client: { ...CLIENT } });
+  };
+
+  const saleWithoutLead = (source) => {
+    mockCalls([
+      { data: [], error: null },
+      { data: { id: 'lead-new' }, error: null },
+      { data: { id: 'client-1', ...CLIENT }, error: null },
+      { data: null, error: null },
+    ]);
+    // eslint-disable-next-line camelcase, no-unused-vars
+    const { lead_vendor_id, ...client } = CLIENT;
+    return createClientSale({ agent: AGENT, client: { ...client, ...source } });
+  };
+
+  test.each(['gsq', 'keyley'])('a sale on a %s lead marks the phone sold', async (brand) => {
+    const { status } = await saleOnLead(brand);
+
+    expect(status).toBe(201);
+    expect(mockMarkSoldInGSQ).toHaveBeenCalledWith(CLIENT.phone, null);
+  });
+
+  test("a sale on the agent's own lead leaves gsq alone", async () => {
+    const { status } = await saleOnLead(null);
+
+    expect(status).toBe(201);
+    expect(mockMarkSoldInGSQ).not.toHaveBeenCalled();
+  });
+
+  test('a new sale filed under a house brand marks the phone sold', async () => {
+    const { status } = await saleWithoutLead({ brand: 'gsq' });
+
+    expect(status).toBe(201);
+    expect(mockMarkSoldInGSQ).toHaveBeenCalled();
+  });
+
+  test('a new sale filed under a vendor (e.g. Referral) leaves gsq alone', async () => {
+    const { status } = await saleWithoutLead({ lead_vendor_id: 'referral-vendor' });
+
+    expect(status).toBe(201);
+    expect(mockMarkSoldInGSQ).not.toHaveBeenCalled();
+  });
+
+  test('a sale with no lead and no source is refused before touching gsq', async () => {
+    const { status } = await saleWithoutLead({});
+
+    expect(status).toBe(400);
+    expect(mockMarkSoldInGSQ).not.toHaveBeenCalled();
+  });
+});
+
 describe('createClientSale saleSource', () => {
   test('stores the sale source on the client', async () => {
     const calls = mockCalls([
