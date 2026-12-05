@@ -295,15 +295,29 @@ left join lateral (
     on product.id = p.product_id
   where p.client_id = c.id
 ) policy_rollup on true
--- a person is a SALE once any client exists for them, so a lead-only row is
--- dropped when a client with the same identity_key exists. no phone = no identity, keep it
+-- a lead-only row is dropped once the same person (identity_key) is a SALE,
+-- but only when that sale was on a house lead (leads.brand set), or when the
+-- sale belongs to this lead's own agent. an agent's sale on their own lead
+-- (Referral, Self Generated, other vendors) must not hide a house lead issued
+-- to someone else. no phone = no identity, keep it
 where c.id is not null
   or l.phone is null
   or regexp_replace(l.phone, '[^0-9]', '', 'g') = ''
   or not exists (
     select 1
     from public.clients same_person
+    left join public.leads sold_lead
+      on sold_lead.id = same_person.lead_id
     where same_person.identity_key = l.identity_key
+      and (
+        sold_lead.brand is not null
+        or exists (
+          select 1
+          from public.agent_clients own_sale
+          where own_sale.client_id = same_person.id
+            and own_sale.agent_id = l.agent_id
+        )
+      )
   );
 
 comment on view public.business is
