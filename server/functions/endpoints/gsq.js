@@ -12,6 +12,10 @@ const { SUPER_ADMIN_EMAIL } = require('../integrations/GSQ');
 const { bioProblem, normalizeBio } = require('../shared/bio');
 const { getAgentSendblueKeys } = require('../integrations/sendblue');
 const {
+  normalizeAgentPhone,
+  existingLiveTransferRefs,
+} = require('../shared/agent_phone');
+const {
   SALES_PRODUCTS,
   SALES_CATEGORIES,
   brandOf,
@@ -215,6 +219,20 @@ gsqRouter.get('/', async (req, res) => {
   liveTransfers = liveTransfersSnapshot?.data()?.outstandingLiveTransfers || 0;
   const lastDialedDate = liveTransfersSnapshot?.data()?.lastDialedDate || null;
   const lastBridgedDate = liveTransfersSnapshot?.data()?.lastBridgedDate || null;
+  // deliver on a pool doc is an admin switch; agents only see it.
+  const liveTransfersPaused = liveTransfersSnapshot?.data()?.deliver === false;
+
+  // Keyley's live transfer pool: same doc shape as live_transfers/{email}.
+  const keyleyLiveTransfersSnapshot = await db
+    .collection('keyley_live_transfers')
+    .doc(email)
+    .get();
+  const keyleyLiveTransfersData = keyleyLiveTransfersSnapshot?.data();
+  const keyleyLiveTransfers =
+    keyleyLiveTransfersData?.outstandingLiveTransfers || 0;
+  const keyleyLastBridgedDate =
+    keyleyLiveTransfersData?.lastBridgedDate || null;
+  const keyleyLiveTransfersPaused = keyleyLiveTransfersData?.deliver === false;
 
   const instantFormsSnapshot = await db
     .collection('instant_forms')
@@ -237,6 +255,10 @@ gsqRouter.get('/', async (req, res) => {
     liveTransfers,
     lastDialedDate,
     lastBridgedDate,
+    liveTransfersPaused,
+    keyleyLiveTransfers,
+    keyleyLastBridgedDate,
+    keyleyLiveTransfersPaused,
     instantForms,
     instantFormsLastIssuedDate,
     keyleyLeads,
@@ -342,6 +364,7 @@ gsqRouter.patch('/', async (req, res) => {
       imageUrl,
       image,
       specialties,
+      phone,
     },
   } = req.body;
 
@@ -367,6 +390,12 @@ gsqRouter.patch('/', async (req, res) => {
   const snapshot = await ref.get();
   if (!snapshot.exists) {
     return res.status(404).send({ message: 'Agent not found' });
+  }
+
+  const normalizedPhone =
+    phone === undefined ? undefined : normalizeAgentPhone(phone);
+  if (normalizedPhone === null) {
+    return res.status(400).send({ message: 'Enter a 10-digit US phone number' });
   }
 
   const integrationUpdates = [
@@ -533,7 +562,19 @@ gsqRouter.patch('/', async (req, res) => {
     }
   }
 
-  await ref.update(updateObject);
+  if (normalizedPhone === undefined) {
+    await ref.update(updateObject);
+  } else {
+    // One batch so the agent doc and the pools that dial it can't disagree.
+    const poolRefs = await existingLiveTransferRefs(db, email);
+    const batch = db.batch();
+    batch.update(ref, { ...updateObject, phone: normalizedPhone });
+    poolRefs.forEach((poolRef) =>
+      batch.update(poolRef, { phone: normalizedPhone }),
+    );
+    await batch.commit();
+  }
+
   res.status(200).send({
     message: 'Agent account updated successfully',
     slug: updateObject.slug,
