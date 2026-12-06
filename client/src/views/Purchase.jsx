@@ -52,6 +52,7 @@ const ICONS = {
   instant: FileText,
   transfer: PhoneCall,
   keyley: House,
+  keyley_transfer: PhoneCall,
   aged: StackIcon,
   banked: Archive,
   line: ChatCircle,

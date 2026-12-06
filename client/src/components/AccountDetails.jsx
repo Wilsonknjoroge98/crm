@@ -235,7 +235,6 @@ const AccountDetails = ({ data, defaultTab }) => {
     ({ key, field }) => (crmOverrides[key] ?? data?.[field]) === true,
   ).map(({ label }) => label);
 
-  const isInstantActive = states.length > 0 && connectedCrmLabels.length > 0;
 
   // Keyley delivers to the same CRMs, except Ringy, which is connected per
   // brand: GSQ's ringyEnabled doesn't count, only keyleyRingyEnabled (gsq
@@ -246,7 +245,6 @@ const AccountDetails = ({ data, defaultTab }) => {
       : (crmOverrides[key] ?? data?.[field]) === true,
   ).map(({ label }) => label);
 
-  const isKeyleyActive = states.length > 0 && keyleyCrmLabels.length > 0;
 
   if (!data) {
     return (
@@ -442,8 +440,8 @@ const AccountDetails = ({ data, defaultTab }) => {
           data={data}
           email={agent?.email}
           states={states}
-          isInstantActive={isInstantActive}
-          isKeyleyActive={isKeyleyActive}
+          hasCrm={connectedCrmLabels.length > 0}
+          hasKeyleyCrm={keyleyCrmLabels.length > 0}
           deliver={Boolean(deliver)}
           isDeliverPending={isPending}
           onToggleDeliver={(newValue) => {

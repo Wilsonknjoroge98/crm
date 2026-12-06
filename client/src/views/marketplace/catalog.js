@@ -1,5 +1,5 @@
-// Root-page catalog only. Existing checkout destinations and prices are
-// unchanged. Keyley is an explicit unavailable product, not a date-based unlock.
+// Root-page catalog only. A product with available: false (or no href) shows
+// its card without a checkout link.
 export const LEAD_PRODUCTS = [
   {
     id: 'website',
@@ -50,7 +50,7 @@ export const LEAD_PRODUCTS = [
     id: 'keyley',
     brand: 'Keyley',
     title: 'Mortgage Protection Leads',
-    price: null,
+    price: 39,
     unit: 'lead',
     description: 'Mortgage protection inquiries. Pay per lead.',
     listTitle: 'Keyley',
@@ -58,12 +58,24 @@ export const LEAD_PRODUCTS = [
     // Same terms as the GSQ rows. gsq stripePurchase credits Keyley's product
     // (prod_Vk8pHaXyH4XOXw) to keyley/{email}.outstandingLeads.
     terms: 'Prepaid, exclusive, delivered in real time.',
-    cta: 'Available Dec 7',
-    available: false,
-    availabilityText: 'Monday, December 7',
-    // Intentionally no checkout target. Enabling requires the approved PPL
-    // price, Stripe destination and Keyley-specific fulfillment to be ready.
-    href: null,
+    cta: 'Order Keyley Leads',
+    href: 'https://buy.stripe.com/bJe4gzbSAfQz9gK0TX6Ri0D',
+  },
+  {
+    id: 'keyley_transfer',
+    brand: 'Keyley',
+    title: 'Keyley Live Transfers',
+    price: 60,
+    unit: 'transfer',
+    description:
+      'Inbound calls, paid in advance. A transfer is used only when the connected call lasts longer than 90 seconds.',
+    // gsq stripePurchase credits prod_VlDqGIj5waCds4 to
+    // keyley_live_transfers/{email}; telnyxCallControl applies the same
+    // 90-second rule to Keyley calls as to GSQ's.
+    subtitle: 'Live inbound calls from Keyley.com',
+    terms: 'Prepaid, exclusive, only calls over 90 seconds count.',
+    cta: 'Order Keyley Live Transfers',
+    href: 'https://buy.stripe.com/00w14n5uc8o7akOfOR6Ri0E',
   },
 ];
 

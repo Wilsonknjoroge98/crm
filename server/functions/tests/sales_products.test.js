@@ -18,6 +18,13 @@ describe('Sales Analytics product matching', () => {
     expect(matchCategory(order).key).toBe('keyley_lead');
   });
 
+  test('a Keyley live transfer is its own product, not GSQ Live Transfers', () => {
+    const order = { brand: 'keyley', leadType: 'live_transfer', isVerifiedOnly: false };
+    expect(matchProduct(order).key).toBe('keyley_live_transfer');
+    expect(matchCategory(order).key).toBe('keyley_live_transfer');
+    expect(matchProduct({ leadType: 'live_transfer' }).key).toBe('live_transfer');
+  });
+
   test('an order with no brand is GSQ', () => {
     const order = { leadType: 'fresh_lead', isVerifiedOnly: true };
     expect(matchProduct(order).key).toBe('fresh_verified');

@@ -22,7 +22,8 @@ const formatCouponTitle = (coupon) => {
 // [offer type, qualifier] per Stripe product ID, used to derive a short,
 // single-line description instead of relying on the free-text coupon name.
 // Offer types are for display: mostly the stripe_orders leadType, plus
-// aged_lead_91_180 and keyley_lead (a Keyley fresh_lead) to label them apart.
+// aged_lead_91_180, keyley_lead (a Keyley fresh_lead) and keyley_live_transfer
+// (a Keyley live_transfer) to label them apart.
 // The ids are gsq's (functions/utils/leadPurchase.js PRODUCT_LEAD_TYPES).
 // qualifier is null when the product isn't split into verified/unverified
 // variants (e.g. flagship fresh lead is a mixed pool, not "unverified").
@@ -38,6 +39,7 @@ const PRODUCT_LEAD_TYPES = {
   prod_V7V2C48Cyk47vv: ['aged_lead_91_180', 'Unverified'], // 91-180 Day Aged LEAD - UNVERIFIED
   prod_VC1iDcZ6isnsD2: ['instant_form_lead', 'Verified'], // INSTANT FORM LEAD
   prod_Vk8pHaXyH4XOXw: ['keyley_lead', null], // KEYLEY LEAD (all verified)
+  prod_VlDqGIj5waCds4: ['keyley_live_transfer', null], // KEYLEY LIVE TRANSFER
 };
 
 const LEAD_TYPE_LABELS = {
@@ -48,6 +50,7 @@ const LEAD_TYPE_LABELS = {
   aged_lead_91_180: '91-180 Day Aged Leads',
   instant_form_lead: 'Instant Form Leads',
   keyley_lead: 'Keyley Leads',
+  keyley_live_transfer: 'Keyley Live Transfers',
 };
 
 // Badge/category shown on the offer card — grouped separately from
@@ -62,6 +65,7 @@ const LEAD_TYPE_BADGES = {
   aged_lead_91_180: 'Aged Leads Discount',
   instant_form_lead: 'Fresh Leads Discount',
   keyley_lead: 'Keyley Leads Discount',
+  keyley_live_transfer: 'Keyley Live Transfer Discount',
 };
 
 // Storefront per lead type. fresh_lead splits by qualifier (Mixed vs
@@ -78,6 +82,8 @@ const LEAD_TYPE_URLS = {
   aged_lead: '/purchase-leads/aged/store?tier=second', // 31-90 days
   aged_lead_91_180: '/purchase-leads/aged/store?tier=third', // 91+ days
   instant_form_lead: 'https://buy.stripe.com/3cIdR92i033NboS4696Ri0A',
+  keyley_lead: 'https://buy.stripe.com/bJe4gzbSAfQz9gK0TX6Ri0D',
+  keyley_live_transfer: 'https://buy.stripe.com/00w14n5uc8o7akOfOR6Ri0E',
 };
 
 const describeProduct = (productId) => {

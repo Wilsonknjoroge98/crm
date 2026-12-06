@@ -52,6 +52,16 @@ const SALES_PRODUCTS = [
     verifiedOnly: true,
     baseUnitPrice: 39,
   },
+  // gsq PRODUCT_LEAD_TYPES prod_VlDqGIj5waCds4: a live_transfer with brand
+  // keyley, credited to keyley_live_transfers/{email}.
+  {
+    key: 'keyley_live_transfer',
+    name: 'Keyley Live Transfers',
+    brand: 'keyley',
+    leadType: 'live_transfer',
+    verifiedOnly: null,
+    baseUnitPrice: 60,
+  },
   {
     key: 'banked_verified',
     name: 'Banked Leads / Verified',
@@ -167,6 +177,12 @@ const SALES_CATEGORIES = [
     name: 'Keyley Leads',
     brand: 'keyley',
     leadType: 'fresh_lead',
+  },
+  {
+    key: 'keyley_live_transfer',
+    name: 'Keyley Live Transfers',
+    brand: 'keyley',
+    leadType: 'live_transfer',
   },
   { key: 'sendblue_line', name: 'SendBlue Line', leadType: 'sendblue_line' },
   { key: 'sendblue_bot', name: 'SendBlue Bot', leadType: 'sendblue_bot' },

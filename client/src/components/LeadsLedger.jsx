@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   Box,
   Button,
-  Chip,
+  Paper,
   Stack,
   TextField,
   Tooltip,
@@ -17,78 +17,64 @@ import {
   SNACKBAR_SUCCESS_OPTIONS,
   SNACKBAR_ERROR_OPTIONS,
 } from '../utils/constants';
+import {
+  MONO,
+  BORDER,
+  DIVIDER,
+  INK,
+  HEADER_SHADE,
+  labelSx,
+  StatusChip,
+} from '../views/marketplace/ui';
+import { LEAD_PRODUCTS, purchaseHref } from '../views/marketplace/catalog';
 
-const SERIF = '"Libre Baskerville", serif';
-const SANS = '"Inter", sans-serif';
-const MONO = '"JetBrains Mono", monospace';
-const RULE = '#EEECE9';
+// Built like the marketplace's tier tables (Store.jsx GroupCard): one
+// outlined card per source, a shaded header row, rules that run the full
+// width of a row.
 
-// Every number on this tab is set in JetBrains Mono.
+// Green only for a product that has leads and is delivering them; amber
+// for one that would deliver but is held up; grey for one with nothing
+// left to deliver.
+const STATUS = {
+  active: { label: 'Active', tone: 'success' },
+  paused: { label: 'Paused', tone: 'warning' },
+  setup: { label: 'Needs setup', tone: 'warning' },
+  empty: { label: 'Empty', tone: 'neutral' },
+};
+
+const statusOf = ({ needsSetup, paused, balance }) => {
+  if (needsSetup) return 'setup';
+  if (paused) return 'paused';
+  return balance > 0 ? 'active' : 'empty';
+};
+
+// Fixed tracks after the first, so the GSQ and Keyley cards line up with
+// each other, not just within themselves.
+const COLUMNS = {
+  display: 'grid',
+  gridTemplateColumns: {
+    xs: 'minmax(0, 1fr) 48px 104px',
+    sm: 'minmax(0, 1fr) 112px 64px 136px 104px',
+  },
+  columnGap: { xs: 2, sm: 3 },
+  alignItems: 'center',
+  px: { xs: 2, sm: 3 },
+};
+const WIDE_ONLY = { display: { xs: 'none', sm: 'block' } };
+const CARD_SX = { borderRadius: 2, borderColor: BORDER, overflow: 'hidden' };
+
 const Num = ({ children, sx }) => (
   <Box component='span' sx={{ fontFamily: MONO, ...sx }}>
     {children}
   </Box>
 );
 
-const STATUS = {
-  active: {
-    label: 'Active',
-    bgcolor: 'success.light',
-    color: 'success.main',
-    border: 'rgba(63, 111, 91, 0.2)',
-  },
-  paused: {
-    label: 'Paused',
-    bgcolor: '#F3F2F0',
-    color: 'text.secondary',
-    border: '#E5E7EB',
-  },
-  setup: {
-    label: 'Needs setup',
-    bgcolor: 'warning.light',
-    color: 'warning.main',
-    border: 'rgba(183, 129, 3, 0.25)',
-  },
-};
-
-const StatusPill = ({ status }) => {
-  const { label, bgcolor, color, border } = STATUS[status];
-  return (
-    <Chip
-      label={label}
-      size='small'
-      sx={{
-        height: 20,
-        borderRadius: 10,
-        fontFamily: SANS,
-        fontSize: '0.65rem',
-        fontWeight: 700,
-        letterSpacing: '0.04em',
-        textTransform: 'uppercase',
-        bgcolor,
-        color,
-        border: `1px solid ${border}`,
-        '& .MuiChip-label': { px: 1 },
-      }}
-    />
-  );
-};
-
-const LABEL_SX = {
-  fontFamily: SANS,
-  fontSize: '0.675rem',
-  fontWeight: 700,
-  letterSpacing: '0.08em',
-  textTransform: 'uppercase',
-  color: 'text.secondary',
-};
-
-// "Dec 4 · 3:12 PM" this year, "Dec 4, 2025" before it. The full
-// timestamp, with the viewer's timezone, is in the tooltip.
+// "Dec 4, 3:12 PM" this year, "Dec 4, 2025" before it. The tooltip has the
+// full timestamp in the viewer's timezone.
 const shortTimestamp = (seconds) => {
   const date = dayjs.unix(seconds);
   return date.year() === dayjs().year()
-    ? date.format('MMM D · h:mm A')
+    ? date.format('MMM D, h:mm A')
     : date.format('MMM D, YYYY');
 };
 
@@ -111,137 +97,158 @@ const formatPhone = (phone) => {
     : phone || '';
 };
 
-// The whole table is ONE grid, so every row shares the same column
-// tracks; a row's cells sit in it through display: contents. Per-row grids
-// drifted whenever one row held a button and another didn't.
-const TABLE_COLUMNS = {
-  xs: 'minmax(0, 1fr) auto auto',
-  sm: 'minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.6fr) minmax(0, 1.2fr) 88px',
-};
-const WIDE_ONLY = { display: { xs: 'none', sm: 'block' } };
-const CELL = { py: 1.75, borderTop: `1px solid ${RULE}`, minWidth: 0 };
-
-const ActionButton = ({ children, primary, ...props }) => (
+// Same as the marketplace's secondary buttons (Cart's Continue Shopping);
+// `primary` is the dark fill for the step that gets delivery moving again.
+const ActionButton = ({ primary, sx, ...props }) => (
   <Button
     size='small'
     variant={primary ? 'contained' : 'outlined'}
+    color='primary'
     disableElevation
     {...props}
     sx={{
-      minWidth: 0,
-      px: 1.5,
-      fontFamily: SANS,
-      fontWeight: 600,
-      textTransform: 'none',
-      borderRadius: 1.5,
-      ...(primary
-        ? {
-            bgcolor: 'text.primary',
-            color: '#fff',
-            '&:hover': { bgcolor: '#000' },
-          }
-        : {
-            color: 'text.primary',
-            borderColor: '#D6D3D1',
-            '&:hover': { borderColor: 'text.primary', bgcolor: 'transparent' },
-          }),
+      width: '100%',
+      whiteSpace: 'nowrap',
+      ...(!primary && { borderColor: BORDER }),
+      ...sx,
     }}
-  >
-    {children}
-  </Button>
+  />
 );
 
-// Amounts right-align so digits stack by place value; dates left-align so
-// "Dec 4" and "Nov 28" start on the same edge.
-const LedgerRow = ({ name, detail, status, balance, lastSeconds, action }) => (
-  <Box sx={{ display: 'contents' }}>
-    <Box sx={CELL}>
-      <Stack direction='row' spacing={1} alignItems='center'>
-        <Typography sx={{ fontFamily: SANS, fontWeight: 600, fontSize: 14 }}>
-          {name}
-        </Typography>
-        <Box sx={{ display: { xs: 'inline-flex', sm: 'none' } }}>
-          <StatusPill status={status} />
-        </Box>
-      </Stack>
-      <Typography
-        component='div'
-        sx={{
-          fontFamily: SANS,
-          fontSize: 12,
-          mt: 0.25,
-          color: status === 'setup' ? 'warning.main' : 'text.secondary',
-        }}
-      >
-        {detail}
-      </Typography>
-    </Box>
-    <Box sx={{ ...CELL, ...WIDE_ONLY }}>
-      <StatusPill status={status} />
-    </Box>
-    <Box sx={{ ...CELL, textAlign: 'right' }}>
-      <Num sx={{ fontWeight: 700, fontSize: 14 }}>{balance}</Num>
-    </Box>
-    <Box sx={{ ...CELL, ...WIDE_ONLY }}>
-      {lastSeconds ? (
-        <Tooltip title={fullTimestamp(lastSeconds)}>
-          <Box
-            component='span'
-            sx={{ fontFamily: MONO, fontSize: 12, color: 'text.secondary' }}
-          >
-            {shortTimestamp(lastSeconds)}
-          </Box>
-        </Tooltip>
-      ) : (
-        <Num sx={{ fontSize: 12, color: 'text.disabled' }}>—</Num>
-      )}
-    </Box>
-    <Box sx={{ ...CELL, textAlign: 'right' }}>{action}</Box>
-  </Box>
-);
-
-const SourceHeading = ({ children }) => (
+// What the action column says when there's nothing for the agent to do.
+const ActionNote = ({ children }) => (
   <Typography
-    component='h3'
     sx={{
-      gridColumn: '1 / -1',
-      fontFamily: SERIF,
-      fontWeight: 700,
-      fontSize: 15,
-      pt: 2.25,
-      pb: 1,
-      mt: 1.5,
-      borderTop: '1px solid',
-      borderColor: 'text.primary',
+      fontSize: '0.75rem',
+      color: 'text.secondary',
+      textAlign: 'center',
+      lineHeight: 1.3,
     }}
   >
     {children}
   </Typography>
 );
 
-const TextAction = (props) => (
-  <Button
-    size='small'
-    {...props}
+const productById = (id) => LEAD_PRODUCTS.find((product) => product.id === id);
+
+const SourceCard = ({ title, rows }) => (
+  <Paper
+    variant='outlined'
     sx={{
-      fontFamily: SANS,
-      fontWeight: 600,
-      textTransform: 'none',
-      color: 'text.primary',
-      textDecoration: 'underline',
-      textUnderlineOffset: 3,
-      minWidth: 0,
-      '&:hover': { textDecoration: 'underline', bgcolor: 'transparent' },
+      ...CARD_SX,
+      borderTop: '3px solid',
+      borderTopColor: 'secondary.main',
     }}
-  />
+  >
+    <Typography
+      component='h3'
+      sx={{
+        ...labelSx,
+        fontSize: '0.8rem',
+        color: INK,
+        px: { xs: 2, sm: 3 },
+        py: 2,
+      }}
+    >
+      {title}
+    </Typography>
+
+    <Box
+      sx={{
+        ...COLUMNS,
+        py: 1.25,
+        bgcolor: HEADER_SHADE,
+        borderTop: `1px solid ${DIVIDER}`,
+        borderBottom: `1px solid ${DIVIDER}`,
+      }}
+    >
+      <Typography sx={labelSx}>Product</Typography>
+      <Typography sx={{ ...labelSx, ...WIDE_ONLY }}>Status</Typography>
+      <Typography sx={labelSx}>Balance</Typography>
+      <Typography sx={{ ...labelSx, ...WIDE_ONLY }}>Last delivered</Typography>
+      <span />
+    </Box>
+
+    {rows.map((row, i) => {
+      // Empty rows step back to secondary text so funded ones stand out;
+      // colour rather than opacity, so the text keeps its contrast.
+      const muted = row.status === 'empty';
+      return (
+        <Box
+          key={row.name}
+          sx={{
+            ...COLUMNS,
+            py: 2,
+            ...(i > 0 && { borderTop: `1px solid ${DIVIDER}` }),
+          }}
+        >
+          <Box sx={{ minWidth: 0 }}>
+            <Typography
+              sx={{
+                fontWeight: 600,
+                color: muted ? 'text.secondary' : 'text.primary',
+              }}
+            >
+              {row.name}
+            </Typography>
+            <Typography
+              component='div'
+              sx={{
+                fontSize: '0.8125rem',
+                color:
+                  row.status === 'setup' ? 'warning.main' : 'text.secondary',
+              }}
+            >
+              {row.detail}
+            </Typography>
+          </Box>
+          <Box sx={WIDE_ONLY}>
+            <StatusChip
+              label={STATUS[row.status].label}
+              tone={STATUS[row.status].tone}
+            />
+          </Box>
+          <Num
+            sx={{
+              fontWeight: muted ? 500 : 700,
+              color: muted ? 'text.secondary' : 'text.primary',
+            }}
+          >
+            {row.balance}
+          </Num>
+          <Box sx={WIDE_ONLY}>
+            {row.lastSeconds ? (
+              <Tooltip title={fullTimestamp(row.lastSeconds)}>
+                <Box
+                  component='span'
+                  sx={{
+                    fontFamily: MONO,
+                    fontSize: '0.8125rem',
+                    color: 'text.secondary',
+                  }}
+                >
+                  {shortTimestamp(row.lastSeconds)}
+                </Box>
+              </Tooltip>
+            ) : (
+              <Num sx={{ fontSize: '0.8125rem', color: 'text.disabled' }}>
+                —
+              </Num>
+            )}
+          </Box>
+          <Box>{row.action}</Box>
+        </Box>
+      );
+    })}
+  </Paper>
 );
 
 const LeadsLedger = ({
   data,
   email,
   states,
-  isInstantActive,
-  isKeyleyActive,
+  hasCrm,
+  hasKeyleyCrm,
   deliver,
   onToggleDeliver,
   isDeliverPending,
@@ -273,48 +280,156 @@ const LeadsLedger = ({
       );
     },
   });
+  const submitPhone = () => {
+    if (phoneDraft.trim()) {
+      savePhone({ data: { email, phone: phoneDraft.trim() } });
+    }
+  };
+
+  // Straight to that product's Stripe checkout, the same link the
+  // Marketplace uses; the Marketplace itself for a product without one.
+  const purchaseAction = (product) => {
+    const href = product && purchaseHref(product, email);
+    return href ? (
+      <Button
+        size='small'
+        href={href}
+        target='_blank'
+        rel='noopener noreferrer'
+        sx={{ width: '100%' }}
+      >
+        Purchase
+      </Button>
+    ) : (
+      <Button
+        size='small'
+        onClick={() => navigate('/purchase-leads')}
+        sx={{ width: '100%' }}
+      >
+        Purchase
+      </Button>
+    );
+  };
+
+  // One action per row, in this order: the blocking setup step, the
+  // agent's own pause (GSQ Web only), a pause only admins can lift, a
+  // top-up when it's empty, otherwise nothing to do.
+  const buildRow = ({
+    name,
+    detail,
+    balance,
+    lastSeconds,
+    productId,
+    needsSetup,
+    setupAction,
+    agentPaused,
+    pausable,
+    adminPaused,
+  }) => {
+    const paused = agentPaused || adminPaused;
+    let action;
+    if (needsSetup) action = setupAction;
+    else if (pausable && agentPaused) {
+      action = (
+        <ActionButton
+          primary
+          disabled={isDeliverPending}
+          onClick={() => onToggleDeliver(true)}
+        >
+          Resume
+        </ActionButton>
+      );
+    } else if (adminPaused) action = <ActionNote>Paused by admin</ActionNote>;
+    else if (balance === 0) action = purchaseAction(productById(productId));
+    else if (pausable) {
+      action = (
+        <ActionButton
+          disabled={isDeliverPending}
+          onClick={() => onToggleDeliver(false)}
+        >
+          Pause
+        </ActionButton>
+      );
+    } else action = <ActionNote>Automatic</ActionNote>;
+
+    return {
+      name,
+      detail,
+      balance,
+      lastSeconds,
+      action,
+      status: statusOf({ needsSetup, paused, balance }),
+    };
+  };
 
   // Instant Form and Keyley Web start on their own once states and a CRM
-  // are set, so their only action is the missing step.
-  const setUpDelivery = () =>
-    states.length === 0 ? onEditStates() : onManageCrms();
-  const setUpAction = (
-    <ActionButton primary onClick={setUpDelivery}>
+  // are set. The detail names exactly what's missing; Set up opens the
+  // first missing step (states, then CRMs).
+  const hasStates = states.length > 0;
+  const crmSetupDetail = ({ crmConnected, ringyNote }) => {
+    if (crmConnected && hasStates) return 'Delivers automatically';
+    if (!crmConnected && !hasStates)
+      return 'Select your states and connect a CRM';
+    if (!hasStates) return 'Select your licensed states';
+    return ringyNote
+      ? 'Connect a CRM. Ringy needs its own Keyley connection.'
+      : 'Connect a CRM';
+  };
+  const deliverySetup = (
+    <ActionButton
+      primary
+      onClick={() => (states.length === 0 ? onEditStates() : onManageCrms())}
+    >
+      Set up
+    </ActionButton>
+  );
+  const phoneSetup = (
+    <ActionButton primary onClick={startPhoneEdit}>
       Set up
     </ActionButton>
   );
 
-  // A live transfer pool's deliver flag is admin-only: agents see the
-  // pause but can't lift it.
-  const liveTransferRow = ({ paused, balance, lastSeconds }) => ({
-    name: 'Live Transfer',
-    status: paused ? 'paused' : phone ? 'active' : 'setup',
-    detail: paused ? (
-      'Paused by our team'
-    ) : phone ? (
-      <>
-        Rings <Num>{formatPhone(phone)}</Num>
-      </>
-    ) : (
-      'Add a phone number to receive calls'
-    ),
-    balance,
-    lastSeconds,
-    action:
-      !paused && !phone ? (
-        <ActionButton primary onClick={startPhoneEdit}>
+  // A live transfer pool's deliver flag is admin-only. "Last delivered" is
+  // lastBridgedDate: the last call the agent accepted, whether or not it ran
+  // past the 90 seconds that use up a transfer.
+  // The dialer only rings agents licensed in the caller's state
+  // (isLicensedForCaller in gsq). An empty list matches no one; a missing
+  // one, on older docs, matches everyone, so only empty counts as unset.
+  const transferStatesMissing =
+    Array.isArray(data?.states) && data.states.length === 0;
+  const liveTransferDetail = () => {
+    if (!phone && transferStatesMissing) {
+      return 'Add a phone number and select your states';
+    }
+    if (!phone) return 'Add a phone number to receive calls';
+    if (transferStatesMissing) return 'Select your licensed states';
+    return 'Rings your phone';
+  };
+  const liveTransferRow = ({ productId, adminPaused, balance, lastSeconds }) =>
+    buildRow({
+      name: 'Live Transfer',
+      detail: liveTransferDetail(),
+      balance,
+      lastSeconds,
+      productId,
+      needsSetup: !phone || transferStatesMissing,
+      // The phone first: it's edited right here; states open their dialog.
+      setupAction: phone ? (
+        <ActionButton primary onClick={onEditStates}>
           Set up
         </ActionButton>
-      ) : null,
-  });
+      ) : (
+        phoneSetup
+      ),
+      adminPaused,
+    });
 
   const sources = [
     {
-      name: 'GSQ',
+      title: 'GSQ',
       rows: [
-        {
+        buildRow({
           name: 'Web',
-          status: deliver ? 'active' : 'paused',
           detail: (
             <>
               <Num>{data?.verified ?? 0}</Num> verified ·{' '}
@@ -323,49 +438,47 @@ const LeadsLedger = ({
           ),
           balance: data?.outstandingLeads ?? 0,
           lastSeconds: data?.lastIssuedDate?._seconds,
-          action: (
-            <ActionButton
-              disabled={isDeliverPending}
-              onClick={() => onToggleDeliver(!deliver)}
-            >
-              {deliver ? 'Pause' : 'Resume'}
-            </ActionButton>
-          ),
-        },
-        {
+          productId: 'website',
+          pausable: true,
+          agentPaused: !deliver,
+        }),
+        buildRow({
           name: 'Instant Form',
-          status: isInstantActive ? 'active' : 'setup',
-          detail: isInstantActive
-            ? 'Delivers automatically'
-            : 'Waiting on states and a CRM',
+          detail: crmSetupDetail({ crmConnected: hasCrm }),
           balance: data?.instantForms ?? 0,
           lastSeconds: data?.instantFormsLastIssuedDate?._seconds,
-          action: isInstantActive ? null : setUpAction,
-        },
+          productId: 'instant',
+          needsSetup: !(hasStates && hasCrm),
+          setupAction: deliverySetup,
+        }),
         liveTransferRow({
-          paused: data?.liveTransfersPaused,
+          productId: 'transfer',
+          adminPaused: data?.liveTransfersPaused,
           balance: data?.liveTransfers ?? 0,
           lastSeconds: data?.lastBridgedDate?._seconds,
         }),
       ],
     },
     {
-      name: 'Keyley',
+      title: 'Keyley',
       rows: [
-        {
+        buildRow({
           name: 'Web',
-          status: isKeyleyActive ? 'active' : 'setup',
-          detail: isKeyleyActive
-            ? 'Delivers automatically'
-            : states.length === 0
-              ? 'Waiting on licensed states'
-              : 'Waiting on a CRM. Ringy needs its own Keyley connection.',
+          // The Ringy note only helps an agent who has Ringy on for GSQ:
+          // Keyley needs its own Ringy connection (keyleyRingyEnabled).
+          detail: crmSetupDetail({
+            crmConnected: hasKeyleyCrm,
+            ringyNote: data?.ringyEnabled === true,
+          }),
           balance: data?.keyleyLeads ?? 0,
           lastSeconds: data?.keyleyLastIssuedDate?._seconds,
-          action: isKeyleyActive ? null : setUpAction,
-        },
+          productId: 'keyley',
+          needsSetup: !(hasStates && hasKeyleyCrm),
+          setupAction: deliverySetup,
+        }),
         liveTransferRow({
-          paused: data?.keyleyLiveTransfersPaused,
+          productId: 'keyley_transfer',
+          adminPaused: data?.keyleyLiveTransfersPaused,
           balance: data?.keyleyLiveTransfers ?? 0,
           lastSeconds: data?.keyleyLastBridgedDate?._seconds,
         }),
@@ -377,161 +490,148 @@ const LeadsLedger = ({
     .flatMap(({ rows }) => rows)
     .reduce((sum, row) => sum + row.balance, 0);
 
+  const panelSx = {
+    px: { xs: 2, sm: 3 },
+    py: 2.5,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 2,
+    minWidth: 0,
+  };
+
   return (
-    <Box sx={{ maxWidth: 720 }}>
-      <Stack
-        direction='row'
-        justifyContent='space-between'
-        alignItems='flex-end'
-        spacing={2}
-        sx={{ mb: 3 }}
+    <Stack spacing={2.5} sx={{ maxWidth: 880 }}>
+      {/* Account-level summary: what's left to deliver, and the number
+          live transfers and new-lead texts go to. */}
+      <Paper
+        variant='outlined'
+        sx={{
+          ...CARD_SX,
+          display: 'grid',
+          gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+        }}
       >
-        <Box>
-          <Typography sx={{ ...LABEL_SX, mb: 0.5 }}>Total balance</Typography>
-          <Stack direction='row' spacing={1.25} alignItems='baseline'>
-            <Num
-              sx={{ fontSize: 40, fontWeight: 700, letterSpacing: '-0.02em' }}
-            >
-              {totalBalance}
-            </Num>
-            <Typography
-              sx={{ fontFamily: SANS, fontSize: 14, color: 'text.secondary' }}
-            >
-              {totalBalance === 1 ? 'lead' : 'leads'}
-            </Typography>
-          </Stack>
+        <Box sx={panelSx}>
+          <Box>
+            <Typography sx={{ ...labelSx, mb: 0.5 }}>Total balance</Typography>
+            <Stack direction='row' spacing={1} alignItems='baseline'>
+              <Num sx={{ fontSize: '2rem', fontWeight: 700, lineHeight: 1 }}>
+                {totalBalance}
+              </Num>
+              <Typography color='text.secondary' sx={{ fontSize: '0.875rem' }}>
+                {totalBalance === 1 ? 'lead' : 'leads'}
+              </Typography>
+            </Stack>
+          </Box>
+          <Button
+            variant='contained'
+            onClick={() => navigate('/purchase-leads')}
+            sx={{
+              bgcolor: 'action.main',
+              color: 'action.contrastText',
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+              '&:hover': { bgcolor: '#C49F2B' },
+            }}
+          >
+            Purchase Leads
+          </Button>
         </Box>
-        <Button
-          variant='contained'
-          onClick={() => navigate('/purchase-leads')}
+
+        {/* agents/{email} plus every live transfer pool the agent is in,
+            written together server-side. */}
+        <Box
           sx={{
-            bgcolor: 'action.main',
-            color: 'action.contrastText',
-            fontWeight: 600,
-            '&:hover': { bgcolor: '#C49F2B' },
+            ...panelSx,
+            borderTop: { xs: `1px solid ${BORDER}`, md: 'none' },
+            borderLeft: { md: `1px solid ${BORDER}` },
+            ...(editingPhone && { alignItems: 'flex-start' }),
           }}
         >
-          Purchase Leads
-        </Button>
-      </Stack>
-
-      <Box
-        component='section'
-        aria-label='Lead products'
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: TABLE_COLUMNS,
-          alignItems: 'center',
-          columnGap: 1.5,
-        }}
-      >
-        <Typography sx={{ ...LABEL_SX, pb: 1.25 }}>Product</Typography>
-        <Typography sx={{ ...LABEL_SX, ...WIDE_ONLY, pb: 1.25 }}>
-          Status
-        </Typography>
-        <Typography sx={{ ...LABEL_SX, textAlign: 'right', pb: 1.25 }}>
-          Balance
-        </Typography>
-        <Typography sx={{ ...LABEL_SX, ...WIDE_ONLY, pb: 1.25 }}>
-          Last delivered
-        </Typography>
-        <span />
-        {sources.map((source) => (
-          <Box key={source.name} sx={{ display: 'contents' }}>
-            <SourceHeading>{source.name}</SourceHeading>
-            {source.rows.map((row) => (
-              <LedgerRow key={`${source.name}-${row.name}`} {...row} />
-            ))}
+          <Box sx={{ minWidth: 0, flex: 1 }}>
+            <Typography
+              component='label'
+              htmlFor='agent-phone'
+              sx={{ ...labelSx, mb: 0.5 }}
+            >
+              Phone
+            </Typography>
+            {editingPhone ? (
+              <TextField
+                id='agent-phone'
+                size='small'
+                type='tel'
+                autoFocus
+                fullWidth
+                value={phoneDraft}
+                onChange={(event) => setPhoneDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') submitPhone();
+                  if (event.key === 'Escape') setEditingPhone(false);
+                }}
+                slotProps={{
+                  htmlInput: { style: { fontFamily: MONO } },
+                  formHelperText: { sx: { mx: 0 } },
+                }}
+              />
+            ) : (
+              <>
+                {phone ? (
+                  <Num
+                    sx={{
+                      display: 'block',
+                      fontSize: '1.25rem',
+                      fontWeight: 700,
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    {formatPhone(phone)}
+                  </Num>
+                ) : (
+                  <Typography color='text.secondary' sx={{ lineHeight: 2 }}>
+                    No number on file
+                  </Typography>
+                )}
+                <Typography
+                  color='text.secondary'
+                  sx={{ fontSize: '0.8125rem', mt: 0.5 }}
+                >
+                  Receives live transfers and new-lead texts.
+                </Typography>
+              </>
+            )}
           </Box>
-        ))}
-      </Box>
-
-      {/* The agent's one phone number: agents/{email} plus every live
-          transfer pool they're in, written together server-side. */}
-      <Box
-        sx={{
-          mt: 1.5,
-          pt: 2,
-          borderTop: '1px solid',
-          borderColor: 'text.primary',
-        }}
-      >
-        {editingPhone ? (
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            spacing={1.5}
-            alignItems={{ sm: 'flex-start' }}
-          >
-            <TextField
-              id='agent-phone'
-              label='Phone'
-              size='small'
-              type='tel'
-              autoFocus
-              value={phoneDraft}
-              onChange={(event) => setPhoneDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && phoneDraft.trim()) {
-                  savePhone({ data: { email, phone: phoneDraft.trim() } });
-                }
-                if (event.key === 'Escape') setEditingPhone(false);
-              }}
-              helperText='Updates GSQ and Keyley live transfers and your new-lead texts.'
-              slotProps={{
-                htmlInput: { style: { fontFamily: MONO } },
-                formHelperText: { sx: { mx: 0, fontFamily: SANS } },
-              }}
-              sx={{ flex: 1 }}
-            />
-            <Stack direction='row' spacing={1} sx={{ pt: { sm: 0.5 } }}>
+          {editingPhone ? (
+            <Stack spacing={1} sx={{ width: 88, pt: 3 }}>
+              <ActionButton
+                primary
+                disabled={isPhonePending || !phoneDraft.trim()}
+                onClick={submitPhone}
+              >
+                {isPhonePending ? 'Saving…' : 'Save'}
+              </ActionButton>
               <ActionButton
                 disabled={isPhonePending}
                 onClick={() => setEditingPhone(false)}
               >
                 Cancel
               </ActionButton>
-              <ActionButton
-                primary
-                disabled={isPhonePending || !phoneDraft.trim()}
-                onClick={() =>
-                  savePhone({ data: { email, phone: phoneDraft.trim() } })
-                }
-              >
-                {isPhonePending ? 'Saving…' : 'Save'}
-              </ActionButton>
             </Stack>
-          </Stack>
-        ) : (
-          <Stack direction='row' spacing={2} alignItems='center'>
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Typography sx={{ ...LABEL_SX, mb: 0.5 }}>Phone</Typography>
-              <Typography sx={{ fontFamily: SANS, fontSize: 14 }}>
-                {phone ? (
-                  <Num sx={{ fontWeight: 600 }}>{formatPhone(phone)}</Num>
-                ) : (
-                  <Box component='span' sx={{ color: 'text.secondary' }}>
-                    No number on file
-                  </Box>
-                )}
-              </Typography>
-              <Typography
-                sx={{
-                  fontFamily: SANS,
-                  fontSize: 12,
-                  color: 'text.secondary',
-                  mt: 0.25,
-                }}
-              >
-                Live transfers ring this number. New-lead texts go here too.
-              </Typography>
+          ) : (
+            <Box sx={{ width: 88 }}>
+              <ActionButton onClick={startPhoneEdit}>
+                {phone ? 'Edit' : 'Add'}
+              </ActionButton>
             </Box>
-            <TextAction onClick={startPhoneEdit}>
-              {phone ? 'Edit' : 'Add'}
-            </TextAction>
-          </Stack>
-        )}
-      </Box>
-    </Box>
+          )}
+        </Box>
+      </Paper>
+
+      {sources.map((source) => (
+        <SourceCard key={source.title} {...source} />
+      ))}
+    </Stack>
   );
 };
 
