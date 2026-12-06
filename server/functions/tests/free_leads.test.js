@@ -79,7 +79,7 @@ const ALL_LEDGERS = {
   [`agents/${EMAIL}`]: { outstandingLeads: 0, verified: 0, unverified: 0 },
   [`instant_forms/${EMAIL}`]: { outstandingInstantForms: 0 },
   [`live_transfers/${EMAIL}`]: { outstandingLiveTransfers: 0 },
-  [`keyley/${EMAIL}`]: { outstandingKeyley: 0 },
+  [`keyley/${EMAIL}`]: { outstandingLeads: 0 },
 };
 
 const FREE_LEADS_ID = '0c0c0c0c-0000-4000-8000-000000000003';
@@ -216,7 +216,7 @@ describe('POST /free-leads', () => {
   test.each([
     ['gsq_verified', 'agents', ['verified', 'outstandingLeads']],
     ['gsq_unverified', 'agents', ['unverified', 'outstandingLeads']],
-    ['keyley_verified', 'keyley', ['outstandingKeyley']],
+    ['keyley_verified', 'keyley', ['outstandingLeads']],
     ['gsq_instant_form', 'instant_forms', ['outstandingInstantForms']],
     ['gsq_live_transfer', 'live_transfers', ['outstandingLiveTransfers']],
   ])(

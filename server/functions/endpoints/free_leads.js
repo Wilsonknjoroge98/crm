@@ -36,8 +36,8 @@ const LEAD_TYPES = {
   // functions/keyley/shared.js); every Keyley lead is verified
   keyley_verified: {
     collection: 'keyley',
-    counter: 'outstandingKeyley',
-    fields: ['outstandingKeyley'],
+    counter: 'outstandingLeads',
+    fields: ['outstandingLeads'],
     product: 'Keyley lead',
   },
   gsq_instant_form: {

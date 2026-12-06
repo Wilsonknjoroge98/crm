@@ -1,0 +1,215 @@
+// The products Sales Analytics (endpoints/gsq.js /sales-analytics) reports
+// on, and how a gsq stripe_orders doc is matched to one. stripe_orders docs are
+// written by gsq: stripePurchase (utils/leadPurchase.js), subscription
+// invoices (utils/stripeOrders.js) and the marketplace (marketplace/fulfillment.js).
+//
+// A product is its brand + leadType (+ verifiedOnly, + tier). brand is a
+// house brand (shared/brands.js); a product or order without one is GSQ,
+// since every order before Keyley was. Keyley leads are leadType fresh_lead
+// with brand keyley, not a lead type of their own.
+
+const DEFAULT_BRAND = 'gsq';
+const brandOf = (record) => record.brand || DEFAULT_BRAND;
+
+// Catalog order matches how the products are sold, not alphabetical. Base
+// prices are the list prices; actual unit price per order comes from Stripe.
+const SALES_PRODUCTS = [
+  {
+    key: 'live_transfer',
+    name: 'Live Transfers',
+    leadType: 'live_transfer',
+    verifiedOnly: null,
+    baseUnitPrice: 60,
+  },
+  {
+    key: 'instant_form_lead',
+    name: 'Instant Form Leads',
+    leadType: 'instant_form_lead',
+    verifiedOnly: null,
+    baseUnitPrice: 25,
+  },
+  {
+    key: 'fresh_mixed',
+    name: 'Fresh Leads / Mixed',
+    leadType: 'fresh_lead',
+    verifiedOnly: false,
+    baseUnitPrice: 39,
+  },
+  {
+    key: 'fresh_verified',
+    name: 'Fresh Leads / Verified Only',
+    leadType: 'fresh_lead',
+    verifiedOnly: true,
+    baseUnitPrice: 55,
+  },
+  // Keyley (gsq PRODUCT_LEAD_TYPES prod_Vk8pHaXyH4XOXw): a fresh_lead with
+  // brand keyley. Every Keyley lead is verified.
+  {
+    key: 'keyley_lead',
+    name: 'Keyley Leads',
+    brand: 'keyley',
+    leadType: 'fresh_lead',
+    verifiedOnly: true,
+    baseUnitPrice: 39,
+  },
+  // gsq PRODUCT_LEAD_TYPES prod_VlDqGIj5waCds4: a live_transfer with brand
+  // keyley, credited to keyley_live_transfers/{email}.
+  {
+    key: 'keyley_live_transfer',
+    name: 'Keyley Live Transfers',
+    brand: 'keyley',
+    leadType: 'live_transfer',
+    verifiedOnly: null,
+    baseUnitPrice: 60,
+  },
+  {
+    key: 'banked_verified',
+    name: 'Banked Leads / Verified',
+    leadType: 'banked_lead',
+    verifiedOnly: true,
+    baseUnitPrice: 35,
+  },
+  {
+    key: 'banked_unverified',
+    name: 'Banked Leads / Unverified',
+    leadType: 'banked_lead',
+    verifiedOnly: false,
+    baseUnitPrice: 15,
+  },
+  {
+    key: 'aged_31_90_verified',
+    name: 'Aged Leads / 31-90 Days / Verified',
+    leadType: 'aged_lead',
+    tier: 'second',
+    verifiedOnly: true,
+    baseUnitPrice: 6,
+  },
+  {
+    key: 'aged_31_90_unverified',
+    name: 'Aged Leads / 31-90 Days / Unverified',
+    leadType: 'aged_lead',
+    tier: 'second',
+    verifiedOnly: false,
+    baseUnitPrice: 4,
+  },
+  {
+    key: 'aged_91_180_verified',
+    name: 'Aged Leads / 91-180 Days / Verified',
+    leadType: 'aged_lead',
+    tier: 'third',
+    verifiedOnly: true,
+    baseUnitPrice: 3,
+  },
+  {
+    key: 'aged_91_180_unverified',
+    name: 'Aged Leads / 91-180 Days / Unverified',
+    leadType: 'aged_lead',
+    tier: 'third',
+    verifiedOnly: false,
+    baseUnitPrice: 1.5,
+  },
+  // Marketplace instant-form segments. Instant-form leads are all verified,
+  // so each segment has only a verified product.
+  {
+    key: 'banked_instant_form',
+    name: 'Banked Instant Form Leads',
+    leadType: 'banked_instant_form_lead',
+    verifiedOnly: true,
+    baseUnitPrice: 18,
+  },
+  {
+    key: 'aged_instant_form_31_90',
+    name: 'Aged Instant Form Leads / 31-90 Days',
+    leadType: 'aged_instant_form_lead',
+    tier: 'second',
+    verifiedOnly: true,
+    baseUnitPrice: 3,
+  },
+  {
+    key: 'aged_instant_form_91_180',
+    name: 'Aged Instant Form Leads / 91-180 Days',
+    leadType: 'aged_instant_form_lead',
+    tier: 'third',
+    verifiedOnly: true,
+    baseUnitPrice: 1.5,
+  },
+  // Monthly subscriptions: one doc per paid invoice (new or renewal), so
+  // volume is months billed and baseUnitPrice is the monthly list price.
+  {
+    key: 'sendblue_line',
+    name: 'SendBlue Line',
+    leadType: 'sendblue_line',
+    verifiedOnly: null,
+    baseUnitPrice: 155,
+  },
+  {
+    key: 'sendblue_bot',
+    name: 'SendBlue Bot',
+    leadType: 'sendblue_bot',
+    verifiedOnly: null,
+    baseUnitPrice: 35,
+  },
+];
+
+// Revenue rolled up by brand + lead type, in this order.
+const SALES_CATEGORIES = [
+  { key: 'fresh_lead', name: 'Fresh Web Leads', leadType: 'fresh_lead' },
+  { key: 'banked_lead', name: 'Banked Leads', leadType: 'banked_lead' },
+  { key: 'live_transfer', name: 'Live Transfers', leadType: 'live_transfer' },
+  {
+    key: 'instant_form_lead',
+    name: 'Instant Form Leads',
+    leadType: 'instant_form_lead',
+  },
+  { key: 'aged_lead', name: 'Aged Leads', leadType: 'aged_lead' },
+  {
+    key: 'banked_instant_form_lead',
+    name: 'Banked Instant Form Leads',
+    leadType: 'banked_instant_form_lead',
+  },
+  {
+    key: 'aged_instant_form_lead',
+    name: 'Aged Instant Form Leads',
+    leadType: 'aged_instant_form_lead',
+  },
+  {
+    key: 'keyley_lead',
+    name: 'Keyley Leads',
+    brand: 'keyley',
+    leadType: 'fresh_lead',
+  },
+  {
+    key: 'keyley_live_transfer',
+    name: 'Keyley Live Transfers',
+    brand: 'keyley',
+    leadType: 'live_transfer',
+  },
+  { key: 'sendblue_line', name: 'SendBlue Line', leadType: 'sendblue_line' },
+  { key: 'sendblue_bot', name: 'SendBlue Bot', leadType: 'sendblue_bot' },
+];
+
+const sameBrandAndType = (a, b) =>
+  brandOf(a) === brandOf(b) && a.leadType === b.leadType;
+
+// Orders written before the 91-180 day tier existed have no `tier` field;
+// they're all 31-90 day orders (the only aged product at the time), so a
+// missing tier defaults to 'second' rather than failing to match.
+const matchProduct = (order) =>
+  SALES_PRODUCTS.find(
+    (product) =>
+      sameBrandAndType(product, order) &&
+      (product.verifiedOnly === null ||
+        product.verifiedOnly === Boolean(order.isVerifiedOnly)) &&
+      (product.tier === undefined || product.tier === (order.tier || 'second')),
+  );
+
+const matchCategory = (order) =>
+  SALES_CATEGORIES.find((category) => sameBrandAndType(category, order));
+
+module.exports = {
+  SALES_PRODUCTS,
+  SALES_CATEGORIES,
+  brandOf,
+  matchProduct,
+  matchCategory,
+};

@@ -18,7 +18,6 @@ import {
   Link,
   Card,
 } from '@mui/material';
-import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -41,6 +40,7 @@ import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import AgentCardSettings from './AgentCardSettings';
 import SendblueKeysDialog from './SendblueKeysDialog';
+import LeadsLedger from './LeadsLedger';
 
 const SERIF = '"Libre Baskerville", serif';
 const SANS = '"Inter", sans-serif';
@@ -94,45 +94,6 @@ const CRM_INTEGRATIONS = [
     setupUrl: null,
   },
 ];
-
-// dayjs renders these in the viewer's own browser timezone (no .utc()/.tz()
-// call anywhere), which is what we want, but that's invisible to the agent
-// without a label. Resolves the abbreviation from the specific timestamp
-// being formatted, not from "now", so DST-boundary dates still show the
-// correct abbreviation for that moment (e.g. a January date reads PST even
-// when viewed in July).
-const formatLocalTimestamp = (seconds) => {
-  if (!seconds) return 'N/A';
-  const date = dayjs.unix(seconds).toDate();
-  const tzAbbr = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' })
-    .formatToParts(date)
-    .find((part) => part.type === 'timeZoneName')?.value;
-  const formatted = dayjs(date).format('MMM D, YYYY h:mm A');
-  return tzAbbr ? `${formatted} ${tzAbbr}` : formatted;
-};
-
-const MetricRow = ({ label, value }) => (
-  <Stack
-    direction='row'
-    justifyContent='space-between'
-    alignItems='center'
-    py={1}
-    sx={{ borderBottom: '1px solid #F5F5F4' }}
-  >
-    <Typography
-      variant='body2'
-      sx={{ fontFamily: SANS, color: 'text.secondary' }}
-    >
-      {label}
-    </Typography>
-    <Typography
-      variant='body2'
-      sx={{ fontFamily: MONO, fontWeight: 700, color: 'text.primary' }}
-    >
-      {value}
-    </Typography>
-  </Stack>
-);
 
 const AccountDetails = ({ data, defaultTab }) => {
   const [openStatesDlg, setOpenStatesDlg] = useState(false);
@@ -274,7 +235,16 @@ const AccountDetails = ({ data, defaultTab }) => {
     ({ key, field }) => (crmOverrides[key] ?? data?.[field]) === true,
   ).map(({ label }) => label);
 
-  const isInstantActive = states.length > 0 && connectedCrmLabels.length > 0;
+
+  // Keyley delivers to the same CRMs, except Ringy, which is connected per
+  // brand: GSQ's ringyEnabled doesn't count, only keyleyRingyEnabled (gsq
+  // functions/utils/leadPool.js deliveryCrmFlagsFor).
+  const keyleyCrmLabels = CRM_INTEGRATIONS.filter(({ key, field }) =>
+    key === 'ringy'
+      ? data?.keyleyRingyEnabled === true
+      : (crmOverrides[key] ?? data?.[field]) === true,
+  ).map(({ label }) => label);
+
 
   if (!data) {
     return (
@@ -464,368 +434,23 @@ const AccountDetails = ({ data, defaultTab }) => {
         </Tabs>
       </Box>
 
-      {/* TAB 0: LEADS (Three-Way Split) */}
+      {/* TAB 0: LEADS */}
       {activeTab === 0 && (
-        <Box sx={{ maxWidth: 640 }}>
-          <Stack spacing={3.5}>
-            {/* 1. STANDARD FUNNEL LEADS */}
-            <Box>
-              <Typography
-                variant='caption'
-                sx={{
-                  display: 'block',
-                  fontWeight: 700,
-                  color: 'text.disabled',
-                  fontSize: '0.675rem',
-                  letterSpacing: '0.06em',
-                  textTransform: 'uppercase',
-                  mb: 1,
-                }}
-              >
-                Website Leads
-              </Typography>
-
-              {/* Funnel Flow Switch & Last Issued */}
-              <Stack
-                direction='row'
-                justifyContent='space-between'
-                alignItems='center'
-                sx={{
-                  p: 2,
-                  mb: 1.5,
-                  borderRadius: 2,
-                  bgcolor: '#FBFBFA',
-                  border: `1px solid ${BORDER}`,
-                }}
-              >
-                <Box sx={{ pr: 2 }}>
-                  <Stack direction='row' spacing={1} alignItems='center'>
-                    <Typography
-                      variant='body2'
-                      sx={{ fontWeight: 600, color: 'text.primary' }}
-                    >
-                      Lead Flow
-                    </Typography>
-                    <Chip
-                      label={deliver ? 'Active' : 'Paused'}
-                      size='small'
-                      sx={{
-                        ...STATUS_PILL_BASE,
-                        bgcolor: deliver ? 'success.light' : '#F3F4F6',
-                        color: deliver ? 'success.main' : 'text.secondary',
-                        border: `1px solid ${deliver ? 'rgba(63, 111, 91, 0.2)' : BORDER}`,
-                      }}
-                    />
-                  </Stack>
-                  <Typography
-                    variant='caption'
-                    sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}
-                  >
-                    Pause or resume inbound web funnel delivery at any time.
-                  </Typography>
-                  <Typography
-                    variant='caption'
-                    sx={{
-                      color: 'text.disabled',
-                      display: 'block',
-                      mt: 0.5,
-                      fontFamily: SANS,
-                    }}
-                  >
-                    Last issued:{' '}
-                    <Box
-                      component='span'
-                      sx={{ fontFamily: MONO, color: 'text.secondary' }}
-                    >
-                      {formatLocalTimestamp(data?.lastIssuedDate?._seconds)}
-                    </Box>
-                  </Typography>
-                </Box>
-                <Switch
-                  size='small'
-                  checked={Boolean(deliver)}
-                  disabled={isPending}
-                  onChange={(e) => {
-                    const newValue = e.target.checked;
-                    setDeliver(newValue);
-                    mutate({
-                      data: { deliver: newValue, email: agent?.email },
-                    });
-                  }}
-                  sx={{
-                    '& .MuiSwitch-switchBase.Mui-checked': {
-                      color: 'text.primary',
-                      '& + .MuiSwitch-track': { bgcolor: 'text.primary' },
-                    },
-                  }}
-                />
-              </Stack>
-
-              {/* Aggregate Parent Row */}
-              <Stack
-                direction='row'
-                justifyContent='space-between'
-                alignItems='center'
-                py={1.25}
-                sx={{ borderBottom: `1px solid ${BORDER}` }}
-              >
-                <Typography
-                  variant='body2'
-                  sx={{
-                    fontFamily: SANS,
-                    fontWeight: 700,
-                    color: 'text.primary',
-                  }}
-                >
-                  Outstanding Balance
-                </Typography>
-                <Typography
-                  variant='body2'
-                  sx={{
-                    fontFamily: MONO,
-                    fontWeight: 700,
-                    color: 'text.primary',
-                  }}
-                >
-                  {data?.outstandingLeads ?? 0}
-                </Typography>
-              </Stack>
-
-              {/* Indented Breakdown Children */}
-              <Box sx={{ pl: 2 }}>
-                <Stack
-                  direction='row'
-                  justifyContent='space-between'
-                  alignItems='center'
-                  py={0.75}
-                  sx={{ borderBottom: '1px solid #F5F5F4' }}
-                >
-                  <Typography
-                    variant='caption'
-                    sx={{ fontFamily: SANS, color: 'text.secondary' }}
-                  >
-                    ↳ Verified
-                  </Typography>
-                  <Typography
-                    variant='caption'
-                    sx={{
-                      fontFamily: MONO,
-                      fontWeight: 600,
-                      color: 'text.secondary',
-                    }}
-                  >
-                    {data?.verified ?? 0}
-                  </Typography>
-                </Stack>
-                <Stack
-                  direction='row'
-                  justifyContent='space-between'
-                  alignItems='center'
-                  py={0.75}
-                  sx={{ borderBottom: '1px solid #F5F5F4' }}
-                >
-                  <Typography
-                    variant='caption'
-                    sx={{ fontFamily: SANS, color: 'text.secondary' }}
-                  >
-                    ↳ Unverified
-                  </Typography>
-                  <Typography
-                    variant='caption'
-                    sx={{
-                      fontFamily: MONO,
-                      fontWeight: 600,
-                      color: 'text.secondary',
-                    }}
-                  >
-                    {data?.unverified ?? 0}
-                  </Typography>
-                </Stack>
-              </Box>
-            </Box>
-
-            {/* 2. INSTANT FORM LEADS */}
-            <Box>
-              <Typography
-                variant='caption'
-                sx={{
-                  display: 'block',
-                  fontWeight: 700,
-                  color: 'text.disabled',
-                  fontSize: '0.675rem',
-                  letterSpacing: '0.06em',
-                  textTransform: 'uppercase',
-                  mb: 1,
-                }}
-              >
-                Instant Forms
-              </Typography>
-
-              {/* Automation Status Panel */}
-              <Stack
-                direction='row'
-                justifyContent='space-between'
-                alignItems='center'
-                sx={{
-                  p: 2,
-                  mb: 1.5,
-                  borderRadius: 2,
-                  bgcolor: '#FBFBFA',
-                  border: `1px solid ${BORDER}`,
-                }}
-              >
-                <Box sx={{ pr: 2 }}>
-                  <Stack direction='row' spacing={1} alignItems='center'>
-                    <Typography
-                      variant='body2'
-                      sx={{ fontWeight: 600, color: 'text.primary' }}
-                    >
-                      Delivery Status
-                    </Typography>
-                    <Chip
-                      label={isInstantActive ? 'Active' : 'Pending Setup'}
-                      size='small'
-                      sx={{
-                        ...STATUS_PILL_BASE,
-                        bgcolor: isInstantActive
-                          ? 'success.light'
-                          : 'warning.light',
-                        color: isInstantActive
-                          ? 'success.main'
-                          : 'warning.main',
-                        border: `1px solid ${
-                          isInstantActive
-                            ? 'rgba(63, 111, 91, 0.2)'
-                            : 'rgba(183, 129, 3, 0.25)'
-                        }`,
-                      }}
-                    />
-                  </Stack>
-                  <Typography
-                    variant='caption'
-                    sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}
-                  >
-                    {isInstantActive
-                      ? `Active: routing to ${states.length} state${states.length === 1 ? '' : 's'} via ${connectedCrmLabels.join(', ')}.`
-                      : 'Activates automatically once states are set and at least one CRM is connected.'}
-                  </Typography>
-                  <Typography
-                    variant='caption'
-                    sx={{
-                      color: 'text.disabled',
-                      display: 'block',
-                      mt: 0.5,
-                      fontFamily: SANS,
-                    }}
-                  >
-                    Last issued:{' '}
-                    <Box
-                      component='span'
-                      sx={{ fontFamily: MONO, color: 'text.secondary' }}
-                    >
-                      {formatLocalTimestamp(
-                        data?.instantFormsLastIssuedDate?._seconds,
-                      )}
-                    </Box>
-                  </Typography>
-                </Box>
-              </Stack>
-
-              <MetricRow
-                label='Outstanding Instant Form Leads'
-                value={data?.instantForms ?? 0}
-              />
-            </Box>
-
-            {/* 3. LIVE TRANSFERS */}
-            <Box>
-              <Typography
-                variant='caption'
-                sx={{
-                  display: 'block',
-                  fontWeight: 700,
-                  color: 'text.disabled',
-                  fontSize: '0.675rem',
-                  letterSpacing: '0.06em',
-                  textTransform: 'uppercase',
-                  mb: 1,
-                }}
-              >
-                Live Transfers
-              </Typography>
-
-              {/* Balance leads — it's the only thing agents actually check
-                  this section for. No flow switch or CRM dependency to
-                  explain here, unlike the other two sections. */}
-              <Stack
-                direction='row'
-                justifyContent='space-between'
-                alignItems='center'
-                py={1.25}
-                sx={{ borderBottom: `1px solid ${BORDER}` }}
-              >
-                <Typography
-                  variant='body2'
-                  sx={{
-                    fontFamily: SANS,
-                    fontWeight: 700,
-                    color: 'text.primary',
-                  }}
-                >
-                  Outstanding Balance
-                </Typography>
-                <Typography
-                  variant='body2'
-                  sx={{
-                    fontFamily: MONO,
-                    fontWeight: 700,
-                    color: 'text.primary',
-                  }}
-                >
-                  {data?.liveTransfers ?? 0}
-                </Typography>
-              </Stack>
-
-              <Typography
-                variant='caption'
-                sx={{ color: 'text.secondary', display: 'block', mt: 1 }}
-              >
-                Inbound calls transfer live to your primary line whenever your
-                balance is above zero.
-              </Typography>
-
-              {/* Diagnostics only — kept small and below the fold on
-                  purpose. Useful for "is my line actually working" support
-                  questions, not something agents need to check routinely. */}
-              <Stack direction='row' spacing={2} sx={{ mt: 0.75 }}>
-                <Typography
-                  variant='caption'
-                  sx={{ color: 'text.disabled', fontFamily: SANS }}
-                >
-                  Last dialed:{' '}
-                  <Box
-                    component='span'
-                    sx={{ fontFamily: MONO, color: 'text.secondary' }}
-                  >
-                    {formatLocalTimestamp(data?.lastDialedDate?._seconds)}
-                  </Box>
-                </Typography>
-                <Typography
-                  variant='caption'
-                  sx={{ color: 'text.disabled', fontFamily: SANS }}
-                >
-                  Last bridged:{' '}
-                  <Box
-                    component='span'
-                    sx={{ fontFamily: MONO, color: 'text.secondary' }}
-                  >
-                    {formatLocalTimestamp(data?.lastBridgedDate?._seconds)}
-                  </Box>
-                </Typography>
-              </Stack>
-            </Box>
-          </Stack>
-        </Box>
+        <LeadsLedger
+          data={data}
+          email={agent?.email}
+          states={states}
+          hasCrm={connectedCrmLabels.length > 0}
+          hasKeyleyCrm={keyleyCrmLabels.length > 0}
+          deliver={Boolean(deliver)}
+          isDeliverPending={isPending}
+          onToggleDeliver={(newValue) => {
+            setDeliver(newValue);
+            mutate({ data: { deliver: newValue, email: agent?.email } });
+          }}
+          onEditStates={() => setOpenStatesDlg(true)}
+          onManageCrms={() => setActiveTab(1)}
+        />
       )}
 
       {/* TAB 1: CRMS (Integration Cards Grid) */}

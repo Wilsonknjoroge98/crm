@@ -5,16 +5,18 @@ import {
   purchaseHref, summarizeInventory,
 } from '../src/views/marketplace/catalog.js';
 
-test('catalog has the existing five checkout products plus a disabled Keyley card', () => {
+test('catalog has seven checkout products, each with its own link', () => {
   const products = [...LEAD_PRODUCTS, ...SOFTWARE_PRODUCTS];
-  assert.equal(products.length, 6);
-  assert.equal(new Set(products.map((p) => p.id)).size, 6);
+  assert.equal(products.length, 7);
+  assert.equal(new Set(products.map((p) => p.id)).size, 7);
   assert.deepEqual(
     products.filter((p) => purchaseHref(p)).map(({ id, price, href }) => [id, price, href]),
     [
       ['website', 39, 'https://buy.stripe.com/8x24gz9KsgUD9gKeKN6Ri0p'],
       ['instant', 25, 'https://buy.stripe.com/3cIdR92i033NboS4696Ri0A'],
       ['transfer', 60, 'https://buy.stripe.com/dRm00j7CkgUDdx01Y16Ri0b'],
+      ['keyley', 39, 'https://buy.stripe.com/bJe4gzbSAfQz9gK0TX6Ri0D'],
+      ['keyley_transfer', 60, 'https://buy.stripe.com/00w14n5uc8o7akOfOR6Ri0E'],
       ['line', 155, 'https://buy.stripe.com/eVq7sL8GodIrakO4696Ri0v'],
       ['bot', 35, 'https://buy.stripe.com/bJedR97Ck0VF1Oi0TX6Ri0B'],
     ],
@@ -23,7 +25,7 @@ test('catalog has the existing five checkout products plus a disabled Keyley car
 
 test('the shared brand slot identifies peer brands, not a product category', () => {
   assert.deepEqual(LEAD_PRODUCTS.map((p) => p.brand), [
-    'GetSeniorQuotes', 'GetSeniorQuotes', 'GetSeniorQuotes', 'Keyley',
+    'GetSeniorQuotes', 'GetSeniorQuotes', 'GetSeniorQuotes', 'Keyley', 'Keyley',
   ]);
   assert.equal(LEAD_PRODUCTS[3].title, 'Mortgage Protection Leads');
 });
@@ -38,14 +40,10 @@ test('every available checkout retains the locked CRM email and safe URL encodin
   }
 });
 
-test('Keyley has no invented price, no checkout link and no automatic date unlock', () => {
+test('a product marked unavailable gets no checkout link', () => {
   const keyley = LEAD_PRODUCTS.find((p) => p.id === 'keyley');
-  assert.equal(keyley.available, false);
-  assert.equal(keyley.price, null);
-  assert.equal(keyley.href, null);
-  assert.equal(purchaseHref(keyley, 'agent@example.invalid'), null);
-  assert.equal(purchaseHref({ ...keyley, href: LEAD_PRODUCTS[0].href }, 'agent@example.invalid'), null);
-  assert.equal(keyley.availabilityText, 'Monday, December 7');
+  assert.equal(purchaseHref({ ...keyley, available: false }, 'agent@example.invalid'), null);
+  assert.equal(purchaseHref({ ...keyley, href: null }, 'agent@example.invalid'), null);
 });
 
 const query = (verified = 0, unverified = 0, prices = { verified: 35, unverified: 15 }) => ({

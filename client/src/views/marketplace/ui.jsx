@@ -224,15 +224,19 @@ export function LeadTypeChip({ verified, label }) {
  * border. Neutral stays grey, since gold is the marketplace's CTA accent
  * (same grey as the profile's Paused chip).
  */
+const STATUS_CHIP_TONES = {
+  neutral: { bgcolor: 'background.muted', color: 'text.secondary' },
+  success: { bgcolor: '#E6F1EC', color: 'success.main' },
+  warning: { bgcolor: 'warning.light', color: 'warning.main' },
+};
+
 export function StatusChip({ label, tone = 'neutral' }) {
-  const success = tone === 'success';
   return (
     <Chip
       size='small'
       label={label}
       sx={{
-        bgcolor: success ? '#E6F1EC' : 'background.muted',
-        color: success ? 'success.main' : 'text.secondary',
+        ...STATUS_CHIP_TONES[tone],
         border: '1px solid',
         borderColor: 'divider',
         textTransform: 'uppercase',

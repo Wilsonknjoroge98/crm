@@ -3,7 +3,7 @@
 // Request Refund through refund_eligible).
 
 // Brands whose unverified leads can be refunded. A refund credits the agent
-// back in GSQ's lead ledger, and Keyley's pool (outstandingKeyley) has no
+// back in GSQ's lead ledger, and Keyley's pool (keyley/{email}.outstandingLeads) has no
 // credit path yet, so Keyley refunds are refused until it does (decided
 // 2026-11-14). Every Keyley lead is verified today anyway.
 const REFUNDABLE_BRANDS = Object.freeze(['gsq']);

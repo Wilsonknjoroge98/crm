@@ -11,6 +11,17 @@ const { supabaseService } = require('../services/supabase');
 const { SUPER_ADMIN_EMAIL } = require('../integrations/GSQ');
 const { bioProblem, normalizeBio } = require('../shared/bio');
 const { getAgentSendblueKeys } = require('../integrations/sendblue');
+const {
+  normalizeAgentPhone,
+  existingLiveTransferRefs,
+} = require('../shared/agent_phone');
+const {
+  SALES_PRODUCTS,
+  SALES_CATEGORIES,
+  brandOf,
+  matchProduct,
+  matchCategory,
+} = require('../shared/sales_products');
 
 // eslint-disable-next-line new-cap
 const gsqRouter = express.Router();
@@ -208,6 +219,20 @@ gsqRouter.get('/', async (req, res) => {
   liveTransfers = liveTransfersSnapshot?.data()?.outstandingLiveTransfers || 0;
   const lastDialedDate = liveTransfersSnapshot?.data()?.lastDialedDate || null;
   const lastBridgedDate = liveTransfersSnapshot?.data()?.lastBridgedDate || null;
+  // deliver on a pool doc is an admin switch; agents only see it.
+  const liveTransfersPaused = liveTransfersSnapshot?.data()?.deliver === false;
+
+  // Keyley's live transfer pool: same doc shape as live_transfers/{email}.
+  const keyleyLiveTransfersSnapshot = await db
+    .collection('keyley_live_transfers')
+    .doc(email)
+    .get();
+  const keyleyLiveTransfersData = keyleyLiveTransfersSnapshot?.data();
+  const keyleyLiveTransfers =
+    keyleyLiveTransfersData?.outstandingLiveTransfers || 0;
+  const keyleyLastBridgedDate =
+    keyleyLiveTransfersData?.lastBridgedDate || null;
+  const keyleyLiveTransfersPaused = keyleyLiveTransfersData?.deliver === false;
 
   const instantFormsSnapshot = await db
     .collection('instant_forms')
@@ -216,13 +241,28 @@ gsqRouter.get('/', async (req, res) => {
 
   let instantForms = 0;
   instantForms = instantFormsSnapshot?.data()?.outstandingInstantForms || 0;
+  const instantFormsLastIssuedDate =
+    instantFormsSnapshot?.data()?.lastIssuedDate || null;
+
+  // Keyley's pool (gsq functions/keyley/shared.js): keyley/{email}, with the
+  // same outstandingLeads name as agents/{email}, so it's renamed here.
+  const keyleySnapshot = await db.collection('keyley').doc(email).get();
+  const keyleyLeads = keyleySnapshot?.data()?.outstandingLeads || 0;
+  const keyleyLastIssuedDate = keyleySnapshot?.data()?.lastIssuedDate || null;
 
   const data = {
     ...snapshot.data(),
     liveTransfers,
     lastDialedDate,
     lastBridgedDate,
+    liveTransfersPaused,
+    keyleyLiveTransfers,
+    keyleyLastBridgedDate,
+    keyleyLiveTransfersPaused,
     instantForms,
+    instantFormsLastIssuedDate,
+    keyleyLeads,
+    keyleyLastIssuedDate,
   };
 
   if (!snapshot.exists && email !== SUPER_ADMIN_EMAIL) {
@@ -236,6 +276,9 @@ gsqRouter.get('/', async (req, res) => {
 
     const instantFormsSnap = await db.collection('instant_forms').get();
     const instantFormsDocs = instantFormsSnap.docs.map((doc) => doc.data());
+
+    const keyleySnap = await db.collection('keyley').get();
+    const keyleyDocs = keyleySnap.docs.map((doc) => doc.data());
 
     const agentCollection = db.collection('agents');
 
@@ -287,6 +330,11 @@ gsqRouter.get('/', async (req, res) => {
       0,
     );
 
+    const keyleyLeads = keyleyDocs.reduce(
+      (acc, curr) => acc + (curr.outstandingLeads || 0),
+      0,
+    );
+
     return res.status(200).send({
       name: 'Admin',
       email: SUPER_ADMIN_EMAIL,
@@ -295,6 +343,7 @@ gsqRouter.get('/', async (req, res) => {
       unverified,
       liveTransfers,
       instantForms,
+      keyleyLeads,
     });
   }
 
@@ -315,6 +364,7 @@ gsqRouter.patch('/', async (req, res) => {
       imageUrl,
       image,
       specialties,
+      phone,
     },
   } = req.body;
 
@@ -340,6 +390,12 @@ gsqRouter.patch('/', async (req, res) => {
   const snapshot = await ref.get();
   if (!snapshot.exists) {
     return res.status(404).send({ message: 'Agent not found' });
+  }
+
+  const normalizedPhone =
+    phone === undefined ? undefined : normalizeAgentPhone(phone);
+  if (normalizedPhone === null) {
+    return res.status(400).send({ message: 'Enter a 10-digit US phone number' });
   }
 
   const integrationUpdates = [
@@ -506,7 +562,19 @@ gsqRouter.patch('/', async (req, res) => {
     }
   }
 
-  await ref.update(updateObject);
+  if (normalizedPhone === undefined) {
+    await ref.update(updateObject);
+  } else {
+    // One batch so the agent doc and the pools that dial it can't disagree.
+    const poolRefs = await existingLiveTransferRefs(db, email);
+    const batch = db.batch();
+    batch.update(ref, { ...updateObject, phone: normalizedPhone });
+    poolRefs.forEach((poolRef) =>
+      batch.update(poolRef, { phone: normalizedPhone }),
+    );
+    await batch.commit();
+  }
+
   res.status(200).send({
     message: 'Agent account updated successfully',
     slug: updateObject.slug,
@@ -643,151 +711,7 @@ gsqRouter.delete('/reviews/unmatched/:reviewId', async (req, res) => {
   }
 });
 
-// Catalog order matches how the products are sold, not alphabetical. Base
-// prices are the list prices; actual unit price per order comes from Stripe.
-const SALES_PRODUCTS = [
-  {
-    key: 'live_transfer',
-    name: 'Live Transfers',
-    leadType: 'live_transfer',
-    verifiedOnly: null,
-    baseUnitPrice: 60,
-  },
-  {
-    key: 'instant_form_lead',
-    name: 'Instant Form Leads',
-    leadType: 'instant_form_lead',
-    verifiedOnly: null,
-    baseUnitPrice: 25,
-  },
-  {
-    key: 'fresh_mixed',
-    name: 'Fresh Leads / Mixed',
-    leadType: 'fresh_lead',
-    verifiedOnly: false,
-    baseUnitPrice: 39,
-  },
-  {
-    key: 'fresh_verified',
-    name: 'Fresh Leads / Verified Only',
-    leadType: 'fresh_lead',
-    verifiedOnly: true,
-    baseUnitPrice: 55,
-  },
-  {
-    key: 'banked_verified',
-    name: 'Banked Leads / Verified',
-    leadType: 'banked_lead',
-    verifiedOnly: true,
-    baseUnitPrice: 35,
-  },
-  {
-    key: 'banked_unverified',
-    name: 'Banked Leads / Unverified',
-    leadType: 'banked_lead',
-    verifiedOnly: false,
-    baseUnitPrice: 15,
-  },
-  {
-    key: 'aged_31_90_verified',
-    name: 'Aged Leads / 31-90 Days / Verified',
-    leadType: 'aged_lead',
-    tier: 'second',
-    verifiedOnly: true,
-    baseUnitPrice: 6,
-  },
-  {
-    key: 'aged_31_90_unverified',
-    name: 'Aged Leads / 31-90 Days / Unverified',
-    leadType: 'aged_lead',
-    tier: 'second',
-    verifiedOnly: false,
-    baseUnitPrice: 4,
-  },
-  {
-    key: 'aged_91_180_verified',
-    name: 'Aged Leads / 91-180 Days / Verified',
-    leadType: 'aged_lead',
-    tier: 'third',
-    verifiedOnly: true,
-    baseUnitPrice: 3,
-  },
-  {
-    key: 'aged_91_180_unverified',
-    name: 'Aged Leads / 91-180 Days / Unverified',
-    leadType: 'aged_lead',
-    tier: 'third',
-    verifiedOnly: false,
-    baseUnitPrice: 1.5,
-  },
-  // Marketplace instant-form segments. Instant-form leads are all verified,
-  // so each segment has only a verified product.
-  {
-    key: 'banked_instant_form',
-    name: 'Banked Instant Form Leads',
-    leadType: 'banked_instant_form_lead',
-    verifiedOnly: true,
-    baseUnitPrice: 18,
-  },
-  {
-    key: 'aged_instant_form_31_90',
-    name: 'Aged Instant Form Leads / 31-90 Days',
-    leadType: 'aged_instant_form_lead',
-    tier: 'second',
-    verifiedOnly: true,
-    baseUnitPrice: 3,
-  },
-  {
-    key: 'aged_instant_form_91_180',
-    name: 'Aged Instant Form Leads / 91-180 Days',
-    leadType: 'aged_instant_form_lead',
-    tier: 'third',
-    verifiedOnly: true,
-    baseUnitPrice: 1.5,
-  },
-  // Monthly subscriptions: one doc per paid invoice (new or renewal), so
-  // volume is months billed and baseUnitPrice is the monthly list price.
-  {
-    key: 'sendblue_line',
-    name: 'SendBlue Line',
-    leadType: 'sendblue_line',
-    verifiedOnly: null,
-    baseUnitPrice: 155,
-  },
-  {
-    key: 'sendblue_bot',
-    name: 'SendBlue Bot',
-    leadType: 'sendblue_bot',
-    verifiedOnly: null,
-    baseUnitPrice: 35,
-  },
-];
-
-const SALES_CATEGORIES = [
-  ['fresh_lead', 'Fresh Web Leads'],
-  ['banked_lead', 'Banked Leads'],
-  ['live_transfer', 'Live Transfers'],
-  ['instant_form_lead', 'Instant Form Leads'],
-  ['aged_lead', 'Aged Leads'],
-  ['banked_instant_form_lead', 'Banked Instant Form Leads'],
-  ['aged_instant_form_lead', 'Aged Instant Form Leads'],
-  ['sendblue_line', 'SendBlue Line'],
-  ['sendblue_bot', 'SendBlue Bot'],
-];
-
 const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
-
-// Orders written before the 91-180 day tier existed have no `tier` field;
-// they're all 31-90 day orders (the only aged product at the time), so a
-// missing tier defaults to 'second' rather than failing to match.
-const matchProduct = (order) =>
-  SALES_PRODUCTS.find(
-    (product) =>
-      product.leadType === order.leadType &&
-      (product.verifiedOnly === null ||
-        product.verifiedOnly === Boolean(order.isVerifiedOnly)) &&
-      (product.tier === undefined || product.tier === (order.tier || 'second')),
-  );
 
 // A stripe_orders doc is one line of an order: invoice sales are one doc per
 // invoice, marketplace carts one doc per (segment, verified) line. Lines of
@@ -851,7 +775,7 @@ gsqRouter.get('/sales-analytics', async (req, res) => {
       SALES_PRODUCTS.map(({ key }) => [key, { volume: 0, revenue: 0 }]),
     );
     const categoryTotals = new Map(
-      SALES_CATEGORIES.map(([leadType]) => [leadType, { volume: 0, revenue: 0 }]),
+      SALES_CATEGORIES.map(({ key }) => [key, { volume: 0, revenue: 0 }]),
     );
 
     orders.forEach((order) => {
@@ -865,10 +789,11 @@ gsqRouter.get('/sales-analytics', async (req, res) => {
         bucket.revenue += revenue;
       }
 
-      const category = categoryTotals.get(order.leadType);
+      const category = matchCategory(order);
       if (category) {
-        category.volume += volume;
-        category.revenue += revenue;
+        const bucket = categoryTotals.get(category.key);
+        bucket.volume += volume;
+        bucket.revenue += revenue;
       }
     });
 
@@ -877,6 +802,7 @@ gsqRouter.get('/sales-analytics', async (req, res) => {
       return {
         key: product.key,
         name: product.name,
+        brand: brandOf(product),
         leadType: product.leadType,
         baseUnitPrice: product.baseUnitPrice,
         volume,
@@ -903,11 +829,13 @@ gsqRouter.get('/sales-analytics', async (req, res) => {
               : 0,
         },
         products,
-        categories: SALES_CATEGORIES.map(([leadType, name]) => ({
-          leadType,
-          name,
-          volume: categoryTotals.get(leadType).volume,
-          revenue: round2(categoryTotals.get(leadType).revenue),
+        categories: SALES_CATEGORIES.map((category) => ({
+          key: category.key,
+          name: category.name,
+          brand: brandOf(category),
+          leadType: category.leadType,
+          volume: categoryTotals.get(category.key).volume,
+          revenue: round2(categoryTotals.get(category.key).revenue),
         })),
       },
     });
