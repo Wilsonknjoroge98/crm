@@ -15,7 +15,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { patchAccount } from '../utils/query';
-import { CRM_INTEGRATIONS, hasDeliveryCrm, isFexDigitalOnly } from '../utils/crmIntegrations';
+import { CRM_INTEGRATIONS, hasDeliveryCrm } from '../utils/crmIntegrations';
 
 import { useAgent } from '../hooks/useAgent';
 import { enqueueSnackbar } from 'notistack';
@@ -251,14 +251,6 @@ const AccountDetails = ({ data, defaultTab }) => {
       {activeTab === 1 && (
         <Box sx={{ maxWidth: 860 }}>
           <Stack spacing={2}>
-            {isFexDigitalOnly(data) && (
-              <Typography variant='body2' color='text.secondary' role='status'>
-                FEX Digital only is on for GSQ Website, GSQ Instant Forms and Keyley.
-                These saved integrations are not used for new lead delivery or external
-                SMS bot activity on new leads. Existing bot automations are unchanged.
-                Change this preference in Leads.
-              </Typography>
-            )}
             {CRM_INTEGRATIONS.map(
               ({ key, label, field, description, informational, setupUrl }) => {
                 const connected = (crmOverrides[key] ?? data?.[field]) === true;
@@ -297,7 +289,7 @@ const AccountDetails = ({ data, defaultTab }) => {
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          color: connected && !isFexDigitalOnly(data) ? 'success.main' : 'text.secondary',
+                          color: connected ? 'success.main' : 'text.secondary',
                         }}
                       >
                         <HubOutlinedIcon sx={{ fontSize: '1.35rem' }} />
@@ -311,15 +303,15 @@ const AccountDetails = ({ data, defaultTab }) => {
                             {label}
                           </Typography>
                           <Chip
-                            label={connected ? (isFexDigitalOnly(data) ? 'Saved · bypassed' : 'Connected') : 'Not Connected'}
+                            label={connected ? 'Connected' : 'Not Connected'}
                             size='small'
                             sx={{
                               ...STATUS_PILL_BASE,
-                              bgcolor: connected && !isFexDigitalOnly(data) ? 'success.light' : '#F3F4F6',
-                              color: connected && !isFexDigitalOnly(data)
+                              bgcolor: connected ? 'success.light' : '#F3F4F6',
+                              color: connected
                                 ? 'success.main'
                                 : 'text.secondary',
-                              border: `1px solid ${connected && !isFexDigitalOnly(data) ? 'rgba(63, 111, 91, 0.2)' : BORDER}`,
+                              border: `1px solid ${connected ? 'rgba(63, 111, 91, 0.2)' : BORDER}`,
                             }}
                           />
                         </Stack>

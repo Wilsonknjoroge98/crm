@@ -3,8 +3,6 @@ import {
   Box,
   Button,
   Paper,
-  FormControlLabel,
-  Switch,
   Stack,
   TextField,
   Tooltip,
@@ -29,6 +27,7 @@ import {
   StatusChip,
 } from '../views/marketplace/ui';
 import { isFexDigitalOnly, KEYLEY_RINGY_SETUP_URL } from '../utils/crmIntegrations';
+import CrmSetupDialog from './CrmSetupDialog';
 import { LEAD_PRODUCTS, purchaseHref } from '../views/marketplace/catalog';
 
 // Built like the marketplace's tier tables (Store.jsx GroupCard): one
@@ -279,26 +278,30 @@ const AgentLedger = ({
   const queryClient = useQueryClient();
   const [editingPhone, setEditingPhone] = useState(false);
   const [phoneDraft, setPhoneDraft] = useState('');
+  // Which source's Set up opened the CRM dialog: 'gsq', 'keyley' or null.
+  const [crmSetupFor, setCrmSetupFor] = useState(null);
 
+  // FEX Digital only stands in for a connected CRM (every lead lands in FEX
+  // Digital anyway); connected CRMs still get leads either way.
   const fexDigitalOnly = isFexDigitalOnly(data);
-  const gsqDeliveryReady = fexDigitalOnly || hasCrm;
-  const keyleyDeliveryReady = fexDigitalOnly || hasKeyleyCrm;
-  const { mutate: saveDeliveryMode, isPending: isDeliveryModePending } = useMutation({
-    mutationFn: patchAccount,
-    onSuccess: (_, { data: saved }) => {
-      queryClient.setQueriesData({ queryKey: ['account'] }, (account) =>
-        account ? { ...account, fexDigitalOnly: saved.fexDigitalOnly } : account,
-      );
-      queryClient.invalidateQueries({ queryKey: ['account'] });
-      enqueueSnackbar('Delivery preference saved', SNACKBAR_SUCCESS_OPTIONS);
-    },
-    onError: (error) => {
-      enqueueSnackbar(
-        error?.response?.data?.message || 'Failed to save delivery preference.',
-        SNACKBAR_ERROR_OPTIONS,
-      );
-    },
-  });
+  const gsqDeliveryReady = hasCrm || fexDigitalOnly;
+  const keyleyDeliveryReady = hasKeyleyCrm || fexDigitalOnly;
+
+  const { mutate: saveFexDigitalOnly, isPending: isFexDigitalOnlyPending } =
+    useMutation({
+      mutationFn: patchAccount,
+      onSuccess: () => {
+        enqueueSnackbar('Account updated!', SNACKBAR_SUCCESS_OPTIONS);
+        setCrmSetupFor(null);
+        queryClient.invalidateQueries({ queryKey: ['account'] });
+      },
+      onError: (error) => {
+        enqueueSnackbar(
+          error?.response?.data?.message || 'Failed to update account.',
+          SNACKBAR_ERROR_OPTIONS,
+        );
+      },
+    });
 
   const phone = data?.phone;
   const startPhoneEdit = () => {
@@ -403,37 +406,46 @@ const AgentLedger = ({
   };
 
   // Instant Form and Keyley Web start on their own once states and a CRM
-  // are set. Instant Form opens the first missing local setting; Keyley
-  // opens its dedicated onboarding guide.
+  // (or FEX Digital only) are set. Set up opens the states dialog first,
+  // then the CRM dialog (CrmSetupDialog).
   const hasStates = states.length > 0;
   const crmSetupDetail = ({ crmConnected, ringyNote }) => {
-    if (crmConnected && hasStates)
-      return fexDigitalOnly ? 'Delivers to FEX Digital only' : 'Delivers automatically';
+    if (crmConnected && hasStates) return 'Delivers automatically';
     if (!crmConnected && !hasStates)
-      return 'Select states and choose FEX Digital only or connect a CRM';
+      return 'Select your states and connect a CRM';
     if (!hasStates) return 'Select your licensed states';
     return ringyNote
-      ? 'Choose FEX Digital only or connect a CRM. Ringy needs its own Keyley connection.'
-      : 'Choose FEX Digital only or connect a CRM';
+      ? 'Connect a CRM. Ringy needs its own Keyley connection.'
+      : 'Connect a CRM';
   };
+  const openSetup = (source) =>
+    hasStates ? setCrmSetupFor(source) : onEditStates();
   const deliverySetup = (
-    <ActionButton
-      primary
-      onClick={() => (states.length === 0 ? onEditStates() : onManageCrms())}
-    >
+    <ActionButton primary onClick={() => openSetup('gsq')}>
       Set up
     </ActionButton>
   );
   const keyleySetup = (
-    <ActionButton
-      primary
-      href={KEYLEY_RINGY_SETUP_URL}
-      target='_blank'
-      rel='noopener noreferrer'
-    >
+    <ActionButton primary onClick={() => openSetup('keyley')}>
       Set up
     </ActionButton>
   );
+  // Keyley's Connect a CRM opens its dedicated onboarding guide; GSQ's
+  // opens Integrations.
+  const crmConnectProps =
+    crmSetupFor === 'keyley'
+      ? {
+          href: KEYLEY_RINGY_SETUP_URL,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          onClick: () => setCrmSetupFor(null),
+        }
+      : {
+          onClick: () => {
+            setCrmSetupFor(null);
+            onManageCrms();
+          },
+        };
   const phoneSetup = (
     <ActionButton primary onClick={startPhoneEdit}>
       Set up
@@ -485,18 +497,11 @@ const AgentLedger = ({
             <>
               <Num>{data?.verified ?? 0}</Num> verified ·{' '}
               <Num>{data?.unverified ?? 0}</Num> unverified
-              {!(hasStates && gsqDeliveryReady) && (
-                <Box component='span' sx={{ display: 'block' }}>
-                  {crmSetupDetail({ crmConnected: gsqDeliveryReady })}
-                </Box>
-              )}
             </>
           ),
           balance: data?.outstandingLeads ?? 0,
           lastSeconds: data?.lastIssuedDate?._seconds,
           productId: 'website',
-          needsSetup: !(hasStates && gsqDeliveryReady),
-          setupAction: deliverySetup,
           pausable: true,
           agentPaused: !deliver,
         }),
@@ -532,7 +537,7 @@ const AgentLedger = ({
           lastSeconds: data?.keyleyLastIssuedDate?._seconds,
           productId: 'keyley',
           needsSetup: !(hasStates && keyleyDeliveryReady),
-          setupAction: fexDigitalOnly ? deliverySetup : keyleySetup,
+          setupAction: keyleySetup,
         }),
         liveTransferRow({
           productId: 'keyley_transfer',
@@ -560,36 +565,15 @@ const AgentLedger = ({
 
   return (
     <Stack spacing={2.5} sx={{ maxWidth: 880 }}>
-      <Paper variant='outlined' sx={{ ...CARD_SX, px: { xs: 2, sm: 3 }, py: 2.5 }}>
-        <Typography component='h3' sx={{ ...labelSx, mb: 1 }}>
-          Lead delivery
-        </Typography>
-        <FormControlLabel
-          sx={{ ml: 0, mr: 0, gap: 1 }}
-          label='Use FEX Digital only'
-          control={
-            <Switch
-              checked={fexDigitalOnly}
-              disabled={isDeliveryModePending || !email}
-              slotProps={{ input: { 'aria-describedby': 'fex-digital-only-description' } }}
-              onChange={(event) => saveDeliveryMode({
-                data: { email, fexDigitalOnly: event.target.checked },
-              })}
-            />
-          }
-        />
-        <Typography id='fex-digital-only-description' variant='body2' color='text.secondary' sx={{ mt: 1 }}>
-          Applies to GSQ Website, GSQ Instant Forms and Keyley. New leads go to FEX
-          Digital, not external CRMs or their SMS bots. Saved integrations, balances,
-          licensed states and pause controls are kept. Live transfers and existing
-          bot automations are unchanged.
-        </Typography>
-        <Typography variant='body2' sx={{ mt: 1, fontWeight: 600 }} role='status'>
-          {isDeliveryModePending ? 'Saving delivery preference…' : fexDigitalOnly
-            ? 'FEX Digital only is on. No external CRM connection required.'
-            : 'FEX Digital only is off. An enabled external integration is required.'}
-        </Typography>
-      </Paper>
+      <CrmSetupDialog
+        open={crmSetupFor !== null}
+        onClose={() => setCrmSetupFor(null)}
+        isPending={isFexDigitalOnlyPending}
+        onUseFexDigitalOnly={() =>
+          saveFexDigitalOnly({ data: { email, fexDigitalOnly: true } })
+        }
+        connectProps={crmConnectProps}
+      />
       {/* Account-level summary: what's left to deliver, and the number
           live transfers and new-lead texts go to. */}
       <Paper

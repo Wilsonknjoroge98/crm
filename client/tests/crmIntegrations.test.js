@@ -50,15 +50,22 @@ test('missing and truthy non-boolean flags do not look connected', () => {
   assert.equal(hasDeliveryCrm({ keyleyRingyEnabled: 'true' }, 'keyley'), false);
 });
 
-test('only Keyley Web gets the direct guide action; other setup controls stay local', () => {
+test('Set up opens states first, then the CRM dialog; only Keyley connects via its guide', () => {
   const source = readFileSync(new URL('../src/components/LeadsLedger.jsx', import.meta.url), 'utf8');
-  assert.match(source, /setupAction: fexDigitalOnly \? deliverySetup : keyleySetup/);
-  assert.match(source, /const keyleySetup = \([\s\S]*?href=\{KEYLEY_RINGY_SETUP_URL\}[\s\S]*?target='_blank'[\s\S]*?rel='noopener noreferrer'/);
+  assert.match(source, /hasStates \? setCrmSetupFor\(source\) : onEditStates\(\)/);
+  assert.match(source, /setupAction: keyleySetup/);
   assert.match(source, /setupAction: deliverySetup/);
+  assert.match(source, /crmSetupFor === 'keyley'[\s\S]*?href: KEYLEY_RINGY_SETUP_URL[\s\S]*?target: '_blank'[\s\S]*?rel: 'noopener noreferrer'/);
 });
 
+test('FEX Digital only stands in for a CRM on Instant Form and Keyley Web', () => {
+  const source = readFileSync(new URL('../src/components/LeadsLedger.jsx', import.meta.url), 'utf8');
+  assert.match(source, /const gsqDeliveryReady = hasCrm \|\| fexDigitalOnly/);
+  assert.match(source, /const keyleyDeliveryReady = hasKeyleyCrm \|\| fexDigitalOnly/);
+  assert.match(source, /saveFexDigitalOnly\(\{ data: \{ email, fexDigitalOnly: true \} \}\)/);
+});
 
-test('FEX-only preference is explicit, global and separate from external connections', () => {
+test('FEX Digital only is explicit and separate from external connections', () => {
   for (const value of [undefined, null, false, 'true', 'false', 1, 0, {}, []]) {
     assert.equal(isFexDigitalOnly({ fexDigitalOnly: value }), false);
   }

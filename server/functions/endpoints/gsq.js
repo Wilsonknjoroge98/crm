@@ -489,7 +489,8 @@ gsqRouter.patch('/', async (req, res) => {
 
   const updateObject = {};
 
-  // Global preference only: keep integrations, balances, states and pauses.
+  // FEX Digital only: lifts the CRM requirement for pool delivery in gsq.
+  // Integrations, balances, states and pauses are untouched.
   if (fexDigitalOnly !== undefined) {
     updateObject.fexDigitalOnly = fexDigitalOnly;
   }
