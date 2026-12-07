@@ -2,29 +2,20 @@ import {
   Stack,
   Box,
   Button,
-  Divider,
   Chip,
   Typography,
   Switch,
   Tooltip,
   IconButton,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
   Tab,
   Tabs,
   Link,
   Card,
 } from '@mui/material';
 import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  getInsurDialConfig,
-  patchAccount,
-  patchInsurDialConfig,
-} from '../utils/query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { patchAccount } from '../utils/query';
+import { CRM_INTEGRATIONS, hasDeliveryCrm } from '../utils/crmIntegrations';
 
 import { useAgent } from '../hooks/useAgent';
 import { enqueueSnackbar } from 'notistack';
@@ -61,53 +52,10 @@ const STATUS_PILL_BASE = {
   },
 };
 
-const CRM_INTEGRATIONS = [
-  {
-    key: 'ringy',
-    label: 'Ringy CRM',
-    field: 'ringyEnabled',
-    description: 'Large support network. Easy integration.',
-    setupUrl:
-      'https://docs.google.com/document/d/120EYPFnRJczO79oIkzEU7uARHvHJzFCFswnElkdxx9A/edit?tab=t.0',
-  },
-  {
-    key: 'ghl',
-    label: 'GoHighLevel (GHL)',
-    field: 'ghlEnabled',
-    description:
-      'Streamlined integration process for sub-accounts. Just click and install.',
-    setupUrl:
-      'https://docs.google.com/document/d/1rtzU2BLKzsZnedzcLOvHWQAqS1nUMR85Iep3y1B53GY/edit?usp=sharing',
-  },
-  {
-    key: 'sendblue',
-    label: 'Sendblue SMS',
-    field: 'sendBlueEnabled',
-    description: 'Native iMessage/SMS line. Automated AI texter / scheduler.',
-    informational: true,
-  },
-  {
-    key: 'insurDial',
-    label: 'InsurDial',
-    field: 'insurDialEnabled',
-    description: 'High-speed dialer.',
-    setupUrl: null,
-  },
-];
-
 const AccountDetails = ({ data, defaultTab }) => {
   const [openStatesDlg, setOpenStatesDlg] = useState(false);
-  const [openApiKeyDialog, setOpenApiKeyDialog] = useState(false);
   const [openSendblueKeys, setOpenSendblueKeys] = useState(false);
-  const [token, setToken] = useState('');
-  const [tokenEdited, setTokenEdited] = useState(false);
   const [activeTab, setActiveTab] = useState(defaultTab ?? 0);
-
-  const closeApiKeyDialog = () => {
-    setToken('');
-    setTokenEdited(false);
-    setOpenApiKeyDialog(false);
-  };
 
   const agent = useAgent();
   const queryClient = useQueryClient();
@@ -119,22 +67,6 @@ const AccountDetails = ({ data, defaultTab }) => {
   useEffect(() => {
     setDeliver(data?.deliver);
   }, [data?.deliver]);
-
-  const {
-    data: insurDialConfig,
-    isLoading: isConfigLoading,
-    isError: isConfigError,
-  } = useQuery({
-    queryKey: ['insurDialConfig', agent?.email],
-    queryFn: () => getInsurDialConfig({ email: agent?.email }),
-    enabled: openApiKeyDialog && !!agent?.email,
-  });
-
-  useEffect(() => {
-    if (!openApiKeyDialog || !insurDialConfig) return;
-    setToken('x'.repeat(insurDialConfig.tokenLength || 0));
-    setTokenEdited(false);
-  }, [insurDialConfig, openApiKeyDialog]);
 
   const { mutate, isPending } = useMutation({
     mutationFn: patchAccount,
@@ -168,24 +100,19 @@ const AccountDetails = ({ data, defaultTab }) => {
     },
     onError: (error, variables) => {
       const crm = error?.response?.data?.crm;
+      const integration = CRM_INTEGRATIONS.find(({ field }) => field === crm);
       const message =
-        crm === 'insurDialEnabled' ? (
-          'Set InsurDial API key before enabling.'
-        ) : crm === 'sendBlueEnabled' ? (
+        crm === 'sendBlueEnabled' ? (
           'Your Sendblue line is still being provisioned.'
-        ) : crm === 'ringyEnabled' || crm === 'ghlEnabled' ? (
+        ) : integration?.setupUrl ? (
           <>
             <Link
-              href={
-                crm === 'ringyEnabled'
-                  ? 'https://docs.google.com/document/d/120EYPFnRJczO79oIkzEU7uARHvHJzFCFswnElkdxx9A/edit?tab=t.0'
-                  : 'https://docs.google.com/document/d/1rtzU2BLKzsZnedzcLOvHWQAqS1nUMR85Iep3y1B53GY/edit?usp=sharing'
-              }
+              href={integration.setupUrl}
               target='_blank'
               rel='noopener noreferrer'
               sx={{ mr: 0.5 }}
             >
-              Set up {crm === 'ringyEnabled' ? 'Ringy' : 'GHL'}
+              Set up {integration.label}
             </Link>
             before enabling.
           </>
@@ -200,51 +127,6 @@ const AccountDetails = ({ data, defaultTab }) => {
       });
     },
   });
-
-  const { mutate: saveToken, isPending: isTokenPending } = useMutation({
-    mutationFn: patchInsurDialConfig,
-    onSuccess: () => {
-      enqueueSnackbar('InsurDial API key saved!', SNACKBAR_SUCCESS_OPTIONS);
-      queryClient.setQueriesData({ queryKey: ['account'] }, (account) => {
-        if (!account) return account;
-        return { ...account, insurDialEnabled: true };
-      });
-      queryClient.setQueryData(['insurDialConfig', agent?.email], {
-        configured: true,
-        tokenLength: token.trim().length,
-      });
-      setToken('');
-      setTokenEdited(false);
-      setOpenApiKeyDialog(false);
-      queryClient.invalidateQueries({ queryKey: ['account'] });
-    },
-    onError: (error) => {
-      const message =
-        error?.response?.data?.message || 'Failed to save API key.';
-      enqueueSnackbar(message, SNACKBAR_ERROR_OPTIONS);
-    },
-  });
-
-  // Every connected CRM, not just one "winning" one — dispatch fans out to
-  // all of them in parallel (see metaLeadWebhook/routes/lead.js), and
-  // instant-forms eligibility counts any one of the four as "connected,"
-  // Sendblue included. Reuses CRM_INTEGRATIONS instead of a separate
-  // hardcoded list so this can't quietly drift from what actually gates
-  // delivery server-side.
-  const connectedCrmLabels = CRM_INTEGRATIONS.filter(
-    ({ key, field }) => (crmOverrides[key] ?? data?.[field]) === true,
-  ).map(({ label }) => label);
-
-
-  // Keyley delivers to the same CRMs, except Ringy, which is connected per
-  // brand: GSQ's ringyEnabled doesn't count, only keyleyRingyEnabled (gsq
-  // functions/utils/leadPool.js deliveryCrmFlagsFor).
-  const keyleyCrmLabels = CRM_INTEGRATIONS.filter(({ key, field }) =>
-    key === 'ringy'
-      ? data?.keyleyRingyEnabled === true
-      : (crmOverrides[key] ?? data?.[field]) === true,
-  ).map(({ label }) => label);
-
 
   if (!data) {
     return (
@@ -317,94 +199,6 @@ const AccountDetails = ({ data, defaultTab }) => {
         email={agent?.email}
       />
 
-      {/* InsurDial API Key Dialog */}
-      <Dialog
-        open={openApiKeyDialog}
-        onClose={() => {
-          if (!isTokenPending) closeApiKeyDialog();
-        }}
-        fullWidth
-        maxWidth='sm'
-        slotProps={{
-          paper: {
-            sx: { borderRadius: 3, p: 1 },
-          },
-        }}
-      >
-        <DialogTitle sx={{ fontFamily: SERIF, fontWeight: 700 }}>
-          Configure InsurDial API Key
-        </DialogTitle>
-        <DialogContent>
-          <TextField
-            fullWidth
-            size='small'
-            label='API Key'
-            placeholder='Paste your API key'
-            type='password'
-            value={token}
-            disabled={isConfigLoading || isConfigError}
-            error={isConfigError}
-            helperText={
-              isConfigLoading
-                ? 'Checking for an existing API key...'
-                : isConfigError
-                  ? 'Could not check the existing API key.'
-                  : undefined
-            }
-            onFocus={() => {
-              if (!tokenEdited) {
-                setToken('');
-                setTokenEdited(true);
-              }
-            }}
-            onChange={(event) => {
-              setTokenEdited(true);
-              setToken(event.target.value);
-            }}
-            sx={{ mt: 1.5 }}
-          />
-        </DialogContent>
-        <DialogActions sx={{ pb: 2, px: 3 }}>
-          <Button
-            size='small'
-            disabled={isTokenPending}
-            onClick={closeApiKeyDialog}
-            sx={{ color: 'text.secondary' }}
-          >
-            Cancel
-          </Button>
-          <Button
-            size='small'
-            variant='contained'
-            disabled={
-              isConfigLoading ||
-              isConfigError ||
-              isTokenPending ||
-              (tokenEdited && !token.trim())
-            }
-            onClick={() => {
-              if (!tokenEdited) {
-                closeApiKeyDialog();
-                return;
-              }
-              saveToken({
-                data: {
-                  email: agent?.email,
-                  token: token.trim(),
-                },
-              });
-            }}
-            sx={{
-              bgcolor: 'action.main',
-              color: 'action.contrastText',
-              '&:hover': { bgcolor: '#C49F2B' },
-            }}
-          >
-            {isTokenPending ? 'Saving...' : 'Save API Key'}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
       {/* Profile Section Navigation */}
       <Box sx={{ borderBottom: `1px solid ${BORDER}`, mb: 3 }}>
         <Tabs
@@ -440,8 +234,8 @@ const AccountDetails = ({ data, defaultTab }) => {
           data={data}
           email={agent?.email}
           states={states}
-          hasCrm={connectedCrmLabels.length > 0}
-          hasKeyleyCrm={keyleyCrmLabels.length > 0}
+          hasCrm={hasDeliveryCrm(data, 'gsq', crmOverrides)}
+          hasKeyleyCrm={hasDeliveryCrm(data, 'keyley', crmOverrides)}
           deliver={Boolean(deliver)}
           isDeliverPending={isPending}
           onToggleDeliver={(newValue) => {
@@ -477,6 +271,8 @@ const AccountDetails = ({ data, defaultTab }) => {
                       bgcolor: '#FFFFFF',
                       borderColor: BORDER,
                       display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: 2,
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       boxShadow: '0 1px 2px rgba(0, 0, 0, 0.02)',
@@ -499,7 +295,7 @@ const AccountDetails = ({ data, defaultTab }) => {
                         <HubOutlinedIcon sx={{ fontSize: '1.35rem' }} />
                       </Box>
                       <Box>
-                        <Stack direction='row' spacing={1} alignItems='center'>
+                        <Stack direction='row' spacing={1} alignItems='center' useFlexGap sx={{ flexWrap: 'wrap' }}>
                           <Typography
                             variant='subtitle1'
                             sx={{ fontWeight: 600, color: 'text.primary' }}
@@ -533,8 +329,7 @@ const AccountDetails = ({ data, defaultTab }) => {
                     </Stack>
 
                     <Stack direction='row' spacing={1.5} alignItems='center'>
-                      {(key === 'insurDial' ||
-                        (key === 'sendblue' && agent?.sendblue_number)) && (
+                      {key === 'sendblue' && agent?.sendblue_number && (
                         <Button
                           size='small'
                           variant='outlined'
@@ -543,11 +338,7 @@ const AccountDetails = ({ data, defaultTab }) => {
                               sx={{ fontSize: '0.9rem !important' }}
                             />
                           }
-                          onClick={() =>
-                            key === 'sendblue'
-                              ? setOpenSendblueKeys(true)
-                              : setOpenApiKeyDialog(true)
-                          }
+                          onClick={() => setOpenSendblueKeys(true)}
                           sx={{
                             py: 0.4,
                             px: 1.25,
@@ -589,6 +380,9 @@ const AccountDetails = ({ data, defaultTab }) => {
                       ) : (
                         <Switch
                           size='small'
+                          slotProps={{
+                            input: { 'aria-label': `${label} delivery` },
+                          }}
                           checked={connected}
                           disabled={updatePending}
                           onChange={(event) => {

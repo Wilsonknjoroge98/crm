@@ -1,0 +1,48 @@
+export const KEYLEY_RINGY_SETUP_URL =
+  'https://docs.google.com/document/d/1Kkaq6MMviMIaVh3iqZibDjymdAfrBT8iMHBjsuZooxY/edit?tab=t.0#heading=h.75ols7jcnv4y';
+
+export const CRM_INTEGRATIONS = [
+  {
+    key: 'ringy',
+    label: 'Ringy CRM',
+    field: 'ringyEnabled',
+    brand: 'gsq',
+    description: 'Large support network. Easy integration.',
+    setupUrl:
+      'https://docs.google.com/document/d/120EYPFnRJczO79oIkzEU7uARHvHJzFCFswnElkdxx9A/edit?tab=t.0',
+  },
+  {
+    key: 'keyleyRingy',
+    label: 'Keyley Ringy',
+    field: 'keyleyRingyEnabled',
+    brand: 'keyley',
+    description: 'Connect a separate Ringy lead vendor for Keyley leads.',
+    setupUrl: KEYLEY_RINGY_SETUP_URL,
+  },
+  {
+    key: 'ghl',
+    label: 'GoHighLevel (GHL)',
+    field: 'ghlEnabled',
+    description:
+      'Streamlined integration process for sub-accounts. Just click and install.',
+    setupUrl:
+      'https://docs.google.com/document/d/1rtzU2BLKzsZnedzcLOvHWQAqS1nUMR85Iep3y1B53GY/edit?usp=sharing',
+  },
+  {
+    key: 'sendblue',
+    label: 'Sendblue SMS',
+    field: 'sendBlueEnabled',
+    description: 'Native iMessage/SMS line. Automated AI texter / scheduler.',
+    informational: true,
+  },
+];
+
+// InsurDial is no longer offered in the list, but existing connections
+// still qualify for delivery server-side. Hiding it must not disconnect them.
+export const hasDeliveryCrm = (data, brand, overrides = {}) =>
+  data?.insurDialEnabled === true ||
+  CRM_INTEGRATIONS.some(
+    ({ key, field, brand: integrationBrand }) =>
+      (!integrationBrand || integrationBrand === brand) &&
+      (overrides[key] ?? data?.[field]) === true,
+  );

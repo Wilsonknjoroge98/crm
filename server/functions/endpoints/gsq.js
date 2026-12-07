@@ -363,6 +363,7 @@ gsqRouter.patch('/', async (req, res) => {
       deliver,
       states,
       ringyEnabled,
+      keyleyRingyEnabled,
       ghlEnabled,
       insurDialEnabled,
       sendBlueEnabled,
@@ -412,6 +413,23 @@ gsqRouter.patch('/', async (req, res) => {
       label: 'Ringy',
     },
     {
+      field: 'keyleyRingyEnabled',
+      value: keyleyRingyEnabled,
+      configCollection: 'ringy_config',
+      configDocId: email.toLowerCase(),
+      label: 'Keyley Ringy',
+      isConfigured: (config) => {
+        const credentials = config?.vendors?.keyley;
+        return (
+          typeof credentials?.ringySid === 'string' &&
+          credentials.ringySid.trim().length > 0 &&
+          typeof credentials?.ringyToken === 'string' &&
+          credentials.ringyToken.trim().length > 0 &&
+          credentials.test_lead !== 'FAILED'
+        );
+      },
+    },
+    {
       field: 'ghlEnabled',
       value: ghlEnabled,
       configCollection: 'ghl_config',
@@ -449,7 +467,11 @@ gsqRouter.patch('/', async (req, res) => {
         .doc(integration.configDocId ?? email)
         .get();
 
-      if (!configSnapshot.exists) {
+      if (
+        !configSnapshot.exists ||
+        (integration.isConfigured &&
+          !integration.isConfigured(configSnapshot.data()))
+      ) {
         return res.status(422).send({
           message: `${integration.label} integration is not configured`,
           crm: integration.field,

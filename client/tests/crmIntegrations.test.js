@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {
+  CRM_INTEGRATIONS,
+  KEYLEY_RINGY_SETUP_URL,
+  hasDeliveryCrm,
+} from '../src/utils/crmIntegrations.js';
+
+const guide = 'https://docs.google.com/document/d/1Kkaq6MMviMIaVh3iqZibDjymdAfrBT8iMHBjsuZooxY/edit?tab=t.0#heading=h.75ols7jcnv4y';
+
+test('the CRM list replaces InsurDial with a separate Keyley Ringy card', () => {
+  assert.deepEqual(CRM_INTEGRATIONS.map(({ key }) => key), [
+    'ringy', 'keyleyRingy', 'ghl', 'sendblue',
+  ]);
+  const ringy = CRM_INTEGRATIONS.find(({ key }) => key === 'keyleyRingy');
+  assert.equal(ringy.label, 'Keyley Ringy');
+  assert.equal(ringy.field, 'keyleyRingyEnabled');
+  assert.equal(ringy.setupUrl, guide);
+  assert.equal(KEYLEY_RINGY_SETUP_URL, guide);
+});
+
+test('GSQ Ringy alone never satisfies Keyley delivery setup, and vice versa', () => {
+  assert.equal(hasDeliveryCrm({ ringyEnabled: true }, 'gsq'), true);
+  assert.equal(hasDeliveryCrm({ ringyEnabled: true }, 'keyley'), false);
+  assert.equal(hasDeliveryCrm({ keyleyRingyEnabled: true }, 'keyley'), true);
+  assert.equal(hasDeliveryCrm({ keyleyRingyEnabled: true }, 'gsq'), false);
+});
+
+test('shared delivery integrations still count for both brands', () => {
+  for (const field of ['ghlEnabled', 'sendBlueEnabled', 'insurDialEnabled']) {
+    assert.equal(hasDeliveryCrm({ [field]: true }, 'gsq'), true);
+    assert.equal(hasDeliveryCrm({ [field]: true }, 'keyley'), true);
+  }
+  assert.equal(CRM_INTEGRATIONS.some(({ field }) => field === 'insurDialEnabled'), false);
+});
+
+test('toggle overrides are independent and use explicit false before stale data', () => {
+  const data = { ringyEnabled: true, keyleyRingyEnabled: true };
+  assert.equal(hasDeliveryCrm(data, 'keyley', { keyleyRingy: false }), false);
+  assert.equal(hasDeliveryCrm(data, 'gsq', { keyleyRingy: false }), true);
+  assert.equal(hasDeliveryCrm({}, 'keyley', { keyleyRingy: true }), true);
+  assert.equal(hasDeliveryCrm({}, 'gsq', { keyleyRingy: true }), false);
+  assert.equal(hasDeliveryCrm(data, 'gsq', { ringy: false }), false);
+});
+
+test('missing and truthy non-boolean flags do not look connected', () => {
+  assert.equal(hasDeliveryCrm(undefined, 'keyley'), false);
+  assert.equal(hasDeliveryCrm({ keyleyRingyEnabled: 'true' }, 'keyley'), false);
+});
+
+test('only Keyley Web gets the direct guide action; other setup controls stay local', () => {
+  const source = readFileSync(new URL('../src/components/LeadsLedger.jsx', import.meta.url), 'utf8');
+  assert.match(source, /setupAction: keyleySetup/);
+  assert.match(source, /const keyleySetup = \([\s\S]*?href=\{KEYLEY_RINGY_SETUP_URL\}[\s\S]*?target='_blank'[\s\S]*?rel='noopener noreferrer'/);
+  assert.match(source, /setupAction: deliverySetup/);
+});

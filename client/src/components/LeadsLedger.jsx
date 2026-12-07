@@ -26,6 +26,7 @@ import {
   labelSx,
   StatusChip,
 } from '../views/marketplace/ui';
+import { KEYLEY_RINGY_SETUP_URL } from '../utils/crmIntegrations';
 import { LEAD_PRODUCTS, purchaseHref } from '../views/marketplace/catalog';
 
 // Built like the marketplace's tier tables (Store.jsx GroupCard): one
@@ -380,8 +381,8 @@ const AgentLedger = ({
   };
 
   // Instant Form and Keyley Web start on their own once states and a CRM
-  // are set. The detail names exactly what's missing; Set up opens the
-  // first missing step (states, then CRMs).
+  // are set. Instant Form opens the first missing local setting; Keyley
+  // opens its dedicated onboarding guide.
   const hasStates = states.length > 0;
   const crmSetupDetail = ({ crmConnected, ringyNote }) => {
     if (crmConnected && hasStates) return 'Delivers automatically';
@@ -396,6 +397,16 @@ const AgentLedger = ({
     <ActionButton
       primary
       onClick={() => (states.length === 0 ? onEditStates() : onManageCrms())}
+    >
+      Set up
+    </ActionButton>
+  );
+  const keyleySetup = (
+    <ActionButton
+      primary
+      href={KEYLEY_RINGY_SETUP_URL}
+      target='_blank'
+      rel='noopener noreferrer'
     >
       Set up
     </ActionButton>
@@ -491,7 +502,7 @@ const AgentLedger = ({
           lastSeconds: data?.keyleyLastIssuedDate?._seconds,
           productId: 'keyley',
           needsSetup: !(hasStates && hasKeyleyCrm),
-          setupAction: deliverySetup,
+          setupAction: keyleySetup,
         }),
         liveTransferRow({
           productId: 'keyley_transfer',
