@@ -28,7 +28,7 @@ import {
   labelSx,
   StatusChip,
 } from '../views/marketplace/ui';
-import { isFexCrmOnly, KEYLEY_RINGY_SETUP_URL } from '../utils/crmIntegrations';
+import { isFexDigitalOnly, KEYLEY_RINGY_SETUP_URL } from '../utils/crmIntegrations';
 import { LEAD_PRODUCTS, purchaseHref } from '../views/marketplace/catalog';
 
 // Built like the marketplace's tier tables (Store.jsx GroupCard): one
@@ -280,14 +280,14 @@ const AgentLedger = ({
   const [editingPhone, setEditingPhone] = useState(false);
   const [phoneDraft, setPhoneDraft] = useState('');
 
-  const fexCrmOnly = isFexCrmOnly(data);
-  const gsqDeliveryReady = fexCrmOnly || hasCrm;
-  const keyleyDeliveryReady = fexCrmOnly || hasKeyleyCrm;
+  const fexDigitalOnly = isFexDigitalOnly(data);
+  const gsqDeliveryReady = fexDigitalOnly || hasCrm;
+  const keyleyDeliveryReady = fexDigitalOnly || hasKeyleyCrm;
   const { mutate: saveDeliveryMode, isPending: isDeliveryModePending } = useMutation({
     mutationFn: patchAccount,
     onSuccess: (_, { data: saved }) => {
       queryClient.setQueriesData({ queryKey: ['account'] }, (account) =>
-        account ? { ...account, fexCrmOnly: saved.fexCrmOnly } : account,
+        account ? { ...account, fexDigitalOnly: saved.fexDigitalOnly } : account,
       );
       queryClient.invalidateQueries({ queryKey: ['account'] });
       enqueueSnackbar('Delivery preference saved', SNACKBAR_SUCCESS_OPTIONS);
@@ -408,13 +408,13 @@ const AgentLedger = ({
   const hasStates = states.length > 0;
   const crmSetupDetail = ({ crmConnected, ringyNote }) => {
     if (crmConnected && hasStates)
-      return fexCrmOnly ? 'Delivers to FEX CRM only' : 'Delivers automatically';
+      return fexDigitalOnly ? 'Delivers to FEX Digital only' : 'Delivers automatically';
     if (!crmConnected && !hasStates)
-      return 'Select states and choose FEX CRM only or connect a CRM';
+      return 'Select states and choose FEX Digital only or connect a CRM';
     if (!hasStates) return 'Select your licensed states';
     return ringyNote
-      ? 'Choose FEX CRM only or connect a CRM. Ringy needs its own Keyley connection.'
-      : 'Choose FEX CRM only or connect a CRM';
+      ? 'Choose FEX Digital only or connect a CRM. Ringy needs its own Keyley connection.'
+      : 'Choose FEX Digital only or connect a CRM';
   };
   const deliverySetup = (
     <ActionButton
@@ -532,7 +532,7 @@ const AgentLedger = ({
           lastSeconds: data?.keyleyLastIssuedDate?._seconds,
           productId: 'keyley',
           needsSetup: !(hasStates && keyleyDeliveryReady),
-          setupAction: fexCrmOnly ? deliverySetup : keyleySetup,
+          setupAction: fexDigitalOnly ? deliverySetup : keyleySetup,
         }),
         liveTransferRow({
           productId: 'keyley_transfer',
@@ -566,28 +566,28 @@ const AgentLedger = ({
         </Typography>
         <FormControlLabel
           sx={{ ml: 0, mr: 0, gap: 1 }}
-          label='Use FEX CRM only'
+          label='Use FEX Digital only'
           control={
             <Switch
-              checked={fexCrmOnly}
+              checked={fexDigitalOnly}
               disabled={isDeliveryModePending || !email}
-              slotProps={{ input: { 'aria-describedby': 'fex-crm-only-description' } }}
+              slotProps={{ input: { 'aria-describedby': 'fex-digital-only-description' } }}
               onChange={(event) => saveDeliveryMode({
-                data: { email, fexCrmOnly: event.target.checked },
+                data: { email, fexDigitalOnly: event.target.checked },
               })}
             />
           }
         />
-        <Typography id='fex-crm-only-description' variant='body2' color='text.secondary' sx={{ mt: 1 }}>
+        <Typography id='fex-digital-only-description' variant='body2' color='text.secondary' sx={{ mt: 1 }}>
           Applies to GSQ Website, GSQ Instant Forms and Keyley. New leads go to FEX
-          CRM, not external CRMs or their SMS bots. Saved integrations, balances,
+          Digital, not external CRMs or their SMS bots. Saved integrations, balances,
           licensed states and pause controls are kept. Live transfers and existing
           bot automations are unchanged.
         </Typography>
         <Typography variant='body2' sx={{ mt: 1, fontWeight: 600 }} role='status'>
-          {isDeliveryModePending ? 'Saving delivery preference…' : fexCrmOnly
-            ? 'FEX CRM only is on. No external CRM connection required.'
-            : 'FEX CRM only is off. An enabled external integration is required.'}
+          {isDeliveryModePending ? 'Saving delivery preference…' : fexDigitalOnly
+            ? 'FEX Digital only is on. No external CRM connection required.'
+            : 'FEX Digital only is off. An enabled external integration is required.'}
         </Typography>
       </Paper>
       {/* Account-level summary: what's left to deliver, and the number

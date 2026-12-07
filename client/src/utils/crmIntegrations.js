@@ -48,4 +48,4 @@ export const hasDeliveryCrm = (data, brand, overrides = {}) =>
   );
 
 // Explicit opt-in only; strings and missing values stay off.
-export const isFexCrmOnly = (data) => data?.fexCrmOnly === true;
+export const isFexDigitalOnly = (data) => data?.fexDigitalOnly === true;
