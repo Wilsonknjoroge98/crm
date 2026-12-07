@@ -15,7 +15,7 @@ import ProfilePopover from './ProfilePopover';
 import OffersPopover, { FREE_LEAD_OFFERS } from './OffersPopover';
 
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { stringToColor } from '../utils/helpers';
 import { useSelector } from 'react-redux';
@@ -56,6 +56,7 @@ export default function NavBar() {
 
   const { user, isAuthenticated } = useSelector((state) => state.user);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const agentData = useAgent();
 
@@ -115,6 +116,9 @@ export default function NavBar() {
   const handleSignOut = async () => {
     handleMenuClose();
     await supabase.auth.signOut();
+    // Drop the signed-out agent's cached data so the next login on this
+    // browser can't see it.
+    queryClient.clear();
     navigate('/login');
   };
 
