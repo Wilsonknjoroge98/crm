@@ -5,6 +5,7 @@ import {
   CRM_INTEGRATIONS,
   KEYLEY_RINGY_SETUP_URL,
   hasDeliveryCrm,
+  isFexCrmOnly,
 } from '../src/utils/crmIntegrations.js';
 
 const guide = 'https://docs.google.com/document/d/1Kkaq6MMviMIaVh3iqZibDjymdAfrBT8iMHBjsuZooxY/edit?tab=t.0#heading=h.75ols7jcnv4y';
@@ -51,7 +52,18 @@ test('missing and truthy non-boolean flags do not look connected', () => {
 
 test('only Keyley Web gets the direct guide action; other setup controls stay local', () => {
   const source = readFileSync(new URL('../src/components/LeadsLedger.jsx', import.meta.url), 'utf8');
-  assert.match(source, /setupAction: keyleySetup/);
+  assert.match(source, /setupAction: fexCrmOnly \? deliverySetup : keyleySetup/);
   assert.match(source, /const keyleySetup = \([\s\S]*?href=\{KEYLEY_RINGY_SETUP_URL\}[\s\S]*?target='_blank'[\s\S]*?rel='noopener noreferrer'/);
   assert.match(source, /setupAction: deliverySetup/);
+});
+
+
+test('FEX-only preference is explicit, global and separate from external connections', () => {
+  for (const value of [undefined, null, false, 'true', 'false', 1, 0, {}, []]) {
+    assert.equal(isFexCrmOnly({ fexCrmOnly: value }), false);
+  }
+  assert.equal(isFexCrmOnly(), false);
+  assert.equal(isFexCrmOnly({ fexCrmOnly: true }), true);
+  assert.equal(hasDeliveryCrm({ fexCrmOnly: true }, 'gsq'), false);
+  assert.equal(hasDeliveryCrm({ fexCrmOnly: true }, 'keyley'), false);
 });

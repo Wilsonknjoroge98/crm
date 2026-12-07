@@ -3,6 +3,8 @@ import {
   Box,
   Button,
   Paper,
+  FormControlLabel,
+  Switch,
   Stack,
   TextField,
   Tooltip,
@@ -26,7 +28,7 @@ import {
   labelSx,
   StatusChip,
 } from '../views/marketplace/ui';
-import { KEYLEY_RINGY_SETUP_URL } from '../utils/crmIntegrations';
+import { isFexCrmOnly, KEYLEY_RINGY_SETUP_URL } from '../utils/crmIntegrations';
 import { LEAD_PRODUCTS, purchaseHref } from '../views/marketplace/catalog';
 
 // Built like the marketplace's tier tables (Store.jsx GroupCard): one
@@ -278,6 +280,26 @@ const AgentLedger = ({
   const [editingPhone, setEditingPhone] = useState(false);
   const [phoneDraft, setPhoneDraft] = useState('');
 
+  const fexCrmOnly = isFexCrmOnly(data);
+  const gsqDeliveryReady = fexCrmOnly || hasCrm;
+  const keyleyDeliveryReady = fexCrmOnly || hasKeyleyCrm;
+  const { mutate: saveDeliveryMode, isPending: isDeliveryModePending } = useMutation({
+    mutationFn: patchAccount,
+    onSuccess: (_, { data: saved }) => {
+      queryClient.setQueriesData({ queryKey: ['account'] }, (account) =>
+        account ? { ...account, fexCrmOnly: saved.fexCrmOnly } : account,
+      );
+      queryClient.invalidateQueries({ queryKey: ['account'] });
+      enqueueSnackbar('Delivery preference saved', SNACKBAR_SUCCESS_OPTIONS);
+    },
+    onError: (error) => {
+      enqueueSnackbar(
+        error?.response?.data?.message || 'Failed to save delivery preference.',
+        SNACKBAR_ERROR_OPTIONS,
+      );
+    },
+  });
+
   const phone = data?.phone;
   const startPhoneEdit = () => {
     setPhoneDraft(formatPhone(phone));
@@ -385,13 +407,14 @@ const AgentLedger = ({
   // opens its dedicated onboarding guide.
   const hasStates = states.length > 0;
   const crmSetupDetail = ({ crmConnected, ringyNote }) => {
-    if (crmConnected && hasStates) return 'Delivers automatically';
+    if (crmConnected && hasStates)
+      return fexCrmOnly ? 'Delivers to FEX CRM only' : 'Delivers automatically';
     if (!crmConnected && !hasStates)
-      return 'Select your states and connect a CRM';
+      return 'Select states and choose FEX CRM only or connect a CRM';
     if (!hasStates) return 'Select your licensed states';
     return ringyNote
-      ? 'Connect a CRM. Ringy needs its own Keyley connection.'
-      : 'Connect a CRM';
+      ? 'Choose FEX CRM only or connect a CRM. Ringy needs its own Keyley connection.'
+      : 'Choose FEX CRM only or connect a CRM';
   };
   const deliverySetup = (
     <ActionButton
@@ -462,21 +485,28 @@ const AgentLedger = ({
             <>
               <Num>{data?.verified ?? 0}</Num> verified ·{' '}
               <Num>{data?.unverified ?? 0}</Num> unverified
+              {!(hasStates && gsqDeliveryReady) && (
+                <Box component='span' sx={{ display: 'block' }}>
+                  {crmSetupDetail({ crmConnected: gsqDeliveryReady })}
+                </Box>
+              )}
             </>
           ),
           balance: data?.outstandingLeads ?? 0,
           lastSeconds: data?.lastIssuedDate?._seconds,
           productId: 'website',
+          needsSetup: !(hasStates && gsqDeliveryReady),
+          setupAction: deliverySetup,
           pausable: true,
           agentPaused: !deliver,
         }),
         buildRow({
           name: 'Instant Form',
-          detail: crmSetupDetail({ crmConnected: hasCrm }),
+          detail: crmSetupDetail({ crmConnected: gsqDeliveryReady }),
           balance: data?.instantForms ?? 0,
           lastSeconds: data?.instantFormsLastIssuedDate?._seconds,
           productId: 'instant',
-          needsSetup: !(hasStates && hasCrm),
+          needsSetup: !(hasStates && gsqDeliveryReady),
           setupAction: deliverySetup,
         }),
         liveTransferRow({
@@ -495,14 +525,14 @@ const AgentLedger = ({
           // The Ringy note only helps an agent who has Ringy on for GSQ:
           // Keyley needs its own Ringy connection (keyleyRingyEnabled).
           detail: crmSetupDetail({
-            crmConnected: hasKeyleyCrm,
+            crmConnected: keyleyDeliveryReady,
             ringyNote: data?.ringyEnabled === true,
           }),
           balance: data?.keyleyLeads ?? 0,
           lastSeconds: data?.keyleyLastIssuedDate?._seconds,
           productId: 'keyley',
-          needsSetup: !(hasStates && hasKeyleyCrm),
-          setupAction: keyleySetup,
+          needsSetup: !(hasStates && keyleyDeliveryReady),
+          setupAction: fexCrmOnly ? deliverySetup : keyleySetup,
         }),
         liveTransferRow({
           productId: 'keyley_transfer',
@@ -530,6 +560,36 @@ const AgentLedger = ({
 
   return (
     <Stack spacing={2.5} sx={{ maxWidth: 880 }}>
+      <Paper variant='outlined' sx={{ ...CARD_SX, px: { xs: 2, sm: 3 }, py: 2.5 }}>
+        <Typography component='h3' sx={{ ...labelSx, mb: 1 }}>
+          Lead delivery
+        </Typography>
+        <FormControlLabel
+          sx={{ ml: 0, mr: 0, gap: 1 }}
+          label='Use FEX CRM only'
+          control={
+            <Switch
+              checked={fexCrmOnly}
+              disabled={isDeliveryModePending || !email}
+              slotProps={{ input: { 'aria-describedby': 'fex-crm-only-description' } }}
+              onChange={(event) => saveDeliveryMode({
+                data: { email, fexCrmOnly: event.target.checked },
+              })}
+            />
+          }
+        />
+        <Typography id='fex-crm-only-description' variant='body2' color='text.secondary' sx={{ mt: 1 }}>
+          Applies to GSQ Website, GSQ Instant Forms and Keyley. New leads go to FEX
+          CRM, not external CRMs or their SMS bots. Saved integrations, balances,
+          licensed states and pause controls are kept. Live transfers and existing
+          bot automations are unchanged.
+        </Typography>
+        <Typography variant='body2' sx={{ mt: 1, fontWeight: 600 }} role='status'>
+          {isDeliveryModePending ? 'Saving delivery preference…' : fexCrmOnly
+            ? 'FEX CRM only is on. No external CRM connection required.'
+            : 'FEX CRM only is off. An enabled external integration is required.'}
+        </Typography>
+      </Paper>
       {/* Account-level summary: what's left to deliver, and the number
           live transfers and new-lead texts go to. */}
       <Paper

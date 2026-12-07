@@ -252,6 +252,8 @@ gsqRouter.get('/', async (req, res) => {
 
   const data = {
     ...snapshot.data(),
+    // Missing or malformed legacy values never opt an agent in.
+    fexCrmOnly: snapshot.data()?.fexCrmOnly === true,
     liveTransfers,
     lastDialedDate,
     lastBridgedDate,
@@ -367,6 +369,7 @@ gsqRouter.patch('/', async (req, res) => {
       ghlEnabled,
       insurDialEnabled,
       sendBlueEnabled,
+      fexCrmOnly,
       bio,
       imageUrl,
       image,
@@ -381,6 +384,10 @@ gsqRouter.patch('/', async (req, res) => {
 
   if (authError || !authenticatedEmail || email !== authenticatedEmail) {
     return res.status(403).send({ message: 'Forbidden' });
+  }
+
+  if (fexCrmOnly !== undefined && typeof fexCrmOnly !== 'boolean') {
+    return res.status(400).send({ message: 'fexCrmOnly must be a boolean' });
   }
 
   logger.log('Agent account update request received:', {
@@ -481,6 +488,11 @@ gsqRouter.patch('/', async (req, res) => {
   }
 
   const updateObject = {};
+
+  // Global preference only: keep integrations, balances, states and pauses.
+  if (fexCrmOnly !== undefined) {
+    updateObject.fexCrmOnly = fexCrmOnly;
+  }
 
   if (deliver !== undefined) {
     updateObject.deliver = deliver;

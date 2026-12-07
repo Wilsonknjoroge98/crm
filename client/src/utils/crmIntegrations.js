@@ -46,3 +46,6 @@ export const hasDeliveryCrm = (data, brand, overrides = {}) =>
       (!integrationBrand || integrationBrand === brand) &&
       (overrides[key] ?? data?.[field]) === true,
   );
+
+// Explicit opt-in only; strings and missing values stay off.
+export const isFexCrmOnly = (data) => data?.fexCrmOnly === true;
