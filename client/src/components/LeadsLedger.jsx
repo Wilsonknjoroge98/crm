@@ -131,7 +131,8 @@ const ActionNote = ({ children }) => (
 
 const productById = (id) => LEAD_PRODUCTS.find((product) => product.id === id);
 
-const SourceCard = ({ title, rows }) => (
+// The outlined card, title and shaded header row both ledgers use.
+const LedgerCard = ({ title, columns, headers, children }) => (
   <Paper
     variant='outlined'
     sx={{
@@ -155,20 +156,36 @@ const SourceCard = ({ title, rows }) => (
 
     <Box
       sx={{
-        ...COLUMNS,
+        ...columns,
         py: 1.25,
         bgcolor: HEADER_SHADE,
         borderTop: `1px solid ${DIVIDER}`,
         borderBottom: `1px solid ${DIVIDER}`,
       }}
     >
-      <Typography sx={labelSx}>Product</Typography>
-      <Typography sx={{ ...labelSx, ...WIDE_ONLY }}>Status</Typography>
-      <Typography sx={labelSx}>Balance</Typography>
-      <Typography sx={{ ...labelSx, ...WIDE_ONLY }}>Last delivered</Typography>
-      <span />
+      {headers}
     </Box>
 
+    {children}
+  </Paper>
+);
+
+const SourceCard = ({ title, rows }) => (
+  <LedgerCard
+    title={title}
+    columns={COLUMNS}
+    headers={
+      <>
+        <Typography sx={labelSx}>Product</Typography>
+        <Typography sx={{ ...labelSx, ...WIDE_ONLY }}>Status</Typography>
+        <Typography sx={labelSx}>Balance</Typography>
+        <Typography sx={{ ...labelSx, ...WIDE_ONLY }}>
+          Last delivered
+        </Typography>
+        <span />
+      </>
+    }
+  >
     {rows.map((row, i) => {
       // Empty rows step back to secondary text so funded ones stand out;
       // colour rather than opacity, so the text keeps its contrast.
@@ -240,10 +257,10 @@ const SourceCard = ({ title, rows }) => (
         </Box>
       );
     })}
-  </Paper>
+  </LedgerCard>
 );
 
-const LeadsLedger = ({
+const AgentLedger = ({
   data,
   email,
   states,
@@ -524,19 +541,6 @@ const LeadsLedger = ({
               </Typography>
             </Stack>
           </Box>
-          <Button
-            variant='contained'
-            onClick={() => navigate('/purchase-leads')}
-            sx={{
-              bgcolor: 'action.main',
-              color: 'action.contrastText',
-              fontWeight: 600,
-              whiteSpace: 'nowrap',
-              '&:hover': { bgcolor: '#C49F2B' },
-            }}
-          >
-            Purchase Leads
-          </Button>
         </Box>
 
         {/* agents/{email} plus every live transfer pool the agent is in,
@@ -634,5 +638,153 @@ const LeadsLedger = ({
     </Stack>
   );
 };
+
+// Admins see what's owed across every agent, by product, rather than an
+// agent's own delivery status. Same cards; Agents counts the agents holding
+// a balance of that product.
+const ADMIN_COLUMNS = {
+  ...COLUMNS,
+  gridTemplateColumns: {
+    xs: 'minmax(0, 1fr) 64px 88px',
+    sm: 'minmax(0, 1fr) 112px 136px',
+  },
+};
+
+const AdminLedger = ({ data }) => {
+  const counts = data?.agentCounts || {};
+  const sources = [
+    {
+      title: 'GSQ',
+      rows: [
+        {
+          name: 'Web',
+          detail: (
+            <>
+              <Num>{data?.verified ?? 0}</Num> verified ·{' '}
+              <Num>{data?.unverified ?? 0}</Num> unverified
+            </>
+          ),
+          total: data?.outstandingLeads ?? 0,
+          agents: counts.web ?? 0,
+        },
+        {
+          name: 'Instant Form',
+          total: data?.instantForms ?? 0,
+          agents: counts.instant ?? 0,
+        },
+        {
+          name: 'Live Transfer',
+          total: data?.liveTransfers ?? 0,
+          agents: counts.transfer ?? 0,
+        },
+      ],
+    },
+    {
+      title: 'Keyley',
+      rows: [
+        {
+          name: 'Web',
+          total: data?.keyleyLeads ?? 0,
+          agents: counts.keyley ?? 0,
+        },
+        {
+          name: 'Live Transfer',
+          total: data?.keyleyLiveTransfers ?? 0,
+          agents: counts.keyley_transfer ?? 0,
+        },
+      ],
+    },
+  ];
+  const total = sources
+    .flatMap(({ rows }) => rows)
+    .reduce((sum, row) => sum + row.total, 0);
+
+  return (
+    <Stack spacing={2.5} sx={{ maxWidth: 880 }}>
+      <Paper
+        variant='outlined'
+        sx={{ ...CARD_SX, px: { xs: 2, sm: 3 }, py: 2.5 }}
+      >
+        <Typography sx={{ ...labelSx, mb: 0.5 }}>Total outstanding</Typography>
+        <Stack direction='row' spacing={1} alignItems='baseline'>
+          <Num sx={{ fontSize: '2rem', fontWeight: 700, lineHeight: 1 }}>
+            {total.toLocaleString()}
+          </Num>
+          <Typography color='text.secondary' sx={{ fontSize: '0.875rem' }}>
+            {total === 1 ? 'lead' : 'leads'} owed across all agents
+          </Typography>
+        </Stack>
+      </Paper>
+
+      {sources.map(({ title, rows }) => (
+        <LedgerCard
+          key={title}
+          title={title}
+          columns={ADMIN_COLUMNS}
+          headers={
+            <>
+              <Typography sx={labelSx}>Product</Typography>
+              <Typography sx={labelSx}>Agents</Typography>
+              <Typography sx={labelSx}>Outstanding</Typography>
+            </>
+          }
+        >
+          {rows.map((row, i) => {
+            const muted = row.total === 0;
+            return (
+              <Box
+                key={row.name}
+                sx={{
+                  ...ADMIN_COLUMNS,
+                  py: 2,
+                  ...(i > 0 && { borderTop: `1px solid ${DIVIDER}` }),
+                }}
+              >
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography
+                    sx={{
+                      fontWeight: 600,
+                      color: muted ? 'text.secondary' : 'text.primary',
+                    }}
+                  >
+                    {row.name}
+                  </Typography>
+                  {row.detail && (
+                    <Typography
+                      component='div'
+                      sx={{ fontSize: '0.8125rem', color: 'text.secondary' }}
+                    >
+                      {row.detail}
+                    </Typography>
+                  )}
+                </Box>
+                <Num sx={{ color: 'text.secondary' }}>
+                  {row.agents.toLocaleString()}
+                </Num>
+                <Num
+                  sx={{
+                    fontWeight: muted ? 500 : 700,
+                    color: muted ? 'text.secondary' : 'text.primary',
+                  }}
+                >
+                  {row.total.toLocaleString()}
+                </Num>
+              </Box>
+            );
+          })}
+        </LedgerCard>
+      ))}
+    </Stack>
+  );
+};
+
+// The super-admin account's profile data is the all-agent totals (GET /gsq
+// sets aggregate), so it gets the totals view instead of its own ledger.
+const LeadsLedger = (props) =>
+  props.data?.aggregate ? (
+    <AdminLedger data={props.data} />
+  ) : (
+    <AgentLedger {...props} />
+  );
 
 export default LeadsLedger;

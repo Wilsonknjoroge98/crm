@@ -280,6 +280,13 @@ gsqRouter.get('/', async (req, res) => {
     const keyleySnap = await db.collection('keyley').get();
     const keyleyDocs = keyleySnap.docs.map((doc) => doc.data());
 
+    const keyleyLiveTransfersSnap = await db
+      .collection('keyley_live_transfers')
+      .get();
+    const keyleyLiveTransfersDocs = keyleyLiveTransfersSnap.docs.map((doc) =>
+      doc.data(),
+    );
+
     const agentCollection = db.collection('agents');
 
     const agentSnap = await agentCollection.get();
@@ -307,43 +314,42 @@ gsqRouter.get('/', async (req, res) => {
       }
     }
 
-    const outstandingLeads = agents.reduce(
-      (acc, curr) => acc + (curr.outstandingLeads || 0),
-      0,
+    // Outstanding across every agent, and how many agents hold some.
+    const outstanding = (docs, field) => ({
+      total: docs.reduce((acc, curr) => acc + (curr[field] || 0), 0),
+      agents: docs.filter((doc) => (doc[field] || 0) > 0).length,
+    });
+    const web = outstanding(agents, 'outstandingLeads');
+    const transfers = outstanding(
+      liveTransfersDocs,
+      'outstandingLiveTransfers',
     );
-    const verified = agents.reduce(
-      (acc, curr) => acc + (curr.verified || 0),
-      0,
-    );
-    const unverified = agents.reduce(
-      (acc, curr) => acc + (curr.unverified || 0),
-      0,
-    );
-
-    liveTransfers = liveTransfersDocs.reduce(
-      (acc, curr) => acc + (curr.outstandingLiveTransfers || 0),
-      0,
-    );
-
-    instantForms = instantFormsDocs.reduce(
-      (acc, curr) => acc + (curr.outstandingInstantForms || 0),
-      0,
-    );
-
-    const keyleyLeads = keyleyDocs.reduce(
-      (acc, curr) => acc + (curr.outstandingLeads || 0),
-      0,
+    const instant = outstanding(instantFormsDocs, 'outstandingInstantForms');
+    const keyleyWeb = outstanding(keyleyDocs, 'outstandingLeads');
+    const keyleyTransfers = outstanding(
+      keyleyLiveTransfersDocs,
+      'outstandingLiveTransfers',
     );
 
     return res.status(200).send({
       name: 'Admin',
       email: SUPER_ADMIN_EMAIL,
-      outstandingLeads,
-      verified,
-      unverified,
-      liveTransfers,
-      instantForms,
-      keyleyLeads,
+      // The Leads tab shows these totals instead of an agent's own ledger.
+      aggregate: true,
+      outstandingLeads: web.total,
+      verified: outstanding(agents, 'verified').total,
+      unverified: outstanding(agents, 'unverified').total,
+      liveTransfers: transfers.total,
+      instantForms: instant.total,
+      keyleyLeads: keyleyWeb.total,
+      keyleyLiveTransfers: keyleyTransfers.total,
+      agentCounts: {
+        web: web.agents,
+        instant: instant.agents,
+        transfer: transfers.agents,
+        keyley: keyleyWeb.agents,
+        keyley_transfer: keyleyTransfers.agents,
+      },
     });
   }
 
