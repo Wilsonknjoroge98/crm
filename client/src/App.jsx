@@ -9,7 +9,7 @@ import NavBar from './components/NavBar';
 
 import Typography from '@mui/material/Typography';
 
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from '@mui/material/styles';
 import { createAppTheme } from './utils/theme';
 
@@ -80,6 +80,20 @@ const App = () => {
       navigate('/login');
     }
   }, [agent]);
+
+  // Redirect during render, not in an effect: effects run after paint, so a
+  // protected page would flash its logged-out state (e.g. Profile's "No
+  // Account Found") for a frame on sign-out. The recovery hash is left to the
+  // effect above, which sends it to /reset-password instead.
+  if (
+    authInitialized &&
+    !isAuthenticated &&
+    !isPublicRoute &&
+    !isLegalRoute &&
+    !window.location.hash.includes('type=recovery')
+  ) {
+    return <Navigate to='/login' replace />;
+  }
 
   if (agent && agent?.active === false) {
     return (

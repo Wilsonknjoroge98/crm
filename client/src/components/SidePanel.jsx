@@ -32,6 +32,7 @@ import { useTheme } from '@mui/material/styles';
 
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAgent } from '../hooks/useAgent';
 import { supabase } from '../utils/supabase';
 import { useInboxContext } from '../hooks/useInbox';
@@ -49,6 +50,7 @@ const NavIcon = ({ icon: Icon, isActive }) => (
 const SidePanel = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const { isAuthenticated } = useSelector((state) => state.user);
   const agent = useAgent();
@@ -70,6 +72,9 @@ const SidePanel = () => {
     try {
       console.log('Signing out user...');
       await supabase.auth.signOut();
+      // Drop the signed-out agent's cached data so the next login on this
+      // browser can't see it.
+      queryClient.clear();
 
       navigate('/login');
       console.log('User signed out successfully');
