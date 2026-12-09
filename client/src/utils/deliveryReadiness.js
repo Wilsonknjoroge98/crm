@@ -2,8 +2,8 @@ import { hasDeliveryCrm, isFexDigitalOnly } from './crmIntegrations.js';
 
 // What each lead product needs before gsq will deliver it, read from the
 // gsq account (GET /gsq: agents/{email} plus the pool docs). The Leads
-// ledger shows it per product; onboarding turns it into the steps an agent
-// still has to take for the products they want.
+// ledger shows it per product; onboarding and checkout turn it into the
+// steps an agent still has to take for the products they hold or are buying.
 //
 // Mirrors gsq (utils/deliveryCrm.js hasDeliveryRoute):
 //   - website / instant / keyley: agents/{email}.states must cover the
@@ -28,9 +28,8 @@ export const PRODUCT_REQUIREMENTS = {
   banked: [],
 };
 
-// Valid agents/{email}.leadInterests entries: the products an agent said
-// they want. Same list as LEAD_INTERESTS in server/functions/endpoints/gsq.js.
-export const LEAD_INTERESTS = Object.keys(PRODUCT_REQUIREMENTS);
+// Lead product ids, as in views/marketplace/catalog.js.
+export const DELIVERY_PRODUCTS = Object.keys(PRODUCT_REQUIREMENTS);
 
 const TRANSFER_PRODUCTS = new Set(['transfer', 'keyley_transfer']);
 
@@ -73,21 +72,22 @@ export const productReadiness = (productId, account, options) => {
 // { [productId]: { ready, missing } } for every lead product.
 export const deliveryReadiness = (account, options) =>
   Object.fromEntries(
-    LEAD_INTERESTS.map((id) => [id, productReadiness(id, account, options)]),
+    DELIVERY_PRODUCTS.map((id) => [id, productReadiness(id, account, options)]),
   );
 
-// Only known products, once each, in LEAD_INTERESTS order. Anything else in
-// a stored value (an old or mistyped key) is dropped.
-export const normalizeInterests = (interests) =>
-  Array.isArray(interests)
-    ? LEAD_INTERESTS.filter((id) => interests.includes(id))
+// Only known products, once each, in DELIVERY_PRODUCTS order. Anything
+// else (non-lead products like the line or bot) is dropped.
+export const normalizeProducts = (products) =>
+  Array.isArray(products)
+    ? DELIVERY_PRODUCTS.filter((id) => products.includes(id))
     : [];
 
-// The steps an agent still has to take for the products they want, in
-// SETUP_STEPS order, each with the products it unblocks. Aged-only (or no
-// interests) needs nothing; live transfers never ask for a CRM.
-export const setupPlan = (interests, account, options) => {
-  const products = normalizeInterests(interests);
+// The steps an agent still has to take for the given products (e.g. what's
+// in their cart, or what they hold a balance of), in SETUP_STEPS order, each
+// with the products it unblocks. Aged or banked alone need nothing; live
+// transfers never ask for a CRM.
+export const setupPlan = (productIds, account, options) => {
+  const products = normalizeProducts(productIds);
   return SETUP_STEPS.map((step) => ({
     step,
     products: products.filter((id) =>

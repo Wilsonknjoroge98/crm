@@ -23,18 +23,6 @@ const {
   matchCategory,
 } = require('../shared/sales_products');
 
-// Products an agent can pick in onboarding (agents/{email}.leadInterests).
-// Same list as LEAD_INTERESTS in client/src/utils/deliveryReadiness.js.
-const LEAD_INTERESTS = [
-  'website',
-  'instant',
-  'transfer',
-  'keyley',
-  'keyley_transfer',
-  'aged',
-  'banked',
-];
-
 // eslint-disable-next-line new-cap
 const gsqRouter = express.Router();
 
@@ -382,7 +370,6 @@ gsqRouter.patch('/', async (req, res) => {
       insurDialEnabled,
       sendBlueEnabled,
       fexDigitalOnly,
-      leadInterests,
       bio,
       imageUrl,
       image,
@@ -401,16 +388,6 @@ gsqRouter.patch('/', async (req, res) => {
 
   if (fexDigitalOnly !== undefined && typeof fexDigitalOnly !== 'boolean') {
     return res.status(400).send({ message: 'fexDigitalOnly must be a boolean' });
-  }
-
-  if (
-    leadInterests !== undefined &&
-    (!Array.isArray(leadInterests) ||
-      leadInterests.some((id) => !LEAD_INTERESTS.includes(id)))
-  ) {
-    return res.status(400).send({
-      message: `leadInterests must list products from: ${LEAD_INTERESTS.join(', ')}`,
-    });
   }
 
   logger.log('Agent account update request received:', {
@@ -516,14 +493,6 @@ gsqRouter.patch('/', async (req, res) => {
   // Integrations, balances, states and pauses are untouched.
   if (fexDigitalOnly !== undefined) {
     updateObject.fexDigitalOnly = fexDigitalOnly;
-  }
-
-  // The products the agent told onboarding they want. The CRM's own
-  // record: gsq delivery never reads it.
-  if (leadInterests !== undefined) {
-    updateObject.leadInterests = LEAD_INTERESTS.filter((id) =>
-      leadInterests.includes(id),
-    );
   }
 
   if (deliver !== undefined) {

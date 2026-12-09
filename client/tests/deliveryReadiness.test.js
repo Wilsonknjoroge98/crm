@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  LEAD_INTERESTS,
+  DELIVERY_PRODUCTS,
   deliveryReadiness,
-  normalizeInterests,
+  normalizeProducts,
   productReadiness,
   setupPlan,
 } from '../src/utils/deliveryReadiness.js';
@@ -113,14 +113,14 @@ test('unknown products are an error, not silently ready', () => {
   assert.throws(() => productReadiness('line', READY), /Unknown lead product/);
 });
 
-test('normalizeInterests keeps known products once, in a fixed order', () => {
-  assert.deepEqual(normalizeInterests(['keyley', 'website', 'x', 'website']), [
+test('normalizeProducts keeps lead products once, in a fixed order', () => {
+  assert.deepEqual(normalizeProducts(['keyley', 'website', 'line', 'website']), [
     'website',
     'keyley',
   ]);
-  assert.deepEqual(normalizeInterests('website'), []);
-  assert.deepEqual(normalizeInterests(undefined), []);
-  assert.deepEqual(LEAD_INTERESTS, [
+  assert.deepEqual(normalizeProducts('website'), []);
+  assert.deepEqual(normalizeProducts(undefined), []);
+  assert.deepEqual(DELIVERY_PRODUCTS, [
     'website',
     'instant',
     'transfer',
