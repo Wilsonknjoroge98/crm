@@ -491,17 +491,28 @@ const AgentLedger = ({
     {
       title: 'GSQ',
       rows: [
+        // gsq's findAndReserveAgent only issues GSQ Web leads to agents whose
+        // states cover the lead's state (missing counts as none). No CRM is
+        // needed.
         buildRow({
           name: 'Web',
-          detail: (
+          detail: hasStates ? (
             <>
               <Num>{data?.verified ?? 0}</Num> verified ·{' '}
               <Num>{data?.unverified ?? 0}</Num> unverified
             </>
+          ) : (
+            'Select your licensed states'
           ),
           balance: data?.outstandingLeads ?? 0,
           lastSeconds: data?.lastIssuedDate?._seconds,
           productId: 'website',
+          needsSetup: !hasStates,
+          setupAction: (
+            <ActionButton primary onClick={onEditStates}>
+              Set up
+            </ActionButton>
+          ),
           pausable: true,
           agentPaused: !deliver,
         }),

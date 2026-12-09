@@ -5,6 +5,8 @@ import {
   Typography,
   CircularProgress,
   Alert,
+  Chip,
+  Autocomplete,
   Divider,
   Link,
   Stack,
@@ -14,10 +16,11 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { postAgent, validateInvite } from '../utils/query';
 import { enqueueSnackbar } from 'notistack';
-import { toTitleCase } from '../utils/helpers';
+import { formatPhone, toE164, toTitleCase } from '../utils/helpers';
 import {
   NPN_HELP,
   NPN_PATTERN,
+  STATE_OPTIONS,
   SNACKBAR_SUCCESS_OPTIONS,
   SNACKBAR_ERROR_OPTIONS,
 } from '../utils/constants';
@@ -34,6 +37,12 @@ export default function SignUp() {
   const [npn, setNpn] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  // Licensed states, as STATE_OPTIONS entries. Every lead type except aged
+  // leads only reaches agents with states set, so they're asked for here.
+  const [states, setStates] = useState([]);
+  // Rings for live transfers and gets new-lead texts. Leads never see it:
+  // the producer page's Call Now uses the central line.
+  const [phone, setPhone] = useState('');
   const [confirmPass, setConfirmPass] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -69,6 +78,12 @@ export default function SignUp() {
     setLastName((v) => v || prefill.last_name || '');
     setEmail((v) => v || prefill.email || '');
     setNpn((v) => v || (prefill.npn || '').replace(/\D/g, ''));
+    setPhone((v) => v || formatPhone(prefill.phone || ''));
+    setStates((v) =>
+      v.length > 0
+        ? v
+        : STATE_OPTIONS.filter(({ code }) => prefill.states?.includes(code)),
+    );
   }, [tokenValidation]);
 
   useEffect(() => {
@@ -88,6 +103,8 @@ export default function SignUp() {
       setErrorMsg('Failed to create account. Please try again.');
     },
   });
+
+  const phoneValid = toE164(phone) !== null;
 
   const tokenInvalid =
     !token || tokenError || (tokenValidation && !tokenValidation.valid);
@@ -124,6 +141,8 @@ export default function SignUp() {
           last_name: lastName,
           email,
           npn,
+          phone: toE164(phone),
+          states: states.map(({ code }) => code),
           role: 'agent',
           level: 80,
           token,
@@ -235,6 +254,33 @@ export default function SignUp() {
               required
             />
             <TextField
+              label='Mobile phone'
+              type='tel'
+              fullWidth
+              size='small'
+              inputProps={{ inputMode: 'tel', autoComplete: 'tel' }}
+              value={phone}
+              onChange={(e) => setPhone(formatPhone(e.target.value))}
+              error={phone.length > 0 && !phoneValid}
+              helperText={
+                <>
+                  New-lead texts and live transfer calls come to this number.
+                  Leads never see it.{' '}
+                  <Link
+                    href='/privacy-policy'
+                    target='_blank'
+                    rel='noopener noreferrer'
+                    underline='hover'
+                    color='inherit'
+                    fontWeight={500}
+                  >
+                    Privacy Policy
+                  </Link>
+                </>
+              }
+              required
+            />
+            <TextField
               label='NPN'
               type='text'
               fullWidth
@@ -247,6 +293,32 @@ export default function SignUp() {
                 npn.length > 0 && !NPN_PATTERN.test(npn) ? NPN_HELP : ''
               }
               required
+            />
+            <Autocomplete
+              multiple
+              size='small'
+              disableCloseOnSelect
+              options={STATE_OPTIONS}
+              getOptionLabel={(option) => option.name}
+              isOptionEqualToValue={(a, b) => a.code === b.code}
+              value={states}
+              onChange={(_, value) => setStates(value)}
+              renderTags={(value, getTagProps) =>
+                value.map((option, index) => {
+                  const { key, ...tag } = getTagProps({ index });
+                  return (
+                    <Chip key={key} size='small' label={option.code} {...tag} />
+                  );
+                })
+              }
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label='Licensed states'
+                  helperText='You only receive leads from these states.'
+                  required={states.length === 0}
+                />
+              )}
             />
             <TextField
               label='Password'
@@ -276,7 +348,12 @@ export default function SignUp() {
               variant='contained'
               color='primary'
               fullWidth
-              disabled={loading || !NPN_PATTERN.test(npn)}
+              disabled={
+                loading ||
+                !NPN_PATTERN.test(npn) ||
+                !phoneValid ||
+                states.length === 0
+              }
               sx={{ mt: 1 }}
             >
               {loading ? <CircularProgress size={20} /> : 'Create Account'}

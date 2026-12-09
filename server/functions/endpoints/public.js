@@ -2,9 +2,50 @@ const express = require('express');
 const logger = require('firebase-functions/logger');
 const { supabaseService } = require('../services/supabase');
 const dayjs = require('dayjs');
+const { Firestore } = require('firebase-admin/firestore');
+const STATE_ABBREV_MAP = require('../shared/constants/state_abbrev_map');
+const { normalizeAgentPhone } = require('../shared/agent_phone');
 
 // eslint-disable-next-line new-cap
 const publicRouter = express.Router();
+
+const STATE_CODES = new Set(Object.values(STATE_ABBREV_MAP));
+
+// Unique upper-case postal codes, or null when any entry isn't one.
+const parseStates = (value) => {
+  if (!Array.isArray(value)) return null;
+  const states = [
+    ...new Set(
+      value.map((s) => (typeof s === 'string' ? s.trim().toUpperCase() : '')),
+    ),
+  ];
+  return states.every((s) => STATE_CODES.has(s)) ? states : null;
+};
+
+// Every lead pool in gsq (GSQ Web, Instant Form, Keyley Web, live transfers)
+// only issues to agents whose agents/{email}.states covers the lead's state,
+// and live transfers ring agents/{email}.phone, which also gets new-lead
+// texts. So both are written there at sign-up. A merge write: gsq's
+// ensureAgentDoc backfills the other fields on first purchase and keeps
+// these. A value an existing gsq agent already has is left alone. Returns
+// the fields written.
+const seedAgentDelivery = async (email, { states, phone }) => {
+  const db = new Firestore({
+    projectId: process.env.GSQ_PROJECT_ID,
+    credentials: JSON.parse(process.env.GSQ_SERVICE_ACCOUNT_KEY),
+  });
+  const ref = db.doc(`agents/${email.toLowerCase()}`);
+  const existing = (await ref.get()).data() || {};
+  const update = {};
+  if (!Array.isArray(existing.states) || existing.states.length === 0) {
+    update.states = states;
+  }
+  if (!existing.phone) update.phone = phone;
+  if (Object.keys(update).length > 0) {
+    await ref.set(update, { merge: true });
+  }
+  return Object.keys(update);
+};
 
 publicRouter.get('/invite/validate', async (req, res) => {
   const { token } = req.query;
@@ -52,7 +93,7 @@ publicRouter.get('/invite/validate', async (req, res) => {
     // other invite (or a failed lookup) just has no prefill.
     const { data: request } = await supabaseService
       .from('access_requests')
-      .select('first_name, last_name, email, npn')
+      .select('first_name, last_name, email, npn, states, phone')
       .eq('invite_token', token)
       .maybeSingle();
 
@@ -77,13 +118,26 @@ publicRouter.post('/agent', async (req, res) => {
       return res.status(400).json({ error: 'Missing userId' });
     }
 
+    const states = parseStates(agent.states);
+    if (!states || states.length === 0) {
+      return res
+        .status(400)
+        .json({ error: 'Pick the states you are licensed in' });
+    }
+
+    const phone = normalizeAgentPhone(agent.phone);
+    if (!phone) {
+      return res.status(400).json({ error: 'Enter a 10-digit US phone number' });
+    }
+
     let uplineAgentId = null;
     let orgId = agent.orgId ?? null;
+    let inviteUnused = false;
 
     if (agent.token) {
       const { data: invite, error: inviteError } = await supabaseService
         .from('invites')
-        .select('upline_agent_id, agents ( org_id, level )')
+        .select('used, upline_agent_id, agents ( org_id, level )')
         .eq('token', agent.token)
         .maybeSingle();
 
@@ -97,6 +151,7 @@ publicRouter.post('/agent', async (req, res) => {
           .json({ error: 'Failed to resolve upline from invite' });
       }
 
+      inviteUnused = !!invite && !invite.used;
       uplineAgentId = invite?.upline_agent_id ?? null;
       orgId = invite?.agents?.org_id ?? null;
       agent.level = invite?.agents?.level - 5 ?? agent.level;
@@ -126,6 +181,29 @@ publicRouter.post('/agent', async (req, res) => {
     }
 
     logger.log('Agent created successfully:', data[0]);
+
+    // This route is public, so gsq is only written for a sign-up that came
+    // through an unused invite. The account already exists by now: a failed
+    // write is logged, and the Leads page's Set up still asks for states and
+    // a phone.
+    if (inviteUnused && agent.email) {
+      try {
+        const written = await seedAgentDelivery(agent.email, {
+          states,
+          phone,
+        });
+        logger.log('Delivery details at sign-up', {
+          email: agent.email,
+          states,
+          written,
+        });
+      } catch (seedError) {
+        logger.error('Failed to write delivery details to gsq at sign-up', {
+          email: agent.email,
+          errorMessage: seedError?.message,
+        });
+      }
+    }
 
     if (agent.token) {
       await supabaseService
