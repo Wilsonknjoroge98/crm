@@ -15,7 +15,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { patchAccount } from '../utils/query';
-import { CRM_INTEGRATIONS, hasDeliveryCrm } from '../utils/crmIntegrations';
+import { CRM_INTEGRATIONS } from '../utils/crmIntegrations';
 
 import { useAgent } from '../hooks/useAgent';
 import { enqueueSnackbar } from 'notistack';
@@ -233,9 +233,7 @@ const AccountDetails = ({ data, defaultTab }) => {
         <LeadsLedger
           data={data}
           email={agent?.email}
-          states={states}
-          hasCrm={hasDeliveryCrm(data, 'gsq', crmOverrides)}
-          hasKeyleyCrm={hasDeliveryCrm(data, 'keyley', crmOverrides)}
+          crmOverrides={crmOverrides}
           deliver={Boolean(deliver)}
           isDeliverPending={isPending}
           onToggleDeliver={(newValue) => {

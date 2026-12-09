@@ -52,16 +52,18 @@ test('missing and truthy non-boolean flags do not look connected', () => {
 
 test('Set up opens states first, then the CRM dialog; only Keyley connects via its guide', () => {
   const source = readFileSync(new URL('../src/components/LeadsLedger.jsx', import.meta.url), 'utf8');
-  assert.match(source, /hasStates \? setCrmSetupFor\(source\) : onEditStates\(\)/);
+  assert.match(source, /readiness\[productId\]\.missing\.includes\('states'\)\s*\? onEditStates\(\)\s*: setCrmSetupFor\(source\)/);
   assert.match(source, /setupAction: keyleySetup/);
   assert.match(source, /setupAction: deliverySetup/);
   assert.match(source, /crmSetupFor === 'keyley'[\s\S]*?href: KEYLEY_RINGY_SETUP_URL[\s\S]*?target: '_blank'[\s\S]*?rel: 'noopener noreferrer'/);
 });
 
+// The rule itself is tested in deliveryReadiness.test.js; the ledger reads it.
 test('FEX Digital only stands in for a CRM on Instant Form and Keyley Web', () => {
   const source = readFileSync(new URL('../src/components/LeadsLedger.jsx', import.meta.url), 'utf8');
-  assert.match(source, /const gsqDeliveryReady = hasCrm \|\| fexDigitalOnly/);
-  assert.match(source, /const keyleyDeliveryReady = hasKeyleyCrm \|\| fexDigitalOnly/);
+  assert.match(source, /const readiness = deliveryReadiness\(data, \{ crmOverrides \}\)/);
+  assert.match(source, /needsSetup: !readiness\.instant\.ready/);
+  assert.match(source, /needsSetup: !readiness\.keyley\.ready/);
   assert.match(source, /saveFexDigitalOnly\(\{ data: \{ email, fexDigitalOnly: true \} \}\)/);
 });
 

@@ -26,7 +26,8 @@ import {
   labelSx,
   StatusChip,
 } from '../views/marketplace/ui';
-import { isFexDigitalOnly, KEYLEY_RINGY_SETUP_URL } from '../utils/crmIntegrations';
+import { KEYLEY_RINGY_SETUP_URL } from '../utils/crmIntegrations';
+import { deliveryReadiness } from '../utils/deliveryReadiness';
 import CrmSetupDialog from './CrmSetupDialog';
 import { LEAD_PRODUCTS, purchaseHref } from '../views/marketplace/catalog';
 
@@ -265,9 +266,7 @@ const SourceCard = ({ title, rows }) => (
 const AgentLedger = ({
   data,
   email,
-  states,
-  hasCrm,
-  hasKeyleyCrm,
+  crmOverrides,
   deliver,
   onToggleDeliver,
   isDeliverPending,
@@ -281,11 +280,9 @@ const AgentLedger = ({
   // Which source's Set up opened the CRM dialog: 'gsq', 'keyley' or null.
   const [crmSetupFor, setCrmSetupFor] = useState(null);
 
-  // FEX Digital only stands in for a connected CRM (every lead lands in FEX
-  // Digital anyway); connected CRMs still get leads either way.
-  const fexDigitalOnly = isFexDigitalOnly(data);
-  const gsqDeliveryReady = hasCrm || fexDigitalOnly;
-  const keyleyDeliveryReady = hasKeyleyCrm || fexDigitalOnly;
+  // What each product still needs before gsq delivers it (states, phone, a
+  // CRM or FEX Digital only); the same rules onboarding uses.
+  const readiness = deliveryReadiness(data, { crmOverrides });
 
   const { mutate: saveFexDigitalOnly, isPending: isFexDigitalOnlyPending } =
     useMutation({
@@ -408,25 +405,28 @@ const AgentLedger = ({
   // Instant Form and Keyley Web start on their own once states and a CRM
   // (or FEX Digital only) are set. Set up opens the states dialog first,
   // then the CRM dialog (CrmSetupDialog).
-  const hasStates = states.length > 0;
-  const crmSetupDetail = ({ crmConnected, ringyNote }) => {
-    if (crmConnected && hasStates) return 'Delivers automatically';
-    if (!crmConnected && !hasStates)
-      return 'Select your states and connect a CRM';
-    if (!hasStates) return 'Select your licensed states';
+  const crmSetupDetail = (productId, { ringyNote } = {}) => {
+    const { missing } = readiness[productId];
+    const needsStates = missing.includes('states');
+    const needsCrm = missing.some((step) => step.startsWith('crm_'));
+    if (!needsStates && !needsCrm) return 'Delivers automatically';
+    if (needsStates && needsCrm) return 'Select your states and connect a CRM';
+    if (needsStates) return 'Select your licensed states';
     return ringyNote
       ? 'Connect a CRM. Ringy needs its own Keyley connection.'
       : 'Connect a CRM';
   };
-  const openSetup = (source) =>
-    hasStates ? setCrmSetupFor(source) : onEditStates();
+  const openSetup = (source, productId) =>
+    readiness[productId].missing.includes('states')
+      ? onEditStates()
+      : setCrmSetupFor(source);
   const deliverySetup = (
-    <ActionButton primary onClick={() => openSetup('gsq')}>
+    <ActionButton primary onClick={() => openSetup('gsq', 'instant')}>
       Set up
     </ActionButton>
   );
   const keyleySetup = (
-    <ActionButton primary onClick={() => openSetup('keyley')}>
+    <ActionButton primary onClick={() => openSetup('keyley', 'keyley')}>
       Set up
     </ActionButton>
   );
@@ -456,26 +456,26 @@ const AgentLedger = ({
   // lastBridgedDate: the last call the agent accepted, whether or not it ran
   // past the 90 seconds that use up a transfer.
   // The dialer only rings agents licensed in the caller's state
-  // (isLicensedForCaller in gsq). An empty list matches no one; a missing
-  // one, on older docs, matches everyone, so only empty counts as unset.
-  const transferStatesMissing =
-    Array.isArray(data?.states) && data.states.length === 0;
-  const liveTransferDetail = () => {
-    if (!phone && transferStatesMissing) {
+  // (isLicensedForCaller in gsq); deliveryReadiness has the details.
+  const liveTransferDetail = (productId) => {
+    const { missing } = readiness[productId];
+    const needsPhone = missing.includes('phone');
+    const needsStates = missing.includes('states');
+    if (needsPhone && needsStates) {
       return 'Add a phone number and select your states';
     }
-    if (!phone) return 'Add a phone number to receive calls';
-    if (transferStatesMissing) return 'Select your licensed states';
+    if (needsPhone) return 'Add a phone number to receive calls';
+    if (needsStates) return 'Select your licensed states';
     return 'Rings your phone';
   };
   const liveTransferRow = ({ productId, adminPaused, balance, lastSeconds }) =>
     buildRow({
       name: 'Live Transfer',
-      detail: liveTransferDetail(),
+      detail: liveTransferDetail(productId),
       balance,
       lastSeconds,
       productId,
-      needsSetup: !phone || transferStatesMissing,
+      needsSetup: !readiness[productId].ready,
       // The phone first: it's edited right here; states open their dialog.
       setupAction: phone ? (
         <ActionButton primary onClick={onEditStates}>
@@ -491,12 +491,10 @@ const AgentLedger = ({
     {
       title: 'GSQ',
       rows: [
-        // gsq's findAndReserveAgent only issues GSQ Web leads to agents whose
-        // states cover the lead's state (missing counts as none). No CRM is
-        // needed.
+        // States only; no CRM (findAndReserveAgent in gsq).
         buildRow({
           name: 'Web',
-          detail: hasStates ? (
+          detail: readiness.website.ready ? (
             <>
               <Num>{data?.verified ?? 0}</Num> verified ·{' '}
               <Num>{data?.unverified ?? 0}</Num> unverified
@@ -507,7 +505,7 @@ const AgentLedger = ({
           balance: data?.outstandingLeads ?? 0,
           lastSeconds: data?.lastIssuedDate?._seconds,
           productId: 'website',
-          needsSetup: !hasStates,
+          needsSetup: !readiness.website.ready,
           setupAction: (
             <ActionButton primary onClick={onEditStates}>
               Set up
@@ -518,11 +516,11 @@ const AgentLedger = ({
         }),
         buildRow({
           name: 'Instant Form',
-          detail: crmSetupDetail({ crmConnected: gsqDeliveryReady }),
+          detail: crmSetupDetail('instant'),
           balance: data?.instantForms ?? 0,
           lastSeconds: data?.instantFormsLastIssuedDate?._seconds,
           productId: 'instant',
-          needsSetup: !(hasStates && gsqDeliveryReady),
+          needsSetup: !readiness.instant.ready,
           setupAction: deliverySetup,
         }),
         liveTransferRow({
@@ -540,14 +538,13 @@ const AgentLedger = ({
           name: 'Web',
           // The Ringy note only helps an agent who has Ringy on for GSQ:
           // Keyley needs its own Ringy connection (keyleyRingyEnabled).
-          detail: crmSetupDetail({
-            crmConnected: keyleyDeliveryReady,
+          detail: crmSetupDetail('keyley', {
             ringyNote: data?.ringyEnabled === true,
           }),
           balance: data?.keyleyLeads ?? 0,
           lastSeconds: data?.keyleyLastIssuedDate?._seconds,
           productId: 'keyley',
-          needsSetup: !(hasStates && keyleyDeliveryReady),
+          needsSetup: !readiness.keyley.ready,
           setupAction: keyleySetup,
         }),
         liveTransferRow({
