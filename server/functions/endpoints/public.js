@@ -47,6 +47,26 @@ const seedAgentDelivery = async (email, { states, phone }) => {
   return Object.keys(update);
 };
 
+// True when the auth user is the owner of `email`. False on any mismatch
+// or lookup failure, which only skips the gsq write.
+const ownsEmail = async (userId, email) => {
+  if (typeof email !== 'string' || !email) return false;
+  const { data, error } = await supabaseService.auth.admin.getUserById(userId);
+  const authEmail = data?.user?.email;
+  const owns =
+    !error &&
+    typeof authEmail === 'string' &&
+    authEmail.toLowerCase() === email.toLowerCase();
+  if (!owns) {
+    logger.warn('Sign-up email does not match its auth user; gsq not written', {
+      userId,
+      email,
+      lookupError: error?.message,
+    });
+  }
+  return owns;
+};
+
 publicRouter.get('/invite/validate', async (req, res) => {
   const { token } = req.query;
 
@@ -183,20 +203,24 @@ publicRouter.post('/agent', async (req, res) => {
     logger.log('Agent created successfully:', data[0]);
 
     // This route is public, so gsq is only written for a sign-up that came
-    // through an unused invite. The account already exists by now: a failed
-    // write is logged, and the Leads page's Set up still asks for states and
-    // a phone.
-    if (inviteUnused && agent.email) {
+    // through an unused invite, and only for the email of the auth user
+    // just created: otherwise anyone with an invite could put their phone on
+    // another agent's gsq doc and get their new-lead texts. The account
+    // already exists by now: a failed write is logged, and the Leads page's
+    // Set up still asks for states and a phone.
+    if (inviteUnused) {
       try {
-        const written = await seedAgentDelivery(agent.email, {
-          states,
-          phone,
-        });
-        logger.log('Delivery details at sign-up', {
-          email: agent.email,
-          states,
-          written,
-        });
+        if (await ownsEmail(agent.userId, agent.email)) {
+          const written = await seedAgentDelivery(agent.email, {
+            states,
+            phone,
+          });
+          logger.log('Delivery details at sign-up', {
+            email: agent.email,
+            states,
+            written,
+          });
+        }
       } catch (seedError) {
         logger.error('Failed to write delivery details to gsq at sign-up', {
           email: agent.email,

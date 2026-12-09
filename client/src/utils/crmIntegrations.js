@@ -39,6 +39,8 @@ export const CRM_INTEGRATIONS = [
 
 // InsurDial is no longer offered in the list, but existing connections
 // still qualify for delivery server-side. Hiding it must not disconnect them.
+// Same name and rule as gsq (functions/utils/deliveryCrm.js) and the crm
+// server (server/functions/shared/delivery_crm.js): only `true` counts.
 export const hasDeliveryCrm = (data, brand, overrides = {}) =>
   data?.insurDialEnabled === true ||
   CRM_INTEGRATIONS.some(

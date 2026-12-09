@@ -7,8 +7,18 @@ jest.mock('firebase-functions/logger', () => ({
 let mockInvite;
 let mockAccessRequest;
 const mockInsert = jest.fn();
+let mockAuthUser;
+let mockAuthError;
 jest.mock('../services/supabase', () => ({
   supabaseService: {
+    auth: {
+      admin: {
+        getUserById: async () => ({
+          data: { user: mockAuthUser },
+          error: mockAuthError,
+        }),
+      },
+    },
     from: (table) => {
       if (table === 'invites') {
         return {
@@ -82,6 +92,8 @@ beforeEach(() => {
   process.env.GSQ_SERVICE_ACCOUNT_KEY = '{}';
   mockInvite = { used: false, upline_agent_id: 'up', agents: { org_id: 'o', level: 90 } };
   mockAccessRequest = null;
+  mockAuthUser = { email: 'Agent@example.invalid' };
+  mockAuthError = null;
   mockExistingDoc = undefined;
   mockInsert.mockClear();
   mockSet.mockClear();
@@ -143,6 +155,16 @@ describe('delivery details at sign-up', () => {
     arrange();
     expect((await signUp({ states: ['TX'] })).status).toBe(201);
     expect(mockDb.doc).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['another email', () => { mockAuthUser = { email: 'victim@example.invalid' }; }],
+    ['a failed auth lookup', () => { mockAuthUser = null; mockAuthError = { message: 'down' }; }],
+  ])('does not write to gsq when the auth user has %s', async (_label, arrange) => {
+    arrange();
+    expect((await signUp({ states: ['TX'] })).status).toBe(201);
+    expect(mockDb.doc).not.toHaveBeenCalled();
+    expect(mockInsert).toHaveBeenCalled();
   });
 
   test('a failed gsq write still creates the account', async () => {

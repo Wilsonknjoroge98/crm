@@ -26,7 +26,7 @@ const makeApp = (sessionEmail = EMAIL) => {
 const setupDb = (config) => {
   const update = jest.fn().mockResolvedValue();
   mockDb.doc.mockReturnValue({
-    get: async () => ({ exists: true }), update,
+    get: async () => ({ exists: true, data: () => ({}) }), update,
   });
   const configDoc = jest.fn(() => ({
     get: async () => ({ exists: config !== undefined, data: () => config }),

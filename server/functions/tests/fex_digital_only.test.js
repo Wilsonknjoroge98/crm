@@ -39,7 +39,14 @@ const patch = (account, app = makeApp()) =>
 describe('global FEX Digital only delivery preference', () => {
   test.each([true, false])('persists %p without external credentials or other delivery edits', async (value) => {
     expect((await patch({ fexDigitalOnly: value })).status).toBe(200);
-    expect(update).toHaveBeenCalledWith({ fexDigitalOnly: value, name: '', npn: '', slug: '' });
+    // Choosing it with no CRM connected also starts GSQ Web delivery.
+    expect(update).toHaveBeenCalledWith({
+      fexDigitalOnly: value,
+      name: '',
+      npn: '',
+      slug: '',
+      ...(value && { deliver: true }),
+    });
     expect(mockDb.collection).not.toHaveBeenCalled();
   });
   test.each(['true', 'false', 1, 0, null, {}, []])('rejects non-boolean %p without any write', async (value) => {

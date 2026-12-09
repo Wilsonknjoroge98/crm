@@ -11,6 +11,7 @@ const { supabaseService } = require('../services/supabase');
 const { SUPER_ADMIN_EMAIL } = require('../integrations/GSQ');
 const { bioProblem, normalizeBio } = require('../shared/bio');
 const { getAgentSendblueKeys } = require('../integrations/sendblue');
+const { startsGsqWebDelivery } = require('../shared/delivery_crm');
 const {
   normalizeAgentPhone,
   existingLiveTransferRefs,
@@ -147,7 +148,12 @@ gsqRouter.patch('/insurdial-config', async (req, res) => {
     { token: token.trim() },
     { merge: true },
   );
-  batch.update(ref, { insurDialEnabled: true });
+  const update = { insurDialEnabled: true };
+  // A first confirmed GSQ CRM also turns GSQ Web delivery on.
+  if (startsGsqWebDelivery(snapshot.data(), { ...snapshot.data(), ...update })) {
+    update.deliver = true;
+  }
+  batch.update(ref, update);
   await batch.commit();
 
   res.status(200).send({ message: 'InsurDial API key saved successfully' });
@@ -601,6 +607,18 @@ gsqRouter.patch('/', async (req, res) => {
     if (integration.value !== undefined) {
       updateObject[integration.field] = integration.value;
     }
+  }
+
+  // Connecting a first GSQ CRM, or choosing FEX Digital only, also turns
+  // GSQ Web delivery on, unless this same request sets deliver itself.
+  if (
+    deliver === undefined &&
+    startsGsqWebDelivery(snapshot.data(), {
+      ...snapshot.data(),
+      ...updateObject,
+    })
+  ) {
+    updateObject.deliver = true;
   }
 
   if (normalizedPhone === undefined) {

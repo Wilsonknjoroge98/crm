@@ -153,7 +153,7 @@ describe('PATCH /gsq sendBlueEnabled', () => {
   const setupPatchDb = (configDocs) => {
     const update = jest.fn().mockResolvedValue();
     mockPatchDb.doc.mockReturnValue({
-      get: jest.fn().mockResolvedValue({ exists: true }),
+      get: jest.fn().mockResolvedValue({ exists: true, data: () => ({}) }),
       update,
     });
     const configDoc = jest.fn((id) => ({
