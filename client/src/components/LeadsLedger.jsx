@@ -421,7 +421,7 @@ const AgentLedger = ({
       ? onEditStates()
       : setCrmSetupFor(source);
   const deliverySetup = (
-    <ActionButton primary onClick={() => openSetup('gsq', 'instant')}>
+    <ActionButton primary onClick={() => openSetup('gsq', 'website')}>
       Set up
     </ActionButton>
   );
@@ -491,7 +491,8 @@ const AgentLedger = ({
     {
       title: 'GSQ',
       rows: [
-        // States only; no CRM (findAndReserveAgent in gsq).
+        // Same setup as Instant Form: states, then a GSQ CRM or FEX
+        // Digital only (hasDeliveryRoute in gsq).
         buildRow({
           name: 'Web',
           detail: readiness.website.ready ? (
@@ -500,17 +501,13 @@ const AgentLedger = ({
               <Num>{data?.unverified ?? 0}</Num> unverified
             </>
           ) : (
-            'Select your licensed states'
+            crmSetupDetail('website')
           ),
           balance: data?.outstandingLeads ?? 0,
           lastSeconds: data?.lastIssuedDate?._seconds,
           productId: 'website',
           needsSetup: !readiness.website.ready,
-          setupAction: (
-            <ActionButton primary onClick={onEditStates}>
-              Set up
-            </ActionButton>
-          ),
+          setupAction: deliverySetup,
           pausable: true,
           agentPaused: !deliver,
         }),

@@ -5,11 +5,11 @@ import { hasDeliveryCrm, isFexDigitalOnly } from './crmIntegrations.js';
 // ledger shows it per product; onboarding turns it into the steps an agent
 // still has to take for the products they want.
 //
-// Mirrors gsq:
-//   - website: findAndReserveAgent, agents/{email}.states must cover the
-//     lead's state (missing counts as none). No CRM needed.
-//   - instant / keyley: states, plus that brand's CRM or FEX Digital only.
-//     Instant Forms use the GSQ Web lead vendor, so GSQ's CRM covers both.
+// Mirrors gsq (utils/deliveryCrm.js hasDeliveryRoute):
+//   - website / instant / keyley: agents/{email}.states must cover the
+//     lead's state (missing counts as none), plus that brand's CRM or FEX
+//     Digital only. Instant Forms use the GSQ Web lead vendor, so GSQ's CRM
+//     covers both.
 //   - transfer / keyley_transfer: a phone to ring, and states
 //     (isLicensedForCaller). There, a missing states field matches every
 //     caller and only an empty list matches no one.
@@ -19,7 +19,7 @@ import { hasDeliveryCrm, isFexDigitalOnly } from './crmIntegrations.js';
 export const SETUP_STEPS = ['states', 'phone', 'crm_gsq', 'crm_keyley'];
 
 export const PRODUCT_REQUIREMENTS = {
-  website: ['states'],
+  website: ['states', 'crm_gsq'],
   instant: ['states', 'crm_gsq'],
   transfer: ['states', 'phone'],
   keyley: ['states', 'crm_keyley'],

@@ -22,15 +22,33 @@ test('a fully set up agent can receive every product', () => {
   }
 });
 
-test('GSQ Web needs states and no CRM; a missing states field counts as none', () => {
-  assert.deepEqual(productReadiness('website', { states: ['TX'] }), {
-    ready: true,
-    missing: [],
-  });
-  assert.deepEqual(productReadiness('website', {}).missing, ['states']);
-  assert.deepEqual(productReadiness('website', { states: [] }).missing, [
+test('GSQ Web mirrors Instant Forms: states plus a GSQ CRM or FEX Digital only', () => {
+  assert.deepEqual(productReadiness('website', { states: ['TX'] }).missing, [
+    'crm_gsq',
+  ]);
+  assert.equal(
+    productReadiness('website', { states: ['TX'], ringyEnabled: true }).ready,
+    true,
+  );
+  assert.equal(
+    productReadiness('website', { states: ['TX'], fexDigitalOnly: true }).ready,
+    true,
+  );
+  assert.equal(
+    productReadiness('website', { states: ['TX'], keyleyRingyEnabled: true })
+      .ready,
+    false,
+  );
+  // A missing states field counts as none.
+  assert.deepEqual(productReadiness('website', { ringyEnabled: true }).missing, [
     'states',
   ]);
+  for (const account of [{}, NEW_AGENT, READY, { states: ['TX'] }]) {
+    assert.deepEqual(
+      productReadiness('website', account),
+      productReadiness('instant', account),
+    );
+  }
 });
 
 test('live transfers need a phone, never a CRM; only an empty states list blocks them', () => {
@@ -128,7 +146,7 @@ test('setupPlan: live transfers ask for states and phone, never a CRM', () => {
 test('setupPlan: web leads across both brands list one CRM step per brand', () => {
   assert.deepEqual(setupPlan(['keyley', 'instant', 'website'], NEW_AGENT), [
     { step: 'states', products: ['website', 'instant', 'keyley'] },
-    { step: 'crm_gsq', products: ['instant'] },
+    { step: 'crm_gsq', products: ['website', 'instant'] },
     { step: 'crm_keyley', products: ['keyley'] },
   ]);
 });
