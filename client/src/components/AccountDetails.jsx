@@ -32,11 +32,7 @@ import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
 import AgentCardSettings from './AgentCardSettings';
 import SendblueKeysDialog from './SendblueKeysDialog';
 import LeadsLedger from './LeadsLedger';
-
-const SERIF = '"Libre Baskerville", serif';
-const SANS = '"Inter", sans-serif';
-const MONO = '"JetBrains Mono", monospace';
-const BORDER = '#E5E7EB';
+import { BORDER, INK, MONO, SANS, labelSx } from '../views/marketplace/ui';
 
 const STATUS_PILL_BASE = {
   height: 20,
@@ -142,10 +138,7 @@ const AccountDetails = ({ data, defaultTab }) => {
           boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
         }}
       >
-        <Typography
-          variant='h6'
-          sx={{ fontFamily: SERIF, fontWeight: 700, mb: 1 }}
-        >
+        <Typography variant='h6' sx={{ fontWeight: 700, mb: 1 }}>
           No Account Found
         </Typography>
         <Typography
@@ -293,7 +286,13 @@ const AccountDetails = ({ data, defaultTab }) => {
                         <HubOutlinedIcon sx={{ fontSize: '1.35rem' }} />
                       </Box>
                       <Box>
-                        <Stack direction='row' spacing={1} alignItems='center' useFlexGap sx={{ flexWrap: 'wrap' }}>
+                        <Stack
+                          direction='row'
+                          spacing={1}
+                          alignItems='center'
+                          useFlexGap
+                          sx={{ flexWrap: 'wrap' }}
+                        >
                           <Typography
                             variant='subtitle1'
                             sx={{ fontWeight: 600, color: 'text.primary' }}
@@ -443,9 +442,11 @@ const AccountDetails = ({ data, defaultTab }) => {
                   sx={{ color: 'text.secondary', fontSize: '1.25rem' }}
                 />
                 <Box>
+                  {/* Card titles inside a tab: the CRM's small label, as on the
+                      Leads tab; serif is for page and dialog headings. */}
                   <Typography
-                    variant='subtitle1'
-                    sx={{ fontWeight: 700, fontFamily: SERIF }}
+                    component='h3'
+                    sx={{ ...labelSx, fontSize: '0.8rem', color: INK }}
                   >
                     Licensed States
                   </Typography>

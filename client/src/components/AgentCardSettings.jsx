@@ -1,37 +1,37 @@
+// AgentCardSettings.jsx
+// Account → Producer Page: the page a lead lands on right after verifying
+// their number. Settings on the left (photo, bio, link), a live preview on
+// the right of each brand's page (GSQ Website, Keyley Website) at phone or
+// desktop width.
 import React from 'react';
 import {
   Avatar,
   Box,
   Button,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Divider,
-  FormControl,
   FormControlLabel,
-  InputLabel,
-  MenuItem,
-  Paper,
+  IconButton,
   Radio,
   RadioGroup,
-  Select,
   Slider,
+  Tab,
+  Tabs,
   Stack,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
   Tooltip,
+  Paper,
   Typography,
 } from '@mui/material';
-import DesktopWindowsOutlinedIcon from '@mui/icons-material/DesktopWindowsOutlined';
-import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
 import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined';
-import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import PhoneIphoneOutlinedIcon from '@mui/icons-material/PhoneIphoneOutlined';
-import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import OpenInNewOutlinedIcon from '@mui/icons-material/OpenInNewOutlined';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSelector } from 'react-redux';
 import { enqueueSnackbar } from 'notistack';
 
 import { patchAccount } from '../utils/query';
@@ -48,31 +48,185 @@ import {
   SNACKBAR_SUCCESS_OPTIONS,
 } from '../utils/constants';
 import PageLoader from './PageLoader';
-
-const SPECIALTIES = [
-  'Final Expense',
-  'Annuities',
-  'Mortgage Protection',
-  'Term Life',
-  'Indexed Universal Life',
-];
+import {
+  BORDER,
+  DIVIDER,
+  INK,
+  MONO,
+  SANS,
+  labelSx,
+} from '../views/marketplace/ui';
 
 const CROP_SIZE = 260;
 const MAX_ZOOM = 3;
-const MOBILE_FRAME_WIDTH = 390;
-const MOBILE_FRAME_ZOOM = 0.85;
-const DESKTOP_FRAME_WIDTH = 1400;
+
+// The preview renders the real page at a real viewport width, then scales it
+// to fit the card, so it never crops or reflows. Both modes share one height
+// so switching doesn't make the page jump.
+const PREVIEW_HEIGHT = 680;
+const VIEWPORT_WIDTH = { mobile: 390, desktop: 1280 };
+
+// Each brand's producer page, at <origin>/agents/<slug>. With ?preview (this
+// tab) GSQ hides its scrollbar and Keyley shows the funnel's last screen for
+// this agent; without it, both are pages the agent can share.
+const IS_PRODUCTION = import.meta.env.MODE === 'production';
+const PRODUCER_PAGES = {
+  gsq: {
+    label: 'GSQ Website',
+    host: IS_PRODUCTION ? 'getseniorquotes.com' : 'life-quoter-staging.web.app',
+    origin: IS_PRODUCTION
+      ? 'https://getseniorquotes.com'
+      : 'http://life-quoter-staging.web.app',
+  },
+  keyley: {
+    label: 'Keyley Website',
+    host: IS_PRODUCTION ? 'keyley.com' : 'keyley-staging.web.app',
+    origin: IS_PRODUCTION
+      ? 'https://keyley.com'
+      : 'https://keyley-staging.web.app',
+  },
+};
+
+const getInitials = (name) => {
+  if (!name) return '?';
+  const words = name.trim().split(' ');
+  if (words.length === 1) return words[0][0].toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+};
+
+// One labelled row of the settings card: label and action on top, value below.
+function SettingRow({ label, action, children }) {
+  return (
+    <Box sx={{ py: 2.25, borderTop: `1px solid ${DIVIDER}` }}>
+      <Stack
+        direction='row'
+        alignItems='center'
+        justifyContent='space-between'
+        sx={{ minHeight: 28, mb: 1 }}
+      >
+        <Typography sx={labelSx}>{label}</Typography>
+        {action}
+      </Stack>
+      {children}
+    </Box>
+  );
+}
+
+const rowActionSx = {
+  minWidth: 0,
+  px: 1,
+  py: 0.25,
+  textTransform: 'none',
+  fontWeight: 600,
+  fontSize: '0.8125rem',
+};
+
+// One producer page link: brand on top, address below, copy and open beside.
+function PageLink({ label, address, url, onCopy }) {
+  return (
+    <Stack direction='row' alignItems='center' spacing={1}>
+      <Box sx={{ minWidth: 0, flex: 1 }}>
+        <Typography variant='body2' sx={{ fontWeight: 600 }}>
+          {label}
+        </Typography>
+        <Typography
+          variant='body2'
+          noWrap
+          title={address}
+          sx={{
+            fontFamily: MONO,
+            fontSize: '0.75rem',
+            color: 'text.secondary',
+          }}
+        >
+          {address}
+        </Typography>
+      </Box>
+      <Stack direction='row' spacing={0.25} sx={{ mr: -0.5, flexShrink: 0 }}>
+        <Tooltip title='Copy link' arrow>
+          <IconButton
+            size='small'
+            aria-label={`Copy ${label} link`}
+            onClick={() => onCopy(url)}
+          >
+            <ContentCopyOutlinedIcon sx={{ fontSize: 15 }} />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title='Open in a new tab' arrow>
+          <IconButton
+            size='small'
+            aria-label={`Open ${label} in a new tab`}
+            component='a'
+            href={url}
+            target='_blank'
+            rel='noopener noreferrer'
+          >
+            <OpenInNewOutlinedIcon sx={{ fontSize: 15 }} />
+          </IconButton>
+        </Tooltip>
+      </Stack>
+    </Stack>
+  );
+}
+
+// The live page at exactly `width`. The ?preview param tells the page it's
+// framed here, and it hides its own scrollbar (gsq-web), so nothing is
+// guessed or clipped on this side.
+function PageFrame({ url, width, height, loaded, onLoad }) {
+  return (
+    <Box
+      sx={{
+        position: 'relative',
+        width,
+        height,
+        overflow: 'hidden',
+        bgcolor: '#FFFFFF',
+      }}
+    >
+      {url && (
+        <Box
+          key={url}
+          component='iframe'
+          src={url}
+          title='Producer page preview'
+          onLoad={onLoad}
+          sx={{
+            display: 'block',
+            width,
+            height,
+            border: 0,
+            visibility: loaded ? 'visible' : 'hidden',
+          }}
+        />
+      )}
+      {!loaded && (
+        <Stack
+          alignItems='center'
+          justifyContent='center'
+          sx={{ position: 'absolute', inset: 0 }}
+        >
+          <PageLoader
+            inline
+            size='sm'
+            minHeight={0}
+            caption={url ? 'Loading preview…' : 'Preparing preview…'}
+          />
+        </Stack>
+      )}
+    </Box>
+  );
+}
 
 export default function AgentCardSettings({ accountData, agentData }) {
   const [bioOpen, setBioOpen] = React.useState(false);
-  const [tagsOpen, setTagsOpen] = React.useState(false);
   const [imageOpen, setImageOpen] = React.useState(false);
-  const [previewOpen, setPreviewOpen] = React.useState(true);
-  const [previewMode, setPreviewMode] = React.useState('desktop');
+  const [previewBrand, setPreviewBrand] = React.useState('gsq');
+  const [previewMode, setPreviewMode] = React.useState('mobile');
   const [previewLoaded, setPreviewLoaded] = React.useState(false);
   const [previewVersion, setPreviewVersion] = React.useState(0);
-  const [previewSlug, setPreviewSlug] = React.useState('');
-  const [previewPending, setPreviewPending] = React.useState(false);
+  const [preparedSlug, setPreparedSlug] = React.useState('');
+  const [prepareFailed, setPrepareFailed] = React.useState(false);
+  const [stageWidth, setStageWidth] = React.useState(0);
   const [imageSrc, setImageSrc] = React.useState('');
   const [imageScale, setImageScale] = React.useState(1);
   const [imageOffset, setImageOffset] = React.useState({ x: 0, y: 0 });
@@ -80,39 +234,47 @@ export default function AgentCardSettings({ accountData, agentData }) {
   const [dragStart, setDragStart] = React.useState(null);
   const [bioDraft, setBioDraft] = React.useState('');
   const [bioChoice, setBioChoice] = React.useState('custom');
-  const [specialtyDraft, setSpecialtyDraft] = React.useState([]);
-  const [scrollbarWidth, setScrollbarWidth] = React.useState(0);
-  const [desktopZoom, setDesktopZoom] = React.useState(1);
   const cropImageRef = React.useRef(null);
   const cropPreviewRef = React.useRef(null);
-  const desktopFrameRef = React.useRef(null);
+  const stageRef = React.useRef(null);
+  const preparingRef = React.useRef(false);
   const queryClient = useQueryClient();
 
+  // The server only accepts account writes for the signed-in email, the same
+  // one Profile loads the account with; the agents row can differ (e.g. case).
+  const authEmail = useSelector((state) => state?.user?.user?.email);
+  const accountEmail = authEmail || agentData?.email;
+  const slug = accountData?.slug || preparedSlug;
+  // No account yet (Profile still shows the tabs on a 404): nothing to save
+  // to or preview until it's set up.
+  const hasAccount = Boolean(accountData);
+
+  // The page address is made on the first save; make it now if this agent
+  // has never saved, so the preview has something to load.
   React.useEffect(() => {
-    const outer = document.createElement('div');
-    outer.style.visibility = 'hidden';
-    outer.style.overflow = 'scroll';
-    document.body.appendChild(outer);
-    const inner = document.createElement('div');
-    outer.appendChild(inner);
-    setScrollbarWidth(outer.offsetWidth - inner.offsetWidth);
-    outer.parentNode.removeChild(outer);
-  }, []);
+    if (!hasAccount || slug || !accountEmail || preparingRef.current) {
+      return;
+    }
+    preparingRef.current = true;
+    patchAccount({ data: { email: accountEmail } })
+      .then((updatedAccount) => {
+        if (!updatedAccount?.slug) setPrepareFailed(true);
+        setPreparedSlug(updatedAccount?.slug || '');
+        queryClient.invalidateQueries({ queryKey: ['account'] });
+      })
+      // Not something the agent did, so no toast: the tab says it instead.
+      .catch(() => setPrepareFailed(true));
+  }, [hasAccount, slug, accountEmail, queryClient]);
 
   React.useEffect(() => {
-    if (previewMode !== 'desktop' || !previewOpen) return undefined;
-    const el = desktopFrameRef.current;
+    const el = stageRef.current;
     if (!el) return undefined;
-    const updateZoom = () => {
-      setDesktopZoom(
-        Math.max(0.1, Math.min(1, el.offsetWidth / DESKTOP_FRAME_WIDTH)),
-      );
-    };
-    updateZoom();
-    const observer = new ResizeObserver(updateZoom);
+    const measure = () => setStageWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [previewMode, previewOpen]);
+  }, []);
 
   const { mutate: saveProfile, isPending } = useMutation({
     mutationFn: patchAccount,
@@ -120,7 +282,6 @@ export default function AgentCardSettings({ accountData, agentData }) {
       enqueueSnackbar('Profile updated!', SNACKBAR_SUCCESS_OPTIONS);
       queryClient.invalidateQueries({ queryKey: ['account'] });
       setBioOpen(false);
-      setTagsOpen(false);
       setImageOpen(false);
       setImageSrc('');
       setPreviewLoaded(false);
@@ -131,13 +292,6 @@ export default function AgentCardSettings({ accountData, agentData }) {
       enqueueSnackbar(message, SNACKBAR_ERROR_OPTIONS);
     },
   });
-
-  const getInitials = (name) => {
-    if (!name) return '?';
-    const words = name.trim().split(' ');
-    if (words.length === 1) return words[0][0].toUpperCase();
-    return (words[0][0] + words[1][0]).toUpperCase();
-  };
 
   const openBioEditor = () => {
     const current = accountData?.bio || '';
@@ -153,19 +307,6 @@ export default function AgentCardSettings({ accountData, agentData }) {
       : BIO_PRESETS.find((preset) => preset.id === bioChoice)?.text || '';
   const customBioProblem = bioChoice === 'custom' ? bioProblem(bioDraft) : null;
   const customBioLength = normalizeBio(bioDraft).length;
-
-  const openTagsEditor = () => {
-    setSpecialtyDraft(accountData?.specialties || []);
-    setTagsOpen(true);
-  };
-
-  const toggleSpecialty = (specialty) => {
-    setSpecialtyDraft((current) =>
-      current.includes(specialty)
-        ? current.filter((item) => item !== specialty)
-        : [...current, specialty],
-    );
-  };
 
   const selectImage = (file) => {
     if (!file) return;
@@ -237,7 +378,7 @@ export default function AgentCardSettings({ accountData, agentData }) {
     );
     saveProfile({
       data: {
-        email: agentData?.email,
+        email: accountEmail,
         image: {
           data: canvas.toDataURL('image/jpeg', 0.9),
           contentType: 'image/jpeg',
@@ -246,349 +387,275 @@ export default function AgentCardSettings({ accountData, agentData }) {
     });
   };
 
-  const openPreview = async () => {
-    if (previewPending) return;
+  const previewUrl = slug
+    ? `${PRODUCER_PAGES[previewBrand].origin}/agents/${slug}?preview=${previewVersion}`
+    : '';
 
-    if (accountData?.slug) {
-      setPreviewSlug(accountData.slug);
-      setPreviewOpen(true);
-      return;
-    }
-
-    setPreviewPending(true);
+  const copyLink = async (url) => {
     try {
-      const updatedAccount = await patchAccount({
-        data: { email: agentData?.email },
-      });
-      setPreviewSlug(updatedAccount.slug);
-      queryClient.invalidateQueries({ queryKey: ['account'] });
-      setPreviewLoaded(false);
-      setPreviewVersion((version) => version + 1);
-      setPreviewOpen(true);
-    } catch (error) {
-      const message =
-        error?.userMessage || 'Failed to prepare agent card preview.';
-      enqueueSnackbar(message, SNACKBAR_ERROR_OPTIONS);
-    } finally {
-      setPreviewPending(false);
+      await navigator.clipboard.writeText(url);
+      enqueueSnackbar('Link copied', SNACKBAR_SUCCESS_OPTIONS);
+    } catch {
+      // Clipboard access denied (e.g. non-secure context); nothing to surface.
     }
   };
 
-  const agentCardBaseUrl =
-    import.meta.env.MODE === 'production'
-      ? 'https://getseniorquotes.com'
-      : 'http://life-quoter-staging.web.app';
-  const previewBaseUrl =
-    previewSlug || accountData?.slug
-      ? `${agentCardBaseUrl}/agents/${previewSlug || accountData?.slug}`
-      : '';
-  const previewUrl = previewBaseUrl
-    ? `${previewBaseUrl}?preview=${previewVersion}`
-    : '';
+  const changePreviewBrand = (_, value) => {
+    // A different page: its iframe remounts and reports onLoad again.
+    setPreviewLoaded(false);
+    setPreviewBrand(value);
+  };
 
-  const renderPreviewFrame = () => (
-    <Box
-      sx={
-        previewMode === 'mobile'
-          ? {
-              position: 'relative',
-              width: MOBILE_FRAME_WIDTH * MOBILE_FRAME_ZOOM,
-              maxWidth: '100%',
-              height: {
-                xs: `calc(70vh * ${MOBILE_FRAME_ZOOM})`,
-                md: 780 * MOBILE_FRAME_ZOOM,
-              },
-              mx: 'auto',
-              border: '1px solid',
-              borderColor: 'divider',
-              borderRadius: 2,
-              overflow: 'hidden',
-            }
-          : {
-              position: 'relative',
-              width: '100%',
-              height: { xs: '70vh', md: '78vh' },
-              border: '1px solid',
-              borderColor: 'divider',
-              borderRadius: 2,
-              overflow: 'hidden',
-            }
-      }
-      ref={previewMode === 'desktop' ? desktopFrameRef : undefined}
-    >
-      {!previewLoaded && (
-        <Stack
-          alignItems='center'
-          justifyContent='center'
-          spacing={1}
-          sx={{
-            position: 'absolute',
-            inset: 0,
-            bgcolor: 'background.paper',
-            zIndex: 1,
-          }}
-        >
-          <PageLoader
-            inline
-            size='sm'
-            minHeight={0}
-            caption='Loading preview…'
-          />
-        </Stack>
-      )}
-      {previewUrl && previewMode === 'mobile' && (
-        <Box
-          sx={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: `calc(100% / ${MOBILE_FRAME_ZOOM})`,
-            height: `calc(100% / ${MOBILE_FRAME_ZOOM})`,
-            transform: `scale(${MOBILE_FRAME_ZOOM})`,
-            transformOrigin: 'top left',
-          }}
-        >
-          <Box
-            component='iframe'
-            src={previewUrl}
-            title='Agent card preview'
-            onLoad={() => setPreviewLoaded(true)}
-            sx={{
-              display: previewLoaded ? 'block' : 'none',
-              width: `calc(100% + ${scrollbarWidth}px)`,
-              height: '100%',
-              border: 0,
-            }}
-          />
-        </Box>
-      )}
-      {previewUrl && previewMode === 'desktop' && (
-        <Box
-          sx={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: `calc(100% / ${desktopZoom})`,
-            height: `calc(100% / ${desktopZoom})`,
-            transform: `scale(${desktopZoom})`,
-            transformOrigin: 'top left',
-          }}
-        >
-          <Box
-            component='iframe'
-            src={previewUrl}
-            title='Agent card preview'
-            onLoad={() => setPreviewLoaded(true)}
-            sx={{
-              display: previewLoaded ? 'block' : 'none',
-              width: `calc(100% + ${scrollbarWidth}px)`,
-              height: '100%',
-              border: 0,
-            }}
-          />
-        </Box>
-      )}
-    </Box>
-  );
+  const changePreviewMode = (_, value) => {
+    // The same iframe just resizes, so it stays loaded: no new onLoad comes.
+    if (value) setPreviewMode(value);
+  };
+
+  const viewportWidth = VIEWPORT_WIDTH[previewMode];
+  const previewScale = Math.min(1, stageWidth / viewportWidth);
+  const previewHeight = PREVIEW_HEIGHT / (previewScale || 1);
 
   return (
-    <Box sx={{ width: '100%' }}>
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: {
+          xs: 'minmax(0, 1fr)',
+          md: '360px minmax(0, 1fr)',
+        },
+        gap: 3,
+        alignItems: 'start',
+      }}
+    >
+      {/* Settings */}
+      <Paper variant='outlined' sx={{ p: 3, pb: 1 }}>
+        <Stack
+          direction='row'
+          justifyContent='space-between'
+          alignItems='flex-start'
+          spacing={2}
+          mb={2.5}
+        >
+          <Box>
+            {/* Card titles inside a tab: the CRM's small label, as on the
+                Leads tab; serif is for page and dialog headings. */}
+            <Typography
+              component='h3'
+              sx={{ ...labelSx, fontSize: '0.8rem', color: INK }}
+            >
+              Producer Page
+            </Typography>
+            <Typography
+              variant='caption'
+              sx={{ color: 'text.secondary', display: 'block', mt: 0.25 }}
+            >
+              Leads see this right after verifying their number.
+            </Typography>
+          </Box>
+        </Stack>
+
+        <SettingRow
+          label='Photo'
+          action={
+            <Button
+              size='small'
+              onClick={() => setImageOpen(true)}
+              sx={rowActionSx}
+            >
+              {accountData?.imageUrl ? 'Replace' : 'Add photo'}
+            </Button>
+          }
+        >
+          <Stack direction='row' spacing={2} alignItems='center'>
+            <Avatar
+              src={accountData?.imageUrl || undefined}
+              sx={{
+                width: 56,
+                height: 56,
+                bgcolor: stringToColor(agentData?.name || ''),
+                fontSize: 20,
+              }}
+            >
+              {getInitials(agentData?.name)}
+            </Avatar>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant='body2' sx={{ fontWeight: 600 }} noWrap>
+                {agentData?.name}
+              </Typography>
+              <Typography variant='caption' color='text.secondary'>
+                {accountData?.imageUrl
+                  ? 'Shown beside your name and Call Now.'
+                  : 'A clear, friendly headshot works best.'}
+              </Typography>
+            </Box>
+          </Stack>
+        </SettingRow>
+
+        <SettingRow
+          label='Bio'
+          action={
+            <Button size='small' onClick={openBioEditor} sx={rowActionSx}>
+              {accountData?.bio ? 'Edit' : 'Add bio'}
+            </Button>
+          }
+        >
+          <Typography
+            variant='body2'
+            sx={{
+              lineHeight: 1.65,
+              color: accountData?.bio ? 'text.primary' : 'text.secondary',
+            }}
+          >
+            {accountData?.bio ||
+              'In 1-2 sentences, tell a potential client who you are and why you do this work.'}
+          </Typography>
+        </SettingRow>
+
+        <SettingRow label='Links'>
+          {slug ? (
+            <Stack spacing={1.5}>
+              {Object.entries(PRODUCER_PAGES).map(
+                ([brand, { label, host, origin }]) => (
+                  <PageLink
+                    key={brand}
+                    label={label}
+                    address={`${host}/agents/${slug}`}
+                    url={`${origin}/agents/${slug}`}
+                    onCopy={copyLink}
+                  />
+                ),
+              )}
+            </Stack>
+          ) : (
+            <Typography variant='body2' color='text.secondary'>
+              {hasAccount && !prepareFailed ? 'Preparing…' : 'Not set up yet'}
+            </Typography>
+          )}
+        </SettingRow>
+      </Paper>
+
+      {/* Preview */}
       <Paper
         variant='outlined'
         sx={{
-          width: '100%',
-          p: { xs: 3, md: 4 },
-          borderRadius: 1,
-          border: 'none',
-          bgcolor: 'background.paper',
+          overflow: 'hidden',
+          position: { md: 'sticky' },
+          top: { md: 24 },
         }}
       >
-        <Stack spacing={3}>
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            spacing={{ xs: 3, md: 4 }}
-            alignItems={{ xs: 'flex-start', sm: 'stretch' }}
+        <Stack
+          direction='row'
+          alignItems='center'
+          justifyContent='space-between'
+          sx={{
+            pl: 1,
+            pr: 2.5,
+            borderBottom: '1px solid',
+            borderColor: BORDER,
+          }}
+        >
+          {/* Which page (brand) outranks how it's viewed (device), so the
+              brands are tabs like the Account tabs and the device a toggle. */}
+          <Tabs
+            value={previewBrand}
+            onChange={changePreviewBrand}
+            sx={{
+              minHeight: 52,
+              '& .MuiTab-root': {
+                minHeight: 52,
+                minWidth: 0,
+                px: 1.5,
+                textTransform: 'none',
+                fontFamily: SANS,
+                fontSize: '0.875rem',
+                fontWeight: 600,
+                color: 'text.secondary',
+                '&.Mui-selected': { color: 'text.primary' },
+              },
+              '& .MuiTabs-indicator': {
+                backgroundColor: 'text.primary',
+                height: 2.5,
+                borderRadius: '2px 2px 0 0',
+              },
+            }}
           >
+            {Object.entries(PRODUCER_PAGES).map(([brand, { label }]) => (
+              <Tab key={brand} value={brand} label={label} />
+            ))}
+          </Tabs>
+          <ToggleButtonGroup
+            size='small'
+            exclusive
+            value={previewMode}
+            onChange={changePreviewMode}
+          >
+            <ToggleButton value='mobile'>Mobile</ToggleButton>
+            <ToggleButton value='desktop'>Desktop</ToggleButton>
+          </ToggleButtonGroup>
+        </Stack>
+
+        <Box
+          ref={stageRef}
+          sx={{
+            height: PREVIEW_HEIGHT,
+            display: 'flex',
+            justifyContent: 'center',
+            overflow: 'hidden',
+            bgcolor: previewMode === 'mobile' ? '#F7F8FA' : '#FFFFFF',
+          }}
+        >
+          {(!hasAccount || (!slug && prepareFailed)) && (
             <Stack
-              direction='row'
-              spacing={3}
               alignItems='center'
-              sx={{ flex: { sm: '0 0 42%' } }}
+              justifyContent='center'
+              spacing={0.5}
+              sx={{ height: '100%' }}
             >
-              <Avatar
-                src={accountData?.imageUrl || agentData?.avatar}
-                sx={{
-                  width: 148,
-                  height: 148,
-                  bgcolor: stringToColor(agentData?.name || ''),
-                  fontSize: 44,
-                }}
-              >
-                {getInitials(agentData?.name)}
-              </Avatar>
-              <Stack spacing={1}>
-                <Typography variant='h6' fontWeight={600}>
-                  {agentData?.name}
-                </Typography>
-                <Button
-                  variant='outlined'
-                  size='small'
-                  startIcon={<FileUploadOutlinedIcon />}
-                  onClick={() => setImageOpen(true)}
-                  sx={{ alignSelf: 'flex-start' }}
-                >
-                  Upload Photo
-                </Button>
-              </Stack>
+              <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                {hasAccount
+                  ? 'Your producer page isn’t ready'
+                  : 'No producer page yet'}
+              </Typography>
+              <Typography variant='caption' color='text.secondary'>
+                {hasAccount
+                  ? 'Refresh to try again. If it keeps happening, contact support.'
+                  : 'It appears here once your account is set up.'}
+              </Typography>
             </Stack>
-
-            <Divider
-              orientation='vertical'
-              flexItem
-              sx={{ display: { xs: 'none', sm: 'block' } }}
-            />
-
+          )}
+          {hasAccount && !(!slug && prepareFailed) && stageWidth > 0 && (
             <Box
               sx={{
-                flex: 1,
-                py: { sm: 2 },
+                width: viewportWidth * previewScale,
+                height: PREVIEW_HEIGHT,
+                flexShrink: 0,
+                overflow: 'hidden',
+                // hairlines that mark the phone's edges without taking space
+                boxShadow:
+                  previewMode === 'mobile' && previewScale === 1
+                    ? `-1px 0 0 ${BORDER}, 1px 0 0 ${BORDER}`
+                    : 'none',
               }}
             >
-              <Typography variant='h6' fontWeight={600}>
-                Bio
-              </Typography>
-              {accountData?.bio ? (
-                <Typography
-                  variant='body2'
-                  color='text.secondary'
-                  sx={{ my: 2, whiteSpace: 'pre-wrap', lineHeight: 1.8 }}
-                >
-                  {accountData.bio}
-                </Typography>
-              ) : (
-                <Typography
-                  variant='body2'
-                  color='text.secondary'
-                  sx={{ my: 2, lineHeight: 1.8 }}
-                >
-                  In 1-2 sentences, tell a potential client who you are and why
-                  you do this work.
-                </Typography>
-              )}
-              <Button
-                size='small'
-                startIcon={<EditOutlinedIcon fontSize='small' />}
-                onClick={openBioEditor}
-                sx={{ mt: 0.5, px: 0 }}
+              <Box
+                sx={{
+                  width: viewportWidth,
+                  height: previewHeight,
+                  transform: `scale(${previewScale})`,
+                  transformOrigin: 'top left',
+                }}
               >
-                {accountData?.bio ? 'Edit bio' : 'Add bio'}
-              </Button>
+                <PageFrame
+                  url={previewUrl}
+                  width={viewportWidth}
+                  height={previewHeight}
+                  loaded={previewLoaded}
+                  onLoad={() => setPreviewLoaded(true)}
+                />
+              </Box>
             </Box>
-
-            <Divider
-              flexItem
-              sx={{ display: { xs: 'block', sm: 'none' }, width: '100%' }}
-            >
-              <span />
-            </Divider>
-          </Stack>
-
-          {/* <Divider /> */}
-
-          {/* <Box>
-            <Typography variant='h6' fontWeight={600} mb={0.75}>
-              Specialties
-            </Typography>
-            <Stack
-              direction='row'
-              gap={0.5}
-              flexWrap='wrap'
-              sx={{ ml: (accountData?.specialties || []).length ? -0.5 : 0 }}
-            >
-              {(accountData?.specialties || []).length ? (
-                accountData.specialties.map((specialty) => (
-                  <Chip key={specialty} label={specialty} />
-                ))
-              ) : (
-                <Typography variant='body2'>No specialties yet.</Typography>
-              )}
-            </Stack>
-            <Button
-              size='small'
-              startIcon={<EditOutlinedIcon fontSize='small' />}
-              onClick={openTagsEditor}
-              sx={{ mt: 0.5, px: 0 }}
-            >
-              {(accountData?.specialties || []).length
-                ? 'Edit specialties'
-                : 'Add specialties'}
-            </Button>
-          </Box> */}
-
-          {/* <Divider /> */}
-
-          {previewOpen ? (
-            <Stack spacing={2}>
-              <Stack
-                direction='row'
-                alignItems='center'
-                justifyContent='space-between'
-              >
-                <Stack direction='row' spacing={0.5} alignItems='center'>
-                  <Typography variant='h6' fontWeight={600}>
-                    Preview
-                  </Typography>
-                  <Tooltip
-                    title='What your leads sees after selecting a quote and verifying their phone number.'
-                    arrow
-                  >
-                    <InfoOutlinedIcon
-                      fontSize='small'
-                      sx={{ color: 'text.secondary', cursor: 'help' }}
-                    />
-                  </Tooltip>
-                </Stack>
-                <Stack direction='row' spacing={1} alignItems='center'>
-                  <ToggleButtonGroup
-                    size='small'
-                    exclusive
-                    value={previewMode}
-                    onChange={(_, value) => value && setPreviewMode(value)}
-                  >
-                    <ToggleButton value='mobile' aria-label='Mobile view'>
-                      <PhoneIphoneOutlinedIcon
-                        fontSize='small'
-                        sx={{ mr: 0.5 }}
-                      />
-                      Mobile
-                    </ToggleButton>
-                    <ToggleButton value='desktop' aria-label='Desktop view'>
-                      <DesktopWindowsOutlinedIcon
-                        fontSize='small'
-                        sx={{ mr: 0.5 }}
-                      />
-                      Desktop
-                    </ToggleButton>
-                  </ToggleButtonGroup>
-                  <Button size='small' onClick={() => setPreviewOpen(false)}>
-                    Hide Preview
-                  </Button>
-                </Stack>
-              </Stack>
-              {renderPreviewFrame()}
-            </Stack>
-          ) : (
-            <Button
-              variant='contained'
-              startIcon={<VisibilityOutlinedIcon />}
-              onClick={openPreview}
-              disabled={previewPending}
-              sx={{ alignSelf: 'flex-start' }}
-            >
-              {previewPending ? 'Preparing preview...' : 'Preview Agent Card'}
-            </Button>
           )}
-        </Stack>
+        </Box>
       </Paper>
 
       <Dialog open={bioOpen} onClose={() => setBioOpen(false)} fullWidth>
@@ -668,7 +735,7 @@ export default function AgentCardSettings({ accountData, agentData }) {
             disabled={isPending || Boolean(customBioProblem)}
             onClick={() =>
               saveProfile({
-                data: { email: agentData?.email, bio: normalizeBio(chosenBio) },
+                data: { email: accountEmail, bio: normalizeBio(chosenBio) },
               })
             }
           >
@@ -704,8 +771,7 @@ export default function AgentCardSettings({ accountData, agentData }) {
                   Drag and drop a profile photo, or upload one
                 </Typography>
                 <Typography variant='caption' color='text.secondary'>
-                  JPG, PNG, or WebP. Will be resized to 1:1 aspect ratio. Max
-                  2MB.
+                  JPG, PNG, or WebP. You can crop it to a square next.
                 </Typography>
                 <input
                   hidden
@@ -829,60 +895,6 @@ export default function AgentCardSettings({ accountData, agentData }) {
             onClick={uploadImage}
           >
             Upload
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog open={tagsOpen} onClose={() => setTagsOpen(false)} fullWidth>
-        <DialogTitle>Edit Specialties</DialogTitle>
-        <DialogContent>
-          <Stack spacing={3.5} mt={1}>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-              {specialtyDraft.length === 0 && (
-                <Typography variant='body2' color='text.secondary'>
-                  No specialties added
-                </Typography>
-              )}
-              {specialtyDraft.map((specialty) => (
-                <Chip
-                  key={specialty}
-                  label={specialty}
-                  onDelete={() => toggleSpecialty(specialty)}
-                />
-              ))}
-            </Box>
-            <FormControl size='small' fullWidth>
-              <InputLabel>Add Specialty</InputLabel>
-              <Select
-                label='Add Specialty'
-                value=''
-                onChange={(event) => toggleSpecialty(event.target.value)}
-              >
-                {SPECIALTIES.map((specialty) => (
-                  <MenuItem
-                    key={specialty}
-                    value={specialty}
-                    disabled={specialtyDraft.includes(specialty)}
-                  >
-                    {specialty}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setTagsOpen(false)}>Cancel</Button>
-          <Button
-            variant='contained'
-            disabled={isPending}
-            onClick={() =>
-              saveProfile({
-                data: { email: agentData?.email, specialties: specialtyDraft },
-              })
-            }
-          >
-            Save
           </Button>
         </DialogActions>
       </Dialog>
