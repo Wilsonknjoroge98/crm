@@ -57,8 +57,8 @@ export const createAppTheme = () => {
       },
 
       // REFUNDED: Muted Plum & Lilac Tint. Its own hue, because green
-      // already means fresh, sold and verified, and the REFUNDED badge sits
-      // beside the FRESH chip on the business card.
+      // already means fresh, sold and verified; the business card's
+      // Refunded status dot must not read as any of those.
       refunded: {
         main: '#6B4E71', // Muted Plum
         light: '#F4EEF5', // Lilac Tint (for chips)

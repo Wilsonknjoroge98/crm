@@ -226,23 +226,51 @@ const formatBuild = ({
 const formatBool = (value) =>
   value === true ? 'Yes' : value === false ? 'No' : '—';
 
-// Refund is an administrative property of the lead, not a quick action, so
-// it lives in Lead Info under Verified rather than the Actions column.
-// Every outcome is terminal — a denied refund can't be re-requested, so it
-// gets the same locked badge as pending/approved (its reason surfaces in a
-// tooltip instead of an active control).
-const REFUND_BADGE_LABELS = {
-  requested: 'REFUND PENDING',
-  approved: 'REFUNDED',
-  denied: 'REFUND DENIED',
+// A lead's refund stage, shown as a quiet status line under the name: a
+// colored dot and sentence-case text, not a filled chip, so it informs
+// without outweighing the name or squeezing it onto more lines. Requesting
+// a refund stays an action in Lead Info under Verified. Every outcome is
+// terminal: a denied refund can't be re-requested (its reason shows on
+// hover).
+const REFUND_STATUS_LABELS = {
+  requested: 'Refund pending',
+  approved: 'Refunded',
+  denied: 'Refund denied',
 };
-// approved is plum (theme palette.refunded), not green, so REFUNDED does
-// not look tied to the FRESH chip next to it
-const REFUND_BADGE_COLOR = {
+// approved is plum (theme palette.refunded), not green, so Refunded does
+// not read as fresh, sold or verified
+const REFUND_STATUS_COLOR = {
   requested: 'warning',
   approved: 'refunded',
   denied: 'error',
 };
+
+const RefundStatus = ({ label, color, reason }) => (
+  <Tooltip title={reason ? `Reason: ${reason}` : ''}>
+    <Stack
+      direction='row'
+      spacing={0.75}
+      alignItems='center'
+      sx={{ alignSelf: 'flex-start', pl: 0.25 }}
+    >
+      <Box
+        sx={{
+          width: 7,
+          height: 7,
+          borderRadius: '50%',
+          bgcolor: `${color}.main`,
+          flexShrink: 0,
+        }}
+      />
+      <Typography
+        variant='caption'
+        sx={{ fontFamily: SANS, fontWeight: 600, color: `${color}.dark` }}
+      >
+        {label}
+      </Typography>
+    </Stack>
+  </Tooltip>
+);
 
 // Some funnel submissions send the literal string "None" for an unmade
 // selection instead of leaving the field blank — treat it as no value.
@@ -657,9 +685,8 @@ const BusinessCard = ({
   // using the refunds route's own rules: the cutoff date, no prior refund,
   // and not a final-sale marketplace purchase.
   const canRequestRefund = isRefundRelevant && person.refund_eligible === true;
-  const refundBadgeLabel = REFUND_BADGE_LABELS[person.refund_status] || null;
-  const refundBadgeColor =
-    REFUND_BADGE_COLOR[person.refund_status] || 'default';
+  const refundStatusLabel = REFUND_STATUS_LABELS[person.refund_status] || null;
+  const refundStatusColor = REFUND_STATUS_COLOR[person.refund_status];
   const isRefundDenied = person.refund_status === 'denied';
   // Pending or approved refunds are conceptually still "the client backed
   // out" — selling a lead that's mid-refund would credit the agent in GSQ
@@ -667,6 +694,13 @@ const BusinessCard = ({
   // this since the lead is confirmed to still be theirs to sell.
   const isRefundLocked =
     person.refund_status === 'requested' || person.refund_status === 'approved';
+  // An approved refund is a bad number the agent was already credited a
+  // replacement for: nothing left to work. Like a voided transaction, the
+  // card recedes (muted fill, faded content) rather than turning plum, so
+  // live leads keep the eye. The name row and its Refunded status line stay
+  // at full strength, and hover or focus brings the rest back for notes.
+  const isRefunded = isRefundRelevant && person.refund_status === 'approved';
+  const dimClass = isRefunded ? 'refunded-dim' : undefined;
 
   const notesStatusIndicator = (
     <Typography
@@ -703,13 +737,21 @@ const BusinessCard = ({
         borderRadius: 2,
         borderColor: isSale ? 'success.main' : '#E0E0E0',
         borderWidth: isSale ? 1.5 : 1,
-        bgcolor: isSale ? '#FBFDFC' : '#FFFFFF',
+        bgcolor: isSale
+          ? '#FBFDFC'
+          : isRefunded
+            ? 'background.muted'
+            : '#FFFFFF',
+        '& .refunded-dim': { opacity: 0.5, transition: 'opacity 0.15s' },
+        '&:hover .refunded-dim, &:focus-within .refunded-dim': { opacity: 1 },
       }}
     >
       <Grid container columns={20} spacing={2}>
         {/* Column 1: source, then identity & local time */}
         <Grid size={{ xs: 20, md: 4 }}>
-          <SourceHeading person={person} isInstantForm={isInstantForm} />
+          <Box className={dimClass}>
+            <SourceHeading person={person} isInstantForm={isInstantForm} />
+          </Box>
           <Stack spacing={0.25}>
             <Stack
               direction='row'
@@ -772,98 +814,113 @@ const BusinessCard = ({
               />
             </Stack>
 
-            {person.phone && (
-              <Stack direction='row' spacing={0.5} alignItems='center'>
-                <Typography variant='body2' sx={{ fontFamily: MONO }}>
-                  {formatPhone(person.phone)}
-                </Typography>
-                {person.verified === true && (
-                  <Tooltip title='Verified'>
-                    <CheckCircleOutlinedIcon
-                      sx={{ fontSize: 16, color: 'success.main' }}
-                    />
-                  </Tooltip>
-                )}
-                <IconButton
-                  size='small'
-                  aria-label='Copy phone'
-                  onClick={() => copyToClipboard('Phone', person.phone)}
-                >
-                  <ContentCopyOutlinedIcon sx={{ fontSize: 14 }} />
-                </IconButton>
-              </Stack>
+            {/* Outside the faded block, so Refunded stays legible. */}
+            {isRefundRelevant && refundStatusLabel && (
+              <RefundStatus
+                label={refundStatusLabel}
+                color={refundStatusColor}
+                reason={isRefundDenied ? person.refund_denial_reason : null}
+              />
             )}
 
-            {person.email && (
-              <Stack direction='row' spacing={0.5} alignItems='center'>
-                <Typography
-                  variant='body2'
-                  sx={{
-                    fontFamily: MONO,
-                    fontSize: '0.8rem',
-                    overflowWrap: 'anywhere',
-                  }}
-                >
-                  {person.email}
-                </Typography>
-                <IconButton
-                  size='small'
-                  aria-label='Copy email'
-                  onClick={() => copyToClipboard('Email', person.email)}
-                >
-                  <ContentCopyOutlinedIcon sx={{ fontSize: 14 }} />
-                </IconButton>
-              </Stack>
-            )}
+            {/* Everything under the name row fades on a refunded lead. */}
+            <Stack spacing={0.25} className={dimClass}>
+              {person.phone && (
+                <Stack direction='row' spacing={0.5} alignItems='center'>
+                  <Typography variant='body2' sx={{ fontFamily: MONO }}>
+                    {formatPhone(person.phone)}
+                  </Typography>
+                  {person.verified === true && (
+                    <Tooltip title='Verified'>
+                      <CheckCircleOutlinedIcon
+                        sx={{ fontSize: 16, color: 'success.main' }}
+                      />
+                    </Tooltip>
+                  )}
+                  <IconButton
+                    size='small'
+                    aria-label='Copy phone'
+                    onClick={() => copyToClipboard('Phone', person.phone)}
+                  >
+                    <ContentCopyOutlinedIcon sx={{ fontSize: 14 }} />
+                  </IconButton>
+                </Stack>
+              )}
 
-            {person.state && (
-              <Typography variant='body2'>{person.state}</Typography>
-            )}
-            <LabeledValue
-              label='Birthday'
-              value={formatDate(person.date_of_birth)}
-              mono
-            />
-            <LabeledValue label='Local time' value={localTime} mono />
+              {person.email && (
+                <Stack direction='row' spacing={0.5} alignItems='center'>
+                  <Typography
+                    variant='body2'
+                    sx={{
+                      fontFamily: MONO,
+                      fontSize: '0.8rem',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {person.email}
+                  </Typography>
+                  <IconButton
+                    size='small'
+                    aria-label='Copy email'
+                    onClick={() => copyToClipboard('Email', person.email)}
+                  >
+                    <ContentCopyOutlinedIcon sx={{ fontSize: 14 }} />
+                  </IconButton>
+                </Stack>
+              )}
 
-            {/* Client profile fields are no longer collected on new records
+              {person.state && (
+                <Typography variant='body2'>{person.state}</Typography>
+              )}
+              <LabeledValue
+                label='Birthday'
+                value={formatDate(person.date_of_birth)}
+                mono
+              />
+              <LabeledValue label='Local time' value={localTime} mono />
+
+              {/* Client profile fields are no longer collected on new records
             (the dialog fields were removed), but agents filled these in for
             older ones — show only what's actually there instead of a wall
             of dashes. */}
-            {hasIdentityFields && (
-              <Box
-                sx={{
-                  mt: 1,
-                  pt: 1,
-                  borderTop: '1px solid',
-                  borderColor: 'divider',
-                }}
-              >
-                {addressLine && (
-                  <LabeledValue label='Address' value={addressLine} />
-                )}
-                {person.occupation && (
-                  <LabeledValue label='Occupation' value={person.occupation} />
-                )}
-                {person.marital_status && (
-                  <LabeledValue
-                    label='Marital status'
-                    value={titleCase(person.marital_status)}
-                  />
-                )}
-                {person.annual_income && (
-                  <LabeledValue
-                    label='Annual income'
-                    value={formatCurrency(person.annual_income, 0)}
-                  />
-                )}
-              </Box>
-            )}
+              {hasIdentityFields && (
+                <Box
+                  sx={{
+                    mt: 1,
+                    pt: 1,
+                    borderTop: '1px solid',
+                    borderColor: 'divider',
+                  }}
+                >
+                  {addressLine && (
+                    <LabeledValue label='Address' value={addressLine} />
+                  )}
+                  {person.occupation && (
+                    <LabeledValue
+                      label='Occupation'
+                      value={person.occupation}
+                    />
+                  )}
+                  {person.marital_status && (
+                    <LabeledValue
+                      label='Marital status'
+                      value={titleCase(person.marital_status)}
+                    />
+                  )}
+                  {person.annual_income && (
+                    <LabeledValue
+                      label='Annual income'
+                      value={formatCurrency(person.annual_income, 0)}
+                    />
+                  )}
+                </Box>
+              )}
+            </Stack>
           </Stack>
         </Grid>
 
         {/* Column 2: inline auto-saving notes */}
-        <Grid size={{ xs: 20, md: 6 }}>
+        <Grid size={{ xs: 20, md: 6 }} className={dimClass}>
           <ColumnHeading right={notesStatusIndicator}>Notes</ColumnHeading>
           <TextField
             multiline
@@ -877,7 +934,7 @@ const BusinessCard = ({
         </Grid>
 
         {/* Column 3: quick-action placeholders */}
-        <Grid size={{ xs: 20, md: 3 }}>
+        <Grid size={{ xs: 20, md: 3 }} className={dimClass}>
           <ColumnHeading>Actions</ColumnHeading>
           <Stack spacing={1}>
             {QUICK_ACTIONS.map(([label, Icon]) => {
@@ -1123,7 +1180,7 @@ const BusinessCard = ({
         </Grid>
 
         {/* Column 4: funnel data — answered rows first, blanks behind show-more */}
-        <Grid size={{ xs: 20, md: 4 }}>
+        <Grid size={{ xs: 20, md: 4 }} className={dimClass}>
           <ColumnHeading>
             {isInstantForm ? 'Form Responses' : 'Website Data'}
           </ColumnHeading>
@@ -1166,7 +1223,7 @@ const BusinessCard = ({
         </Grid>
 
         {/* Column 5: lead info */}
-        <Grid size={{ xs: 20, md: 3 }}>
+        <Grid size={{ xs: 20, md: 3 }} className={dimClass}>
           <ColumnHeading>Lead Info</ColumnHeading>
           <Stack spacing={0.25}>
             <LabeledValue
@@ -1178,31 +1235,7 @@ const BusinessCard = ({
               label='Verified'
               value={formatBool(person.verified)}
             />
-            {isRefundRelevant && refundBadgeLabel ? (
-              <Tooltip
-                title={
-                  isRefundDenied && person.refund_denial_reason
-                    ? `Reason: ${person.refund_denial_reason}`
-                    : ''
-                }
-              >
-                <Chip
-                  label={refundBadgeLabel}
-                  size='small'
-                  sx={{
-                    alignSelf: 'flex-start',
-                    mt: 0.25,
-                    mb: 0.25,
-                    bgcolor: `${refundBadgeColor}.light`,
-                    color: `${refundBadgeColor}.main`,
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    fontWeight: 700,
-                    fontSize: '0.675rem',
-                  }}
-                />
-              </Tooltip>
-            ) : canRequestRefund ? (
+            {!refundStatusLabel && canRequestRefund ? (
               <Link
                 component='button'
                 type='button'
