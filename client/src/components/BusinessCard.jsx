@@ -1129,14 +1129,12 @@ const BusinessCard = ({
                 isHouse ? (
                   <>
                     <SegmentChip segment={person.gsq_segment} />
-                    {/* Worded like the toolbar's Source filter
-                        (SOURCE_FILTER_OPTIONS): GSQ names its product,
-                        Keyley has only the one. */}
-                    {isKeyley
-                      ? brandLabel(person.brand)
-                      : `${brandLabel(person.brand)} ${
-                          isInstantForm ? 'Instant Form' : 'Website'
-                        }`}
+                    {/* Brand + channel, worded like the toolbar's Source
+                        filter (SOURCE_FILTER_OPTIONS): GSQ Website, GSQ Instant
+                        Form, Keyley Website. */}
+                    {`${brandLabel(person.brand)} ${
+                      isInstantForm ? 'Instant Form' : 'Website'
+                    }`}
                   </>
                 ) : (
                   formatVendorName(person.lead_vendor_name)

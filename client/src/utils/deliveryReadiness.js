@@ -8,7 +8,7 @@ import { hasDeliveryCrm, isFexDigitalOnly } from './crmIntegrations.js';
 // Mirrors gsq (utils/deliveryCrm.js hasDeliveryRoute):
 //   - website / instant / keyley: agents/{email}.states must cover the
 //     lead's state (missing counts as none), plus that brand's CRM or FEX
-//     Digital only. Instant Forms use the GSQ Web lead vendor, so GSQ's CRM
+//     Digital only. Instant Forms use the GSQ Website lead vendor, so GSQ's CRM
 //     covers both.
 //   - transfer / keyley_transfer: a phone to ring, and states
 //     (isLicensedForCaller). There, a missing states field matches every

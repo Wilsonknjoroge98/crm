@@ -2,7 +2,7 @@
 // FEX Digital agent-facing Terms of Service and Privacy Policy.
 // Each section body supports **bold**, blank-line paragraphs and "- " bullets.
 
-export const TERMS_EFFECTIVE_DATE = 'November 3, 2026';
+export const TERMS_EFFECTIVE_DATE = 'December 10, 2026';
 export const PRIVACY_EFFECTIVE_DATE = 'October 27, 2026';
 
 export const TERMS_SECTIONS = [
@@ -24,7 +24,7 @@ export const TERMS_SECTIONS = [
   },
   {
     title: '5. Product Definitions',
-    body: "(a) **Website Leads** are consumers who requested final expense information on one of the consumer-facing websites and brands we own or operate (our \"Consumer Brands\"). Website Leads are sold as a mixed batch of Verified and Unverified leads.\n\n(b) **Website Leads - Verified** are the same product, limited to Verified leads.\n\n(c) **Instant Form Leads** are consumers who submitted a lead form on Meta under one of our Consumer Brands (Facebook/Instagram). All Instant Form Leads are Verified.\n\n(d) **Verified** means the consumer's phone number was confirmed at submission: for Website Leads, by entering a one-time code we sent by text; for Instant Form Leads, through Meta's instant form verification. Verification confirms only that the consumer controlled that phone at the time. It does not confirm identity, intent, health, or insurability.\n\n(e) **Banked Leads** are Website or Instant Form Leads that were generated in the last 72 hours and never delivered to an agent.\n\n(f) **Aged Leads** are Website or Instant Form Leads 31-90 days or 91-180 days old, which may have been previously delivered to one or more agents.\n\n(g) **Live Transfers** are inbound calls from consumers that we connect to you by phone.",
+    body: "(a) **Website Leads** are consumers who requested insurance information, such as final expense or mortgage protection, on one of the consumer-facing websites owned and operated by FEX Digital (together with the brands those websites operate under, our \"Consumer Brands\"). Unless a product is described as Verified only, Website Leads are sold as a mixed batch of Verified and Unverified leads.\n\n(b) **Website Leads - Verified** are the same product, limited to Verified leads.\n\n(c) **Instant Form Leads** are consumers who submitted a lead form on Meta under one of our Consumer Brands (Facebook/Instagram). All Instant Form Leads are Verified.\n\n(d) **Verified** means the consumer's phone number was confirmed at submission: for Website Leads, by entering a one-time code we sent by text; for Instant Form Leads, through Meta's instant form verification. Verification confirms only that the consumer controlled that phone at the time. It does not confirm identity, intent, health, or insurability.\n\n(e) **Banked Leads** are Website or Instant Form Leads that were generated in the last 72 hours and never delivered to an agent.\n\n(f) **Aged Leads** are Website or Instant Form Leads 31-90 days or 91-180 days old, which may have been previously delivered to one or more agents.\n\n(g) **Live Transfers** are inbound calls from consumers that we connect to you by phone.",
   },
   {
     title: '6. Exclusivity and Resale',

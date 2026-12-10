@@ -100,6 +100,10 @@ export default function Cart() {
   const hasBanked = items.some(
     (item) => SEGMENT_BY_KEY[item.segment]?.leadType === 'fresh',
   );
+  // gsq sends Keyley leads to Ringy only through the Keyley Ringy connection.
+  const hasKeyley = items.some(
+    (item) => SEGMENT_BY_KEY[item.segment]?.source === 'keyley',
+  );
 
   const getMax = (segment, state, type) =>
     statesOf(segment)?.[state]?.[type] ?? Infinity;
@@ -267,7 +271,7 @@ export default function Cart() {
                       <Typography sx={labelSx}>{group.label}</Typography>
                     </Box>
                     {/* No source sub-headers: each row names its source
-                        in its subtitle, so it reads on its own. Website
+                        in its subtitle, so it reads on its own. Web
                         rows still come before instant forms. */}
                     {group.sources.flatMap(({ segment, label, lines }) =>
                       lines.map((item) => (
@@ -417,6 +421,8 @@ export default function Cart() {
                 >
                   Banked leads are also sent automatically to any Ringy, GHL,
                   SendBlue or InsurDial integration linked to this email.
+                  {hasKeyley &&
+                    ' Keyley leads reach Ringy only through a Keyley Ringy connection.'}
                 </Typography>
               )}
 

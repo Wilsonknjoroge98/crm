@@ -18,7 +18,7 @@ const isFexDigitalOnly = (agent) => agent?.fexDigitalOnly === true;
 const canReceiveGsqWeb = (agent) =>
   hasDeliveryCrm(agent) || isFexDigitalOnly(agent);
 
-// GSQ Web's deliver switch starts off and turns on by itself the moment an
+// GSQ Website's deliver switch starts off and turns on by itself the moment an
 // agent first confirms where GSQ leads go (a GSQ CRM or FEX Digital only,
 // going from neither to one). Later changes leave an agent's own pause alone.
 const startsGsqWebDelivery = (before, after) =>

@@ -7,7 +7,7 @@ import MultiSelectFilter from './MultiSelectFilter';
 export const SOURCE_FILTER_OPTIONS = [
   { key: 'gsq_website', label: 'GSQ Website' },
   { key: 'gsq_instant_form', label: 'GSQ Instant Form' },
-  { key: 'keyley', label: 'Keyley' },
+  { key: 'keyley', label: 'Keyley Website' },
 ];
 
 const SourceFilter = ({ value, onChange }) => (

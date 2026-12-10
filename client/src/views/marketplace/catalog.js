@@ -11,7 +11,7 @@ export const LEAD_PRODUCTS = [
     subtitle: 'High intent leads browsing quotes on GetSeniorQuotes.com',
     // Purchase terms, on their own line under the subtitle.
     terms: 'Prepaid, exclusive, delivered in real time.',
-    cta: 'Order Website Leads',
+    cta: 'Order GSQ Website Leads',
     featured: true,
     href: 'https://buy.stripe.com/8x24gz9KsgUD9gKeKN6Ri0p',
   },
@@ -22,7 +22,7 @@ export const LEAD_PRODUCTS = [
     price: 25,
     unit: 'lead',
     description: 'GSQ-branded inquiries captured on Meta.',
-    // Same terms, word for word, as Website: both are prepaid, exclusive and
+    // Same terms, word for word, as GSQ Website: both are prepaid, exclusive and
     // issued as they're submitted. The real difference, that gsq's
     // pickAgentFromPool only issues these to agents with Ringy, GoHighLevel,
     // SendBlue or InsurDial connected, belongs on the checkout page.
@@ -49,16 +49,15 @@ export const LEAD_PRODUCTS = [
   {
     id: 'keyley',
     brand: 'Keyley',
-    title: 'Mortgage Protection Leads',
+    title: 'Keyley Website',
     price: 39,
     unit: 'lead',
     description: 'Mortgage protection inquiries. Pay per lead.',
-    listTitle: 'Keyley',
     subtitle: 'Homeowners browsing mortgage protection on Keyley.com',
     // Same terms as the GSQ rows. gsq stripePurchase credits Keyley's product
     // (prod_Vk8pHaXyH4XOXw) to keyley/{email}.outstandingLeads.
     terms: 'Prepaid, exclusive, delivered in real time.',
-    cta: 'Order Keyley Leads',
+    cta: 'Order Keyley Website Leads',
     href: 'https://buy.stripe.com/bJe4gzbSAfQz9gK0TX6Ri0D',
   },
   {
@@ -118,7 +117,7 @@ export const AGED_SEGMENTS = [
   'instant_aged_second',
   'instant_aged_third',
 ];
-export const BANKED_SEGMENTS = ['banked', 'instant_banked'];
+export const BANKED_SEGMENTS = ['banked', 'instant_banked', 'keyley_banked'];
 
 // In-stock inventory, priced per lead inside the inventory browser. Paid at
 // checkout for the exact leads picked, not drawn from a prepaid balance, so

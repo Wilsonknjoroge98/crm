@@ -25,6 +25,15 @@ describe('Sales Analytics product matching', () => {
     expect(matchProduct({ leadType: 'live_transfer' }).key).toBe('live_transfer');
   });
 
+  test('a banked Keyley marketplace order is Banked Keyley Leads, not GSQ banked', () => {
+    const order = { brand: 'keyley', leadType: 'banked_lead', isVerifiedOnly: true };
+    expect(matchProduct(order).key).toBe('keyley_banked');
+    expect(matchCategory(order).key).toBe('keyley_banked_lead');
+    expect(
+      matchProduct({ leadType: 'banked_lead', isVerifiedOnly: true }).key,
+    ).toBe('banked_verified');
+  });
+
   test('an order with no brand is GSQ', () => {
     const order = { leadType: 'fresh_lead', isVerifiedOnly: true };
     expect(matchProduct(order).key).toBe('fresh_verified');

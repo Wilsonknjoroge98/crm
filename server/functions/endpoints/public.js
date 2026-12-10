@@ -22,7 +22,7 @@ const parseStates = (value) => {
   return states.every((s) => STATE_CODES.has(s)) ? states : null;
 };
 
-// Every lead pool in gsq (GSQ Web, Instant Form, Keyley Web, live transfers)
+// Every lead pool in gsq (GSQ Website, Instant Form, Keyley Website, live transfers)
 // only issues to agents whose agents/{email}.states covers the lead's state,
 // and live transfers ring agents/{email}.phone, which also gets new-lead
 // texts. So both are written there at sign-up. A merge write: gsq's

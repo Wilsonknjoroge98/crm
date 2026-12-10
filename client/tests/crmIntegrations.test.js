@@ -59,7 +59,7 @@ test('Set up opens states first, then the CRM dialog; only Keyley connects via i
 });
 
 // The rule itself is tested in deliveryReadiness.test.js; the ledger reads it.
-test('FEX Digital only stands in for a CRM on Instant Form and Keyley Web', () => {
+test('FEX Digital only stands in for a CRM on Instant Form and Keyley Website', () => {
   const source = readFileSync(new URL('../src/components/LeadsLedger.jsx', import.meta.url), 'utf8');
   assert.match(source, /const readiness = deliveryReadiness\(data, \{ crmOverrides \}\)/);
   assert.match(source, /needsSetup: !readiness\.instant\.ready/);

@@ -51,7 +51,7 @@ const withAgent = (agent) => {
   return batchUpdate;
 };
 
-describe('GSQ Web delivery starts on the first confirmed GSQ CRM', () => {
+describe('GSQ Website delivery starts on the first confirmed GSQ CRM', () => {
   test('connecting a first GSQ CRM turns deliver on', async () => {
     withAgent({ deliver: false });
     expect((await patch({ ghlEnabled: true })).status).toBe(200);
@@ -67,7 +67,7 @@ describe('GSQ Web delivery starts on the first confirmed GSQ CRM', () => {
     expect((await patch({ ghlEnabled: true })).status).toBe(200);
     expect(update.mock.calls[0][0]).not.toHaveProperty('deliver');
   });
-  test('a Keyley-only CRM does not start GSQ Web', async () => {
+  test('a Keyley-only CRM does not start GSQ Website', async () => {
     withAgent({ deliver: false });
     mockDb.collection.mockReturnValue({ doc: jest.fn(() => ({
       get: async () => ({ exists: true, data: () => ({ vendors: { keyley: { ringySid: 's', ringyToken: 't' } } }) }),

@@ -11,9 +11,10 @@ export const CHECKOUT_PATH = `${MARKETPLACE_PATH}/checkout`;
 // What the storefront sells, in order of sales volume. Keys match GSQ's
 // segments. Banked leads are the API's `fresh` lead type; aged is split into
 // two age windows (`tier`). `source` separates GSQ quote-funnel leads from
-// Meta instant-form leads, which have their own stores and prices and are
-// only sold verified. `shortLabel` is the segment's name in the store's top
-// bar, where all six sit in one row; `label` is used everywhere else.
+// Meta instant-form leads and Keyley's mortgage protection leads, which have
+// their own prices and are only sold verified (Keyley only banked).
+// `shortLabel` is the segment's name in the store's top bar, where all seven
+// sit in one row; `label` is used everywhere else.
 export const SEGMENTS = [
   {
     key: 'aged_second',
@@ -21,8 +22,8 @@ export const SEGMENTS = [
     leadType: 'aged',
     tier: 'second',
     verifiedOnly: false,
-    label: '31–90 Day Aged',
-    shortLabel: 'Website 31–90',
+    label: '31–90 Day Aged GSQ Website',
+    shortLabel: 'GSQ Website 31–90',
     window: 'Submitted 31–90 days ago',
   },
   {
@@ -31,8 +32,8 @@ export const SEGMENTS = [
     leadType: 'aged',
     tier: 'third',
     verifiedOnly: false,
-    label: '91–180 Day Aged',
-    shortLabel: 'Website 91–180',
+    label: '91–180 Day Aged GSQ Website',
+    shortLabel: 'GSQ Website 91–180',
     window: 'Submitted 91–180 days ago',
   },
   {
@@ -41,8 +42,8 @@ export const SEGMENTS = [
     leadType: 'fresh',
     tier: null,
     verifiedOnly: false,
-    label: 'Banked Leads',
-    shortLabel: 'Website Banked',
+    label: 'Banked GSQ Website',
+    shortLabel: 'GSQ Website Banked',
     window: 'Submitted within the last 72 hours',
   },
   {
@@ -51,8 +52,8 @@ export const SEGMENTS = [
     leadType: 'aged',
     tier: 'second',
     verifiedOnly: true,
-    label: '31–90 Day Aged Instant Forms',
-    shortLabel: 'Instant 31–90',
+    label: '31–90 Day Aged GSQ Instant Form',
+    shortLabel: 'GSQ Instant 31–90',
     window: 'Submitted 31–90 days ago',
   },
   {
@@ -61,8 +62,8 @@ export const SEGMENTS = [
     leadType: 'aged',
     tier: 'third',
     verifiedOnly: true,
-    label: '91–180 Day Aged Instant Forms',
-    shortLabel: 'Instant 91–180',
+    label: '91–180 Day Aged GSQ Instant Form',
+    shortLabel: 'GSQ Instant 91–180',
     window: 'Submitted 91–180 days ago',
   },
   {
@@ -71,8 +72,18 @@ export const SEGMENTS = [
     leadType: 'fresh',
     tier: null,
     verifiedOnly: true,
-    label: 'Banked Instant Forms',
-    shortLabel: 'Instant Banked',
+    label: 'Banked GSQ Instant Form',
+    shortLabel: 'GSQ Instant Banked',
+    window: 'Submitted within the last 72 hours',
+  },
+  {
+    key: 'keyley_banked',
+    source: 'keyley',
+    leadType: 'fresh',
+    tier: null,
+    verifiedOnly: true,
+    label: 'Banked Keyley Website',
+    shortLabel: 'Keyley Website Banked',
     window: 'Submitted within the last 72 hours',
   },
 ];
@@ -98,13 +109,14 @@ export const AGE_GROUPS = [
   {
     key: 'banked',
     label: 'Banked Leads',
-    segments: ['banked', 'instant_banked'],
+    segments: ['banked', 'instant_banked', 'keyley_banked'],
   },
 ];
 
 export const SOURCE_LABELS = {
   funnel: 'GSQ Website',
-  instant: 'GSQ Instant Forms',
+  instant: 'GSQ Instant Form',
+  keyley: 'Keyley Website',
 };
 
 /**
@@ -125,10 +137,13 @@ export const groupByAge = (items) =>
       .filter((source) => source.lines.length),
   })).filter((group) => group.sources.length);
 
+// The segment key prefix of each non-funnel source, as in GSQ's segments.
+const SOURCE_PREFIXES = { instant: 'instant_', keyley: 'keyley_' };
+
 /** The segment a store URL (/:leadType/store?tier=&source=) is showing. */
 export const getSegment = (leadType, tier, source) =>
   SEGMENT_BY_KEY[
-    (source === 'instant' ? 'instant_' : '') +
+    (SOURCE_PREFIXES[source] || '') +
       (leadType === 'fresh'
         ? 'banked'
         : tier === 'third'
@@ -140,7 +155,7 @@ export const storePath = (segmentKey) => {
   const { leadType, tier, source } = SEGMENT_BY_KEY[segmentKey];
   const params = new URLSearchParams();
   if (tier) params.set('tier', tier);
-  if (source === 'instant') params.set('source', source);
+  if (SOURCE_PREFIXES[source]) params.set('source', source);
   const query = params.toString();
   return `${MARKETPLACE_PATH}/${leadType}/store${query ? `?${query}` : ''}`;
 };

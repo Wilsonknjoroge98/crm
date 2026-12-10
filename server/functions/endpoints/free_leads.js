@@ -24,13 +24,13 @@ const LEAD_TYPES = {
     collection: 'agents',
     counter: 'outstandingLeads',
     fields: ['verified', 'outstandingLeads'],
-    product: 'web lead',
+    product: 'GSQ website lead',
   },
   gsq_unverified: {
     collection: 'agents',
     counter: 'outstandingLeads',
     fields: ['unverified', 'outstandingLeads'],
-    product: 'web lead',
+    product: 'GSQ website lead',
   },
   // Keyley's pool, the one Keyley's lead routing draws from (gsq
   // functions/keyley/shared.js); every Keyley lead is verified
@@ -38,19 +38,19 @@ const LEAD_TYPES = {
     collection: 'keyley',
     counter: 'outstandingLeads',
     fields: ['outstandingLeads'],
-    product: 'Keyley lead',
+    product: 'Keyley website lead',
   },
   gsq_instant_form: {
     collection: 'instant_forms',
     counter: 'outstandingInstantForms',
     fields: ['outstandingInstantForms'],
-    product: 'instant form',
+    product: 'GSQ instant form',
   },
   gsq_live_transfer: {
     collection: 'live_transfers',
     counter: 'outstandingLiveTransfers',
     fields: ['outstandingLiveTransfers'],
-    product: 'live transfer',
+    product: 'GSQ live transfer',
   },
 };
 
@@ -209,7 +209,7 @@ const createFreeLeadsRouter = ({
       });
       if (outcome === 'no-balance') {
         return res.status(409).json({
-          error: `This agent has no GSQ ${type.product} balance yet`,
+          error: `This agent has no ${type.product} balance yet`,
         });
       }
       if (outcome === 'conflict') {

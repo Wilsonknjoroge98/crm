@@ -22,7 +22,7 @@ test('a fully set up agent can receive every product', () => {
   }
 });
 
-test('GSQ Web mirrors Instant Forms: states plus a GSQ CRM or FEX Digital only', () => {
+test('GSQ Website mirrors Instant Forms: states plus a GSQ CRM or FEX Digital only', () => {
   assert.deepEqual(productReadiness('website', { states: ['TX'] }).missing, [
     'crm_gsq',
   ]);
@@ -67,7 +67,7 @@ test('live transfers need a phone, never a CRM; only an empty states list blocks
   );
 });
 
-test('Instant Forms share the GSQ CRM; Keyley Web needs its own', () => {
+test('Instant Forms share the GSQ CRM; Keyley Website needs its own', () => {
   const gsqRingy = { states: ['TX'], ringyEnabled: true };
   assert.equal(productReadiness('instant', gsqRingy).ready, true);
   assert.deepEqual(productReadiness('keyley', gsqRingy).missing, [

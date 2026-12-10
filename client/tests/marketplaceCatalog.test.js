@@ -27,7 +27,7 @@ test('the shared brand slot identifies peer brands, not a product category', () 
   assert.deepEqual(LEAD_PRODUCTS.map((p) => p.brand), [
     'GetSeniorQuotes', 'GetSeniorQuotes', 'GetSeniorQuotes', 'Keyley', 'Keyley',
   ]);
-  assert.equal(LEAD_PRODUCTS[3].title, 'Mortgage Protection Leads');
+  assert.equal(LEAD_PRODUCTS[3].title, 'Keyley Website');
 });
 
 test('every available checkout retains the locked CRM email and safe URL encoding', () => {
@@ -53,7 +53,15 @@ const agedQueries = () => Object.fromEntries(AGED_SEGMENTS.map((key) => [key, qu
 
 test('both inventory categories retain all existing source and age segments', () => {
   assert.deepEqual(AGED_SEGMENTS, ['aged_second', 'aged_third', 'instant_aged_second', 'instant_aged_third']);
-  assert.deepEqual(BANKED_SEGMENTS, ['banked', 'instant_banked']);
+  assert.deepEqual(BANKED_SEGMENTS, ['banked', 'instant_banked', 'keyley_banked']);
+});
+
+test('banked Keyley inventory counts toward Banked Leads at its verified price', () => {
+  const bySegment = Object.fromEntries(BANKED_SEGMENTS.map((key) => [key, query()]));
+  bySegment.keyley_banked = query(4, 0, { verified: 30, unverified: null });
+  assert.deepEqual(summarizeInventory(bySegment, BANKED_SEGMENTS), {
+    available: 4, price: 15, segmentKey: 'keyley_banked', loading: false,
+  });
 });
 
 test('inventory counts, lowest price and first stocked destination are retained', () => {

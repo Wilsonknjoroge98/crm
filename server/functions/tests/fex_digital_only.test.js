@@ -39,7 +39,7 @@ const patch = (account, app = makeApp()) =>
 describe('global FEX Digital only delivery preference', () => {
   test.each([true, false])('persists %p without external credentials or other delivery edits', async (value) => {
     expect((await patch({ fexDigitalOnly: value })).status).toBe(200);
-    // Choosing it with no CRM connected also starts GSQ Web delivery.
+    // Choosing it with no CRM connected also starts GSQ Website delivery.
     expect(update).toHaveBeenCalledWith({
       fexDigitalOnly: value,
       name: '',

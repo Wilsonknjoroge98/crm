@@ -43,13 +43,13 @@ const PRODUCT_LEAD_TYPES = {
 };
 
 const LEAD_TYPE_LABELS = {
-  fresh_lead: 'Fresh Leads',
-  live_transfer: 'Live Transfers',
+  fresh_lead: 'GSQ Website Leads',
+  live_transfer: 'GSQ Live Transfers',
   banked_lead: 'Banked Leads',
   aged_lead: '31+ Day Aged Leads',
   aged_lead_91_180: '91-180 Day Aged Leads',
-  instant_form_lead: 'Instant Form Leads',
-  keyley_lead: 'Keyley Leads',
+  instant_form_lead: 'GSQ Instant Form Leads',
+  keyley_lead: 'Keyley Website Leads',
   keyley_live_transfer: 'Keyley Live Transfers',
 };
 
@@ -64,7 +64,7 @@ const LEAD_TYPE_BADGES = {
   aged_lead: 'Aged Leads Discount',
   aged_lead_91_180: 'Aged Leads Discount',
   instant_form_lead: 'Fresh Leads Discount',
-  keyley_lead: 'Keyley Leads Discount',
+  keyley_lead: 'Keyley Website Discount',
   keyley_live_transfer: 'Keyley Live Transfer Discount',
 };
 

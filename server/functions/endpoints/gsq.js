@@ -149,7 +149,7 @@ gsqRouter.patch('/insurdial-config', async (req, res) => {
     { merge: true },
   );
   const update = { insurDialEnabled: true };
-  // A first confirmed GSQ CRM also turns GSQ Web delivery on.
+  // A first confirmed GSQ CRM also turns GSQ Website delivery on.
   if (startsGsqWebDelivery(snapshot.data(), { ...snapshot.data(), ...update })) {
     update.deliver = true;
   }
@@ -610,7 +610,7 @@ gsqRouter.patch('/', async (req, res) => {
   }
 
   // Connecting a first GSQ CRM, or choosing FEX Digital only, also turns
-  // GSQ Web delivery on, unless this same request sets deliver itself.
+  // GSQ Website delivery on, unless this same request sets deliver itself.
   if (
     deliver === undefined &&
     startsGsqWebDelivery(snapshot.data(), {

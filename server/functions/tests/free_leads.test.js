@@ -185,11 +185,11 @@ describe('POST /free-leads', () => {
   });
 
   test.each([
-    ['gsq_verified', 'agents', 'web lead'],
-    ['gsq_unverified', 'agents', 'web lead'],
-    ['keyley_verified', 'keyley', 'Keyley lead'],
-    ['gsq_instant_form', 'instant_forms', 'instant form'],
-    ['gsq_live_transfer', 'live_transfers', 'live transfer'],
+    ['gsq_verified', 'agents', 'GSQ website lead'],
+    ['gsq_unverified', 'agents', 'GSQ website lead'],
+    ['keyley_verified', 'keyley', 'Keyley website lead'],
+    ['gsq_instant_form', 'instant_forms', 'GSQ instant form'],
+    ['gsq_live_transfer', 'live_transfers', 'GSQ live transfer'],
   ])(
     '%s with no ledger doc is a 409',
     async (leadType, collection, product) => {
@@ -197,7 +197,7 @@ describe('POST /free-leads', () => {
       const res = await post(body({ leadType }));
       expect(res.status).toBe(409);
       expect(res.body.error).toBe(
-        `This agent has no GSQ ${product} balance yet`,
+        `This agent has no ${product} balance yet`,
       );
       expect(createFirestore.updates[`${collection}/${EMAIL}`]).toBeUndefined();
       expect(createFirestore.creates[`free_leads/${FREE_LEADS_ID}`]).toBeUndefined();

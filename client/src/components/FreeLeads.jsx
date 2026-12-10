@@ -45,9 +45,9 @@ import {
 // Keep the keys in step with LEAD_TYPES in server/functions/endpoints/free_leads.js
 // and the lead_type check in server/sql/add_free_leads.sql.
 const LEAD_TYPES = {
-  gsq_verified: 'GSQ Web - verified',
-  gsq_unverified: 'GSQ Web - unverified',
-  keyley_verified: 'Keyley - verified',
+  gsq_verified: 'GSQ Website - verified',
+  gsq_unverified: 'GSQ Website - unverified',
+  keyley_verified: 'Keyley Website - verified',
   gsq_instant_form: 'GSQ Instant Form',
   gsq_live_transfer: 'GSQ Live Transfer',
 };

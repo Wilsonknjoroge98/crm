@@ -352,7 +352,7 @@ const AgentLedger = ({
   };
 
   // One action per row, in this order: the blocking setup step, the
-  // agent's own pause (GSQ Web only), a pause only admins can lift, a
+  // agent's own pause (GSQ Website only), a pause only admins can lift, a
   // top-up when it's empty, otherwise nothing to do.
   const buildRow = ({
     name,
@@ -402,7 +402,7 @@ const AgentLedger = ({
     };
   };
 
-  // Instant Form and Keyley Web start on their own once states and a CRM
+  // Instant Form and Keyley Website start on their own once states and a CRM
   // (or FEX Digital only) are set. Set up opens the states dialog first,
   // then the CRM dialog (CrmSetupDialog).
   const crmSetupDetail = (productId, { ringyNote } = {}) => {
@@ -494,7 +494,7 @@ const AgentLedger = ({
         // Same setup as Instant Form: states, then a GSQ CRM or FEX
         // Digital only (hasDeliveryRoute in gsq).
         buildRow({
-          name: 'Web',
+          name: 'Website',
           detail: readiness.website.ready ? (
             <>
               <Num>{data?.verified ?? 0}</Num> verified ·{' '}
@@ -532,7 +532,7 @@ const AgentLedger = ({
       title: 'Keyley',
       rows: [
         buildRow({
-          name: 'Web',
+          name: 'Website',
           // The Ringy note only helps an agent who has Ringy on for GSQ:
           // Keyley needs its own Ringy connection (keyleyRingyEnabled).
           detail: crmSetupDetail('keyley', {
@@ -717,7 +717,7 @@ const AdminLedger = ({ data }) => {
       title: 'GSQ',
       rows: [
         {
-          name: 'Web',
+          name: 'Website',
           detail: (
             <>
               <Num>{data?.verified ?? 0}</Num> verified ·{' '}
@@ -743,7 +743,7 @@ const AdminLedger = ({ data }) => {
       title: 'Keyley',
       rows: [
         {
-          name: 'Web',
+          name: 'Website',
           total: data?.keyleyLeads ?? 0,
           agents: counts.keyley ?? 0,
         },

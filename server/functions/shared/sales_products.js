@@ -16,28 +16,28 @@ const brandOf = (record) => record.brand || DEFAULT_BRAND;
 const SALES_PRODUCTS = [
   {
     key: 'live_transfer',
-    name: 'Live Transfers',
+    name: 'GSQ Live Transfers',
     leadType: 'live_transfer',
     verifiedOnly: null,
     baseUnitPrice: 60,
   },
   {
     key: 'instant_form_lead',
-    name: 'Instant Form Leads',
+    name: 'GSQ Instant Form',
     leadType: 'instant_form_lead',
     verifiedOnly: null,
     baseUnitPrice: 25,
   },
   {
     key: 'fresh_mixed',
-    name: 'Fresh Leads / Mixed',
+    name: 'GSQ Website / Mixed',
     leadType: 'fresh_lead',
     verifiedOnly: false,
     baseUnitPrice: 39,
   },
   {
     key: 'fresh_verified',
-    name: 'Fresh Leads / Verified Only',
+    name: 'GSQ Website / Verified Only',
     leadType: 'fresh_lead',
     verifiedOnly: true,
     baseUnitPrice: 55,
@@ -46,7 +46,7 @@ const SALES_PRODUCTS = [
   // brand keyley. Every Keyley lead is verified.
   {
     key: 'keyley_lead',
-    name: 'Keyley Leads',
+    name: 'Keyley Website',
     brand: 'keyley',
     leadType: 'fresh_lead',
     verifiedOnly: true,
@@ -62,23 +62,33 @@ const SALES_PRODUCTS = [
     verifiedOnly: null,
     baseUnitPrice: 60,
   },
+  // The marketplace's keyley_banked segment (gsq marketplace/shared.js,
+  // prod_VmhAAbpNKa8ifa): a banked_lead with brand keyley. Verified only.
+  {
+    key: 'keyley_banked',
+    name: 'Banked Keyley Website',
+    brand: 'keyley',
+    leadType: 'banked_lead',
+    verifiedOnly: true,
+    baseUnitPrice: 35,
+  },
   {
     key: 'banked_verified',
-    name: 'Banked Leads / Verified',
+    name: 'Banked GSQ Website / Verified',
     leadType: 'banked_lead',
     verifiedOnly: true,
     baseUnitPrice: 35,
   },
   {
     key: 'banked_unverified',
-    name: 'Banked Leads / Unverified',
+    name: 'Banked GSQ Website / Unverified',
     leadType: 'banked_lead',
     verifiedOnly: false,
     baseUnitPrice: 15,
   },
   {
     key: 'aged_31_90_verified',
-    name: 'Aged Leads / 31-90 Days / Verified',
+    name: 'Aged GSQ Website / 31-90 Days / Verified',
     leadType: 'aged_lead',
     tier: 'second',
     verifiedOnly: true,
@@ -86,7 +96,7 @@ const SALES_PRODUCTS = [
   },
   {
     key: 'aged_31_90_unverified',
-    name: 'Aged Leads / 31-90 Days / Unverified',
+    name: 'Aged GSQ Website / 31-90 Days / Unverified',
     leadType: 'aged_lead',
     tier: 'second',
     verifiedOnly: false,
@@ -94,7 +104,7 @@ const SALES_PRODUCTS = [
   },
   {
     key: 'aged_91_180_verified',
-    name: 'Aged Leads / 91-180 Days / Verified',
+    name: 'Aged GSQ Website / 91-180 Days / Verified',
     leadType: 'aged_lead',
     tier: 'third',
     verifiedOnly: true,
@@ -102,7 +112,7 @@ const SALES_PRODUCTS = [
   },
   {
     key: 'aged_91_180_unverified',
-    name: 'Aged Leads / 91-180 Days / Unverified',
+    name: 'Aged GSQ Website / 91-180 Days / Unverified',
     leadType: 'aged_lead',
     tier: 'third',
     verifiedOnly: false,
@@ -112,14 +122,14 @@ const SALES_PRODUCTS = [
   // so each segment has only a verified product.
   {
     key: 'banked_instant_form',
-    name: 'Banked Instant Form Leads',
+    name: 'Banked GSQ Instant Form',
     leadType: 'banked_instant_form_lead',
     verifiedOnly: true,
     baseUnitPrice: 18,
   },
   {
     key: 'aged_instant_form_31_90',
-    name: 'Aged Instant Form Leads / 31-90 Days',
+    name: 'Aged GSQ Instant Form / 31-90 Days',
     leadType: 'aged_instant_form_lead',
     tier: 'second',
     verifiedOnly: true,
@@ -127,7 +137,7 @@ const SALES_PRODUCTS = [
   },
   {
     key: 'aged_instant_form_91_180',
-    name: 'Aged Instant Form Leads / 91-180 Days',
+    name: 'Aged GSQ Instant Form / 91-180 Days',
     leadType: 'aged_instant_form_lead',
     tier: 'third',
     verifiedOnly: true,
@@ -153,28 +163,28 @@ const SALES_PRODUCTS = [
 
 // Revenue rolled up by brand + lead type, in this order.
 const SALES_CATEGORIES = [
-  { key: 'fresh_lead', name: 'Fresh Web Leads', leadType: 'fresh_lead' },
-  { key: 'banked_lead', name: 'Banked Leads', leadType: 'banked_lead' },
-  { key: 'live_transfer', name: 'Live Transfers', leadType: 'live_transfer' },
+  { key: 'fresh_lead', name: 'GSQ Website', leadType: 'fresh_lead' },
+  { key: 'banked_lead', name: 'Banked GSQ Website', leadType: 'banked_lead' },
+  { key: 'live_transfer', name: 'GSQ Live Transfers', leadType: 'live_transfer' },
   {
     key: 'instant_form_lead',
-    name: 'Instant Form Leads',
+    name: 'GSQ Instant Form',
     leadType: 'instant_form_lead',
   },
-  { key: 'aged_lead', name: 'Aged Leads', leadType: 'aged_lead' },
+  { key: 'aged_lead', name: 'Aged GSQ Website', leadType: 'aged_lead' },
   {
     key: 'banked_instant_form_lead',
-    name: 'Banked Instant Form Leads',
+    name: 'Banked GSQ Instant Form',
     leadType: 'banked_instant_form_lead',
   },
   {
     key: 'aged_instant_form_lead',
-    name: 'Aged Instant Form Leads',
+    name: 'Aged GSQ Instant Form',
     leadType: 'aged_instant_form_lead',
   },
   {
     key: 'keyley_lead',
-    name: 'Keyley Leads',
+    name: 'Keyley Website',
     brand: 'keyley',
     leadType: 'fresh_lead',
   },
@@ -183,6 +193,12 @@ const SALES_CATEGORIES = [
     name: 'Keyley Live Transfers',
     brand: 'keyley',
     leadType: 'live_transfer',
+  },
+  {
+    key: 'keyley_banked_lead',
+    name: 'Banked Keyley Website',
+    brand: 'keyley',
+    leadType: 'banked_lead',
   },
   { key: 'sendblue_line', name: 'SendBlue Line', leadType: 'sendblue_line' },
   { key: 'sendblue_bot', name: 'SendBlue Bot', leadType: 'sendblue_bot' },

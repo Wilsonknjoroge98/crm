@@ -59,16 +59,17 @@ const canonicalizeFormFields = (fields = {}) => {
 };
 
 // The inventory segment gsq delivered the lead from, keyed like the
-// marketplace's SEGMENTS. Instant-form segments carry an `instant_` prefix
-// there, but the product is already gsq_instant_form, so only the segment
-// half is kept. Anything missing or unrecognised is a live (fresh) lead
-// rather than a rejected insert.
+// marketplace's SEGMENTS. Instant-form and Keyley segments carry an
+// `instant_` / `keyley_` prefix there, but the product (gsq_instant_form) or
+// brand (keyley) already records the source, so only the segment half is
+// kept. Anything missing or unrecognised is a live (fresh) lead rather than a
+// rejected insert.
 const GSQ_SEGMENTS = new Set(['fresh', 'banked', 'aged_second', 'aged_third']);
 const parseSegment = (value) => {
   const segment = String(value ?? '')
     .trim()
     .toLowerCase()
-    .replace(/^instant_/, '');
+    .replace(/^(instant|keyley)_/, '');
   return GSQ_SEGMENTS.has(segment) ? segment : 'fresh';
 };
 

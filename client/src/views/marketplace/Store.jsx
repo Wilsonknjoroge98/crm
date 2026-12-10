@@ -1,6 +1,6 @@
 // Store.jsx — browse inventory by state and build a cart from every lead type
 // sold there: aged (31–90 and 91–180 days) or banked, quote-funnel and
-// instant-form.
+// instant-form, plus banked Keyley.
 import {
   Alert,
   Box,
@@ -140,6 +140,28 @@ const INSTANT_FORM_FIELDS = [
   'Instant Form Answers',
 ];
 
+// Keyley's mortgage protection quote: contact details, the quote, and the
+// mortgage and home answers (gsq keyley/mortgageFields.js), which the CSV
+// carries as Form Answers and CRMs as their own fields.
+const KEYLEY_FIELDS = [
+  'Full Name',
+  'Email Address',
+  'Phone Number',
+  'State',
+  'Gender',
+  'Date of Birth',
+  'Tobacco Use',
+  'Coverage Amount',
+  'Quoted Premium',
+  'Mortgage Balance',
+  'Years Left',
+  'Homeowner',
+  'Protecting',
+  'Address',
+  'Home Value',
+  'Equity',
+];
+
 // What each source delivers, and the fields named in its card's header badge
 // (the rest are counted as "+N more" and listed on hover).
 const FIELDS = {
@@ -154,12 +176,21 @@ const FIELDS = {
     ],
   },
   instant: { all: INSTANT_FORM_FIELDS, preview: INSTANT_FORM_FIELDS },
+  keyley: {
+    all: KEYLEY_FIELDS,
+    preview: [
+      'Mortgage Balance',
+      'Years Left',
+      'Home Value',
+      'Quoted Premium',
+    ],
+  },
 };
 
 const FRESH_EXPLAINER = [
   {
     title: 'Generated, never issued',
-    body: 'These leads were generated from GSQ and have never been assigned or worked by any agent.',
+    body: 'These leads were generated from GSQ or Keyley and have never been assigned or worked by any agent.',
   },
   {
     title: 'Automatic CRM delivery',
@@ -179,7 +210,7 @@ const LISTS = {
     groups: [
       {
         source: 'funnel',
-        title: 'Website',
+        title: 'GSQ Website',
         description: 'Quote form, with full quote details',
         sets: [
           { key: 'aged_second', title: '31–90 Days' },
@@ -188,7 +219,7 @@ const LISTS = {
       },
       {
         source: 'instant',
-        title: 'Instant Form',
+        title: 'GSQ Instant Form',
         description: 'Facebook or Instagram form answers',
         sets: [
           { key: 'instant_aged_second', title: '31–90 Days' },
@@ -202,15 +233,21 @@ const LISTS = {
     groups: [
       {
         source: 'funnel',
-        title: 'Website',
+        title: 'GSQ Website',
         description: 'Quote form, with full quote details',
         sets: [{ key: 'banked', title: '0–72 Hours' }],
       },
       {
         source: 'instant',
-        title: 'Instant Form',
+        title: 'GSQ Instant Form',
         description: 'Facebook or Instagram form answers',
         sets: [{ key: 'instant_banked', title: '0–72 Hours' }],
+      },
+      {
+        source: 'keyley',
+        title: 'Keyley Website',
+        description: 'Mortgage protection, with mortgage and home details',
+        sets: [{ key: 'keyley_banked', title: '0–72 Hours' }],
       },
     ],
   },

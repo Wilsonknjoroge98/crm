@@ -215,7 +215,7 @@ function ModelCell({ label }) {
   );
 }
 
-// Website, Instant Form, Live Transfers, Keyley and the software products:
+// GSQ Website, Instant Form, Live Transfers, Keyley Website and the software products:
 // all checkouts are Stripe links, matched to the agent's CRM email.
 function CheckoutRow({ product, email }) {
   const href = purchaseHref(product, email);
@@ -228,7 +228,7 @@ function CheckoutRow({ product, email }) {
     >
       <ProductCell
         id={product.id}
-        title={product.listTitle || product.title}
+        title={product.title}
         subtitle={product.subtitle}
         terms={product.terms}
         muted={unavailable}
