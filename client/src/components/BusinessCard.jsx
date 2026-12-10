@@ -98,35 +98,85 @@ const annualizedSaleAmount = (monthlyPremium) => {
 };
 
 // Display-only: older rows may still carry the "GetSeniorQuotes.com" vendor
-// name, but the card's Lead Info column is narrow, so use the short brand.
+// name, but the card's source heading is narrow, so use the short brand.
 const formatVendorName = (value) =>
   value === 'GetSeniorQuotes.com' ? 'GSQ' : value;
 
-// Source splits into two tokens: the segment chip (how fresh the inventory
-// was when delivered, from leads.gsq_segment) and the acquisition type. The
-// chip is the app's status chip, like the SALE / LEAD chip above and the
+// The sale type chip (how the lead was sold, from leads.gsq_segment). The
+// chip is the app's status chip, like the SALE / LEAD chip and the
 // marketplace's lead type badges: theme chip typography, a palette tint and
 // a hairline border. Colors live with SEGMENT_CHIPS so the toolbar's Lead Age
 // filter matches.
 const SegmentChip = ({ segment }) => {
-  const { label, bgcolor, color } =
+  const { label, description, bgcolor, color } =
     SEGMENT_CHIPS[segment] || SEGMENT_CHIPS.fresh;
   return (
-    <Chip
-      label={label}
-      size='small'
-      sx={{
-        bgcolor,
-        color,
-        border: '1px solid',
-        borderColor: 'divider',
-        textTransform: 'uppercase',
-        // Sits inline in a caption row, so it's kept to the row's height.
-        height: 20,
-        mr: 0.75,
-        verticalAlign: 'middle',
-      }}
-    />
+    <Tooltip title={description}>
+      <Chip
+        label={label}
+        size='small'
+        sx={{
+          bgcolor,
+          color,
+          border: '1px solid',
+          borderColor: 'divider',
+          textTransform: 'uppercase',
+          // Sits in a heading row, so it's kept to the row's height.
+          height: 18,
+          fontSize: '0.625rem',
+          fontWeight: 700,
+          flexShrink: 0,
+        }}
+      />
+    </Tooltip>
+  );
+};
+
+// Where the lead came from, as column 1's heading: the slot every other
+// column uses for its heading, so it lines up with NOTES, LEAD INFO and the
+// rest and is the first thing read, before the name. House leads read
+// brand then channel (GSQ Website, GSQ Instant Form, Keyley Website), the
+// brand in ink so GSQ and Keyley tell apart at a glance. A sale type chip
+// follows only for marketplace purchases (Banked, Aged): fresh delivery is
+// the norm, and those are the exceptions (final sale, aged not exclusive).
+// Outside vendors show their name.
+const SourceHeading = ({ person, isInstantForm }) => {
+  const isHouse = isHouseLead(person);
+  const vendor = isHouse ? null : formatVendorName(person.lead_vendor_name);
+  const segment = person.gsq_segment;
+  const showSegment = isHouse && SEGMENT_CHIPS[segment] && segment !== 'fresh';
+  return (
+    <Stack
+      direction='row'
+      alignItems='center'
+      spacing={0.75}
+      sx={{ mb: 0.75, minHeight: 20, minWidth: 0 }}
+    >
+      <Typography
+        variant='caption'
+        noWrap
+        sx={{
+          fontFamily: SANS,
+          fontWeight: 700,
+          letterSpacing: '0.5px',
+          textTransform: 'uppercase',
+          color: 'text.secondary',
+          minWidth: 0,
+        }}
+      >
+        {isHouse ? (
+          <>
+            <Box component='span' sx={{ color: 'text.primary' }}>
+              {brandLabel(person.brand)}
+            </Box>{' '}
+            {isInstantForm ? 'Instant Form' : 'Website'}
+          </>
+        ) : (
+          vendor
+        )}
+      </Typography>
+      {showSegment && <SegmentChip segment={segment} />}
+    </Stack>
   );
 };
 
@@ -657,8 +707,9 @@ const BusinessCard = ({
       }}
     >
       <Grid container columns={20} spacing={2}>
-        {/* Column 1: identity & local time */}
+        {/* Column 1: source, then identity & local time */}
         <Grid size={{ xs: 20, md: 4 }}>
+          <SourceHeading person={person} isInstantForm={isInstantForm} />
           <Stack spacing={0.25}>
             <Stack
               direction='row'
@@ -1122,24 +1173,6 @@ const BusinessCard = ({
               label='Received'
               value={receivedAt ? new Date(receivedAt).toLocaleString() : null}
               mono
-            />
-            <LabeledValue
-              label='Source'
-              value={
-                isHouse ? (
-                  <>
-                    <SegmentChip segment={person.gsq_segment} />
-                    {/* Brand + channel, worded like the toolbar's Source
-                        filter (SOURCE_FILTER_OPTIONS): GSQ Website, GSQ Instant
-                        Form, Keyley Website. */}
-                    {`${brandLabel(person.brand)} ${
-                      isInstantForm ? 'Instant Form' : 'Website'
-                    }`}
-                  </>
-                ) : (
-                  formatVendorName(person.lead_vendor_name)
-                )
-              }
             />
             <LabeledValue
               label='Verified'

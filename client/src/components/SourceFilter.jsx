@@ -1,6 +1,6 @@
 import MultiSelectFilter from './MultiSelectFilter';
 
-// Source filter, worded like the business card's Source line: brand plus,
+// Source filter, worded like the business card's source heading: brand plus,
 // for GSQ, the product (gsq_instant_form). Outside lead vendors are being
 // retired, so these cover every lead. Keys mirror the server's
 // SOURCE_FILTERS (endpoints/business.js).
