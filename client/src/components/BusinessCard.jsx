@@ -9,6 +9,7 @@ import {
   IconButton,
   Link,
   Paper,
+  Skeleton,
   Stack,
   TextField,
   Tooltip,
@@ -539,6 +540,106 @@ const LabeledValue = ({ label, value, mono }) => (
       {value ?? '—'}
     </Box>
   </Typography>
+);
+
+// One caption-sized line, at the line height of the real text it stands in
+// for, so the skeleton rows stack to the card's own height.
+const SkeletonLine = ({ width, lineHeight = 1.8 }) => (
+  <Typography
+    variant='caption'
+    component='div'
+    sx={{ display: 'block', lineHeight }}
+  >
+    <Skeleton variant='text' width={width} />
+  </Typography>
+);
+
+// A row whose height is set by a control (checkbox, chip, copy button), not
+// by its text.
+const SkeletonControlRow = ({ width, height = 24 }) => (
+  <Box sx={{ height, display: 'flex', alignItems: 'center' }}>
+    <Skeleton variant='rounded' width={width} height={height - 6} />
+  </Box>
+);
+
+// BusinessCard's loading stand-in: the same Paper, grid and columns, each
+// filled at the size of what loads into it, so the page doesn't shift when
+// the records arrive.
+export const BusinessCardSkeleton = () => (
+  <Paper
+    variant='outlined'
+    sx={{ p: 2, borderRadius: 2, borderColor: '#E0E0E0', bgcolor: '#FFFFFF' }}
+  >
+    <Grid container columns={20} spacing={2}>
+      <Grid size={{ xs: 20, md: 4 }}>
+        <ColumnHeading>
+          <Skeleton variant='text' width={90} />
+        </ColumnHeading>
+        <Stack spacing={0.25}>
+          <SkeletonControlRow width='75%' />
+          <SkeletonControlRow width='55%' />
+          <SkeletonControlRow width='80%' />
+          <SkeletonLine width='20%' lineHeight={1.43} />
+          <SkeletonLine width='60%' />
+          <SkeletonLine width='65%' />
+        </Stack>
+      </Grid>
+
+      <Grid size={{ xs: 20, md: 6 }}>
+        <ColumnHeading>
+          <Skeleton variant='text' width={48} />
+        </ColumnHeading>
+        {/* A small three-row multiline TextField is 86px tall. */}
+        <Skeleton variant='rounded' height={86} sx={{ borderRadius: 1 }} />
+      </Grid>
+
+      <Grid size={{ xs: 20, md: 3 }}>
+        <ColumnHeading>
+          <Skeleton variant='text' width={56} />
+        </ColumnHeading>
+        <Stack spacing={1}>
+          {QUICK_ACTIONS.map(([label]) => (
+            <Skeleton
+              key={label}
+              variant='rounded'
+              height={34}
+              sx={{ borderRadius: 1.5 }}
+            />
+          ))}
+          <Skeleton variant='rounded' height={31} sx={{ borderRadius: 1.5 }} />
+        </Stack>
+      </Grid>
+
+      <Grid size={{ xs: 20, md: 4 }}>
+        <ColumnHeading>
+          <Skeleton variant='text' width={96} />
+        </ColumnHeading>
+        <Box sx={{ pl: 2 }}>
+          {['80%', '65%', '75%', '60%', '85%', '55%', '70%'].map(
+            (width, index) => (
+              <SkeletonLine key={index} width={width} lineHeight={1.7} />
+            ),
+          )}
+        </Box>
+        <Box
+          sx={{ mt: 0.5, height: 18, display: 'flex', alignItems: 'center' }}
+        >
+          <Skeleton variant='text' width={90} />
+        </Box>
+      </Grid>
+
+      <Grid size={{ xs: 20, md: 3 }}>
+        <ColumnHeading>
+          <Skeleton variant='text' width={64} />
+        </ColumnHeading>
+        <Stack spacing={0.25}>
+          <SkeletonLine width='90%' />
+          <SkeletonLine width='50%' />
+          <SkeletonLine width='60%' />
+        </Stack>
+      </Grid>
+    </Grid>
+  </Paper>
 );
 
 // One expanded row per lead/client, matching BUSINESS_VIEW.png: identity,

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
-  Box,
   Button,
   Checkbox,
   Fade,
@@ -46,7 +45,7 @@ import CreateClientDialog from '../components/CreateClientDialog';
 import CreatePolicyDialog from '../components/CreatePolicyDialog';
 import UpdatePolicyDialog from '../components/UpdatePolicyDialog';
 import UpdateClientDialog from '../components/UpdateClientDialog';
-import BusinessCard from '../components/BusinessCard';
+import BusinessCard, { BusinessCardSkeleton } from '../components/BusinessCard';
 import InboxDrawer from '../components/InboxDrawer';
 import ReleaseNotificationDialog, {
   STORAGE_KEY as RELEASE_NOTIFICATION_STORAGE_KEY,
@@ -230,23 +229,17 @@ const MetricCardSkeleton = () => (
       borderTop: '3px solid #E0E0E0',
     }}
   >
-    <Skeleton variant='text' width='45%' height={18} />
-    <Skeleton variant='text' width='60%' height={34} sx={{ my: 0.5 }} />
-    <Skeleton variant='text' width='35%' height={16} />
-  </Paper>
-);
-
-const CardSkeleton = () => (
-  <Paper variant='outlined' sx={{ p: 2, borderRadius: 2 }}>
-    <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-      {[0, 1, 2, 3].map((column) => (
-        <Box key={column} sx={{ flex: 1 }}>
-          <Skeleton variant='text' width='70%' height={22} />
-          <Skeleton variant='text' width='90%' height={18} />
-          <Skeleton variant='text' width='55%' height={18} />
-        </Box>
-      ))}
-    </Stack>
+    {/* Each line sits in the same Typography as MetricCard's, so the
+        skeleton is exactly as tall as the card that replaces it. */}
+    <Typography variant='caption' component='div'>
+      <Skeleton variant='text' width='45%' />
+    </Typography>
+    <Typography variant='h5' component='div' sx={{ my: 0.5 }}>
+      <Skeleton variant='text' width='60%' />
+    </Typography>
+    <Typography variant='caption' component='div'>
+      <Skeleton variant='text' width='35%' />
+    </Typography>
   </Paper>
 );
 
@@ -737,7 +730,7 @@ const Business = () => {
             </Typography>
           </Stack>
           {isLoading ? (
-            [0, 1, 2].map((index) => <CardSkeleton key={index} />)
+            [0, 1, 2, 3].map((index) => <BusinessCardSkeleton key={index} />)
           ) : rows.length === 0 ? (
             <Paper
               variant='outlined'
