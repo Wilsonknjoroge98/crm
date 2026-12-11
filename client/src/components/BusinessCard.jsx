@@ -606,7 +606,9 @@ export const BusinessCardSkeleton = () => (
               sx={{ borderRadius: 1.5 }}
             />
           ))}
-          <Skeleton variant='rounded' height={31} sx={{ borderRadius: 1.5 }} />
+          {/* Mark Sold keeps the theme's 8px button padding (the quick
+              actions above override it), so it's the taller one. */}
+          <Skeleton variant='rounded' height={41} sx={{ borderRadius: 1.5 }} />
         </Stack>
       </Grid>
 
