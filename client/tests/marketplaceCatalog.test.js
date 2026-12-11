@@ -52,7 +52,10 @@ const query = (verified = 0, unverified = 0, prices = { verified: 35, unverified
 const agedQueries = () => Object.fromEntries(AGED_SEGMENTS.map((key) => [key, query()]));
 
 test('both inventory categories retain all existing source and age segments', () => {
-  assert.deepEqual(AGED_SEGMENTS, ['aged_second', 'aged_third', 'instant_aged_second', 'instant_aged_third']);
+  assert.deepEqual(AGED_SEGMENTS, [
+    'aged_second', 'aged_third', 'instant_aged_second', 'instant_aged_third',
+    'keyley_aged_second', 'keyley_aged_third',
+  ]);
   assert.deepEqual(BANKED_SEGMENTS, ['banked', 'instant_banked', 'keyley_banked']);
 });
 

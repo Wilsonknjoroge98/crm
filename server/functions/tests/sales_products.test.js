@@ -57,12 +57,32 @@ describe('Sales Analytics product matching', () => {
     ).toBe('aged_91_180_unverified');
   });
 
+  test.each([
+    ['second', 'keyley_aged_31_90'],
+    ['third', 'keyley_aged_91_180'],
+  ])(
+    'a Keyley aged order in tier %s is Aged Keyley Website, not GSQ aged',
+    (tier, key) => {
+      const order = {
+        brand: 'keyley',
+        leadType: 'aged_lead',
+        tier,
+        isVerifiedOnly: true,
+      };
+      expect(matchProduct(order).key).toBe(key);
+      expect(matchCategory(order).key).toBe('keyley_aged_lead');
+      expect(matchProduct({ ...order, brand: undefined }).key).toBe(
+        tier === 'second' ? 'aged_31_90_verified' : 'aged_91_180_verified',
+      );
+    },
+  );
+
   test('a Keyley lead type with no Keyley product matches nothing', () => {
     expect(
-      matchProduct({ brand: 'keyley', leadType: 'aged_lead' }),
+      matchProduct({ brand: 'keyley', leadType: 'instant_form_lead' }),
     ).toBeUndefined();
     expect(
-      matchCategory({ brand: 'keyley', leadType: 'aged_lead' }),
+      matchCategory({ brand: 'keyley', leadType: 'instant_form_lead' }),
     ).toBeUndefined();
   });
 

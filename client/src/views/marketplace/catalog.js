@@ -116,6 +116,8 @@ export const AGED_SEGMENTS = [
   'aged_third',
   'instant_aged_second',
   'instant_aged_third',
+  'keyley_aged_second',
+  'keyley_aged_third',
 ];
 export const BANKED_SEGMENTS = ['banked', 'instant_banked', 'keyley_banked'];
 

@@ -22,8 +22,9 @@ const formatCouponTitle = (coupon) => {
 // [offer type, qualifier] per Stripe product ID, used to derive a short,
 // single-line description instead of relying on the free-text coupon name.
 // Offer types are for display: mostly the stripe_orders leadType, plus
-// aged_lead_91_180, keyley_lead (a Keyley fresh_lead) and keyley_live_transfer
-// (a Keyley live_transfer) to label them apart.
+// aged_lead_91_180, keyley_lead (a Keyley fresh_lead), keyley_live_transfer
+// (a Keyley live_transfer) and keyley_aged_lead / keyley_aged_lead_91_180 (a
+// Keyley aged_lead per tier) to label them apart.
 // The ids are gsq's (functions/utils/leadPurchase.js PRODUCT_LEAD_TYPES).
 // qualifier is null when the product isn't split into verified/unverified
 // variants (e.g. flagship fresh lead is a mixed pool, not "unverified").
@@ -40,6 +41,8 @@ const PRODUCT_LEAD_TYPES = {
   prod_VC1iDcZ6isnsD2: ['instant_form_lead', 'Verified'], // INSTANT FORM LEAD
   prod_Vk8pHaXyH4XOXw: ['keyley_lead', null], // KEYLEY LEAD (all verified)
   prod_VlDqGIj5waCds4: ['keyley_live_transfer', null], // KEYLEY LIVE TRANSFER
+  prod_Vn4UYci6u8xIfH: ['keyley_aged_lead', null], // KEYLEY SECOND CHANCE (all verified)
+  prod_Vn4VOgDnFZEpl6: ['keyley_aged_lead_91_180', null], // KEYLEY THIRD CHANCE (all verified)
 };
 
 const LEAD_TYPE_LABELS = {
@@ -51,6 +54,8 @@ const LEAD_TYPE_LABELS = {
   instant_form_lead: 'GSQ Instant Form Leads',
   keyley_lead: 'Keyley Website Leads',
   keyley_live_transfer: 'Keyley Live Transfers',
+  keyley_aged_lead: '31-90 Day Aged Keyley Website Leads',
+  keyley_aged_lead_91_180: '91-180 Day Aged Keyley Website Leads',
 };
 
 // Badge/category shown on the offer card — grouped separately from
@@ -66,6 +71,8 @@ const LEAD_TYPE_BADGES = {
   instant_form_lead: 'Fresh Leads Discount',
   keyley_lead: 'Keyley Website Discount',
   keyley_live_transfer: 'Keyley Live Transfer Discount',
+  keyley_aged_lead: 'Aged Leads Discount',
+  keyley_aged_lead_91_180: 'Aged Leads Discount',
 };
 
 // Storefront per lead type. fresh_lead splits by qualifier (Mixed vs
@@ -84,6 +91,8 @@ const LEAD_TYPE_URLS = {
   instant_form_lead: 'https://buy.stripe.com/3cIdR92i033NboS4696Ri0A',
   keyley_lead: 'https://buy.stripe.com/bJe4gzbSAfQz9gK0TX6Ri0D',
   keyley_live_transfer: 'https://buy.stripe.com/00w14n5uc8o7akOfOR6Ri0E',
+  keyley_aged_lead: '/purchase-leads/aged/store?tier=second&source=keyley', // 31-90 days
+  keyley_aged_lead_91_180: '/purchase-leads/aged/store?tier=third&source=keyley', // 91-180 days
 };
 
 const describeProduct = (productId) => {

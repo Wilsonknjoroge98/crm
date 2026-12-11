@@ -224,6 +224,7 @@ describe('inboundGSQ premium payload', () => {
     ['91–180 day aged', 'aged_third', 'aged_third'],
     ['an instant-form segment', 'instant_aged_third', 'aged_third'],
     ['a Keyley segment', 'keyley_banked', 'banked'],
+    ['a Keyley aged segment', 'keyley_aged_third', 'aged_third'],
     ['unrecognised', 'bogus', 'fresh'],
   ])(
     'stores the delivery segment as gsq_segment when %s',

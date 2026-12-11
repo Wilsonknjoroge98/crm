@@ -72,6 +72,28 @@ const SALES_PRODUCTS = [
     verifiedOnly: true,
     baseUnitPrice: 35,
   },
+  // Keyley's aged tiers, parallel to GSQ's: an aged_lead with brand keyley,
+  // from the marketplace's keyley_aged_second / keyley_aged_third segments or
+  // gsq stripePurchase (prod_Vn4UYci6u8xIfH 31-90, prod_Vn4VOgDnFZEpl6
+  // 91-180). Verified only.
+  {
+    key: 'keyley_aged_31_90',
+    name: 'Aged Keyley Website / 31-90 Days',
+    brand: 'keyley',
+    leadType: 'aged_lead',
+    tier: 'second',
+    verifiedOnly: true,
+    baseUnitPrice: 6,
+  },
+  {
+    key: 'keyley_aged_91_180',
+    name: 'Aged Keyley Website / 91-180 Days',
+    brand: 'keyley',
+    leadType: 'aged_lead',
+    tier: 'third',
+    verifiedOnly: true,
+    baseUnitPrice: 3,
+  },
   {
     key: 'banked_verified',
     name: 'Banked GSQ Website / Verified',
@@ -199,6 +221,12 @@ const SALES_CATEGORIES = [
     name: 'Banked Keyley Website',
     brand: 'keyley',
     leadType: 'banked_lead',
+  },
+  {
+    key: 'keyley_aged_lead',
+    name: 'Aged Keyley Website',
+    brand: 'keyley',
+    leadType: 'aged_lead',
   },
   { key: 'sendblue_line', name: 'SendBlue Line', leadType: 'sendblue_line' },
   { key: 'sendblue_bot', name: 'SendBlue Bot', leadType: 'sendblue_bot' },

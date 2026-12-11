@@ -1,6 +1,6 @@
 // Store.jsx — browse inventory by state and build a cart from every lead type
-// sold there: aged (31–90 and 91–180 days) or banked, quote-funnel and
-// instant-form, plus banked Keyley.
+// sold there: aged (31–90 and 91–180 days) or banked, from GSQ Website, GSQ
+// Instant Form and Keyley Website.
 import {
   Alert,
   Box,
@@ -224,6 +224,15 @@ const LISTS = {
         sets: [
           { key: 'instant_aged_second', title: '31–90 Days' },
           { key: 'instant_aged_third', title: '91–180 Days' },
+        ],
+      },
+      {
+        source: 'keyley',
+        title: 'Keyley Website',
+        description: 'Mortgage protection, with mortgage and home details',
+        sets: [
+          { key: 'keyley_aged_second', title: '31–90 Days' },
+          { key: 'keyley_aged_third', title: '91–180 Days' },
         ],
       },
     ],

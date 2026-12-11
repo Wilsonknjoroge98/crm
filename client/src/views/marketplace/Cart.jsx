@@ -100,9 +100,12 @@ export default function Cart() {
   const hasBanked = items.some(
     (item) => SEGMENT_BY_KEY[item.segment]?.leadType === 'fresh',
   );
-  // gsq sends Keyley leads to Ringy only through the Keyley Ringy connection.
-  const hasKeyley = items.some(
-    (item) => SEGMENT_BY_KEY[item.segment]?.source === 'keyley',
+  // gsq sends banked Keyley leads to Ringy only through the Keyley Ringy
+  // connection; aged leads (Keyley's included) go to no outside CRM at all.
+  const hasKeyleyBanked = items.some(
+    (item) =>
+      SEGMENT_BY_KEY[item.segment]?.source === 'keyley' &&
+      SEGMENT_BY_KEY[item.segment]?.leadType === 'fresh',
   );
 
   const getMax = (segment, state, type) =>
@@ -421,7 +424,7 @@ export default function Cart() {
                 >
                   Banked leads are also sent automatically to any Ringy, GHL,
                   SendBlue or InsurDial integration linked to this email.
-                  {hasKeyley &&
+                  {hasKeyleyBanked &&
                     ' Keyley leads reach Ringy only through a Keyley Ringy connection.'}
                 </Typography>
               )}

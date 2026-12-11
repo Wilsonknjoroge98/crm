@@ -12,8 +12,8 @@ export const CHECKOUT_PATH = `${MARKETPLACE_PATH}/checkout`;
 // segments. Banked leads are the API's `fresh` lead type; aged is split into
 // two age windows (`tier`). `source` separates GSQ quote-funnel leads from
 // Meta instant-form leads and Keyley's mortgage protection leads, which have
-// their own prices and are only sold verified (Keyley only banked).
-// `shortLabel` is the segment's name in the store's top bar, where all seven
+// their own prices and are only sold verified.
+// `shortLabel` is the segment's name in the store's top bar, where all nine
 // sit in one row; `label` is used everywhere else.
 export const SEGMENTS = [
   {
@@ -77,6 +77,26 @@ export const SEGMENTS = [
     window: 'Submitted within the last 72 hours',
   },
   {
+    key: 'keyley_aged_second',
+    source: 'keyley',
+    leadType: 'aged',
+    tier: 'second',
+    verifiedOnly: true,
+    label: '31–90 Day Aged Keyley Website',
+    shortLabel: 'Keyley Website 31–90',
+    window: 'Submitted 31–90 days ago',
+  },
+  {
+    key: 'keyley_aged_third',
+    source: 'keyley',
+    leadType: 'aged',
+    tier: 'third',
+    verifiedOnly: true,
+    label: '91–180 Day Aged Keyley Website',
+    shortLabel: 'Keyley Website 91–180',
+    window: 'Submitted 91–180 days ago',
+  },
+  {
     key: 'keyley_banked',
     source: 'keyley',
     leadType: 'fresh',
@@ -94,17 +114,17 @@ export const SEGMENT_BY_KEY = Object.fromEntries(
 
 // How the cart and order summaries list what's in an order: by lead age
 // first, then by source, e.g. 91–180 Day Aged > GSQ Website. An age window
-// is one heading, so instant forms don't get headings of their own.
+// is one heading, so instant forms and Keyley don't get headings of their own.
 export const AGE_GROUPS = [
   {
     key: 'aged_second',
     label: '31–90 Day Aged',
-    segments: ['aged_second', 'instant_aged_second'],
+    segments: ['aged_second', 'instant_aged_second', 'keyley_aged_second'],
   },
   {
     key: 'aged_third',
     label: '91–180 Day Aged',
-    segments: ['aged_third', 'instant_aged_third'],
+    segments: ['aged_third', 'instant_aged_third', 'keyley_aged_third'],
   },
   {
     key: 'banked',
