@@ -296,10 +296,12 @@ left join lateral (
   where p.client_id = c.id
 ) policy_rollup on true
 -- a lead-only row is dropped once the same person (identity_key) is a SALE,
--- but only when that sale was on a house lead (leads.brand set), or when the
--- sale belongs to this lead's own agent. an agent's sale on their own lead
--- (Referral, Self Generated, other vendors) must not hide a house lead issued
--- to someone else. no phone = no identity, keep it
+-- but only when that sale was on a lead we delivered (gsq_id or
+-- gsq_instant_form set, the leaderboard's isDeliveredLead), or when the sale
+-- belongs to this lead's own agent. an agent's hand-keyed sale must not hide a
+-- lead we issued to someone else, even when they picked GSQ as its Lead
+-- Source: brand alone is set by hand, so it can't prove delivery. no phone =
+-- no identity, keep it
 where c.id is not null
   or l.phone is null
   or regexp_replace(l.phone, '[^0-9]', '', 'g') = ''
@@ -310,7 +312,8 @@ where c.id is not null
       on sold_lead.id = same_person.lead_id
     where same_person.identity_key = l.identity_key
       and (
-        sold_lead.brand is not null
+        sold_lead.gsq_id is not null
+        or sold_lead.gsq_instant_form
         or exists (
           select 1
           from public.agent_clients own_sale
