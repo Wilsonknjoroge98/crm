@@ -25,12 +25,14 @@ import {
   SNACKBAR_ERROR_OPTIONS,
 } from '../utils/constants';
 import UpdateStatesDialog from './UpdateStatesDialog';
-import EditIcon from '@mui/icons-material/Edit';
-import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
-import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
-import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
-import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
-import PhoneInTalkOutlinedIcon from '@mui/icons-material/PhoneInTalkOutlined';
+import {
+  GlobeHemisphereWest,
+  Key,
+  PencilSimple,
+  PhoneCall,
+  Question,
+  ShareNetwork,
+} from '@phosphor-icons/react';
 import AgentCardSettings from './AgentCardSettings';
 import SendblueKeysDialog from './SendblueKeysDialog';
 import LeadsLedger from './LeadsLedger';
@@ -310,7 +312,7 @@ const AccountDetails = ({ data, defaultTab }) => {
                           color: connected ? 'success.main' : 'text.secondary',
                         }}
                       >
-                        <HubOutlinedIcon sx={{ fontSize: '1.35rem' }} />
+                        <ShareNetwork size={22} weight='thin' />
                       </Box>
                       <Box>
                         <Stack
@@ -357,11 +359,7 @@ const AccountDetails = ({ data, defaultTab }) => {
                         <Button
                           size='small'
                           variant='outlined'
-                          startIcon={
-                            <KeyOutlinedIcon
-                              sx={{ fontSize: '0.9rem !important' }}
-                            />
-                          }
+                          startIcon={<Key size={14} weight='light' />}
                           onClick={() => setOpenSendblueKeys(true)}
                           sx={{
                             py: 0.4,
@@ -398,7 +396,7 @@ const AccountDetails = ({ data, defaultTab }) => {
                             size='small'
                             sx={{ color: 'text.secondary' }}
                           >
-                            <HelpOutlineIcon fontSize='small' />
+                            <Question size={20} weight='thin' />
                           </IconButton>
                         </Tooltip>
                       ) : (
@@ -465,8 +463,11 @@ const AccountDetails = ({ data, defaultTab }) => {
               mb={2.5}
             >
               <Stack direction='row' spacing={1.25} alignItems='center'>
-                <PublicOutlinedIcon
-                  sx={{ color: 'text.secondary', fontSize: '1.25rem' }}
+                <Box
+                  component={GlobeHemisphereWest}
+                  size={20}
+                  weight='thin'
+                  sx={{ color: 'text.secondary', flexShrink: 0 }}
                 />
                 <Box>
                   {/* Card titles inside a tab: the CRM's small label, as on the
@@ -544,7 +545,7 @@ const AccountDetails = ({ data, defaultTab }) => {
               <Button
                 variant='outlined'
                 size='small'
-                startIcon={<EditIcon sx={{ fontSize: '0.85rem !important' }} />}
+                startIcon={<PencilSimple size={14} weight='light' />}
                 onClick={() => setOpenStatesDlg(true)}
                 sx={{
                   borderRadius: 1.5,
@@ -581,8 +582,11 @@ const AccountDetails = ({ data, defaultTab }) => {
             }}
           >
             <Stack direction='row' spacing={1.25} alignItems='center'>
-              <PhoneInTalkOutlinedIcon
-                sx={{ color: 'text.secondary', fontSize: '1.25rem' }}
+              <Box
+                component={PhoneCall}
+                size={20}
+                weight='thin'
+                sx={{ color: 'text.secondary', flexShrink: 0 }}
               />
               <Box>
                 <Typography
