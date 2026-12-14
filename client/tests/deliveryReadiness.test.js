@@ -158,15 +158,20 @@ test('setupPlan skips steps already done', () => {
   ]);
 });
 
-test('live transfers from every state need no states, but web leads still do', () => {
-  const account = { states: [], phone: '+15552013344', liveTransfersAllStates: true };
+test('live transfer states replace licensed states for live transfers only', () => {
+  const account = { states: [], phone: '+15552013344', liveTransferStates: ['TX'] };
   assert.equal(productReadiness('transfer', account).ready, true);
   assert.equal(productReadiness('keyley_transfer', account).ready, true);
   assert.deepEqual(productReadiness('website', account).missing, ['states', 'crm_gsq']);
-  // Only a strict true opts in.
-  for (const value of ['true', 1, null]) {
+  // Their own empty list blocks calls, even with licensed states.
+  assert.deepEqual(
+    productReadiness('transfer', { states: ['TX'], phone: '+1555', liveTransferStates: [] }).missing,
+    ['states'],
+  );
+  // Anything but a list falls back to licensed states.
+  for (const value of [null, undefined, 'TX']) {
     assert.deepEqual(
-      productReadiness('transfer', { ...account, liveTransfersAllStates: value }).missing,
+      productReadiness('transfer', { ...account, liveTransferStates: value }).missing,
       ['states'],
     );
   }

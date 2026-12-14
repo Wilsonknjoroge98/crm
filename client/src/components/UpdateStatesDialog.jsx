@@ -13,10 +13,10 @@ import {
   InputLabel,
   FormControl,
 } from '@mui/material';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAgent } from '../hooks/useAgent';
 
-const ALL_STATES = [
+export const ALL_STATES = [
   'AL',
   'AK',
   'AZ',
@@ -70,9 +70,26 @@ const ALL_STATES = [
   'WY',
 ];
 
-export default function UpdateStatesDialog({ open, onClose, states = [], mutate }) {
+// Edits one list of state codes on agents/{email}: states (licensed states)
+// by default, or another field such as liveTransferStates.
+export default function UpdateStatesDialog({
+  open,
+  onClose,
+  states = [],
+  mutate,
+  field = 'states',
+  title = 'Update Licensed States',
+  description,
+  allowEmpty = true,
+}) {
   const [currentStates, setCurrentStates] = useState(states);
   const agent = useAgent();
+
+  // Start from the saved list each time it opens, not the first render's.
+  useEffect(() => {
+    if (open) setCurrentStates(states);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const handleAdd = (val) => {
     if (!val) return;
@@ -89,21 +106,44 @@ export default function UpdateStatesDialog({ open, onClose, states = [], mutate 
     mutate({
       data: {
         email: agent?.email,
-        states: currentStates,
+        [field]: currentStates,
       },
     });
   };
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth='sm' fullWidth>
-      <DialogTitle>Update Licensed States</DialogTitle>
+      <DialogTitle>{title}</DialogTitle>
 
       <DialogContent>
         {/* Current States Display */}
         <Stack spacing={2} mt={1}>
-          <Typography variant='body2' color='text.secondary'>
-            Current States:
-          </Typography>
+          {description && (
+            <Typography variant='body2' color='text.secondary'>
+              {description}
+            </Typography>
+          )}
+          <Stack direction='row' justifyContent='space-between' alignItems='center'>
+            <Typography variant='body2' color='text.secondary'>
+              Current States:
+            </Typography>
+            <Stack direction='row' spacing={1}>
+              <Button
+                size='small'
+                onClick={() => setCurrentStates(ALL_STATES)}
+                disabled={currentStates.length === ALL_STATES.length}
+              >
+                Select all
+              </Button>
+              <Button
+                size='small'
+                onClick={() => setCurrentStates([])}
+                disabled={currentStates.length === 0}
+              >
+                Clear
+              </Button>
+            </Stack>
+          </Stack>
 
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
             {currentStates.length === 0 && (
@@ -133,7 +173,12 @@ export default function UpdateStatesDialog({ open, onClose, states = [], mutate 
 
       <DialogActions>
         <Button onClick={onClose}>Cancel</Button>
-        <Button variant='contained' color='action' onClick={handleSave}>
+        <Button
+          variant='contained'
+          color='action'
+          onClick={handleSave}
+          disabled={!allowEmpty && currentStates.length === 0}
+        >
           Save Changes
         </Button>
       </DialogActions>
