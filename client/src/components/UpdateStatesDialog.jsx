@@ -16,7 +16,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useAgent } from '../hooks/useAgent';
 
-export const ALL_STATES = [
+const ALL_STATES = [
   'AL',
   'AK',
   'AZ',
