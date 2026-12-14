@@ -7,7 +7,7 @@ const {
   matchCategory,
 } = require('../shared/sales_products');
 
-describe('Sales Analytics product matching', () => {
+describe('Revenue Analytics product matching', () => {
   test('a Keyley order is Keyley Leads, not a GSQ fresh lead', () => {
     const order = {
       brand: 'keyley',

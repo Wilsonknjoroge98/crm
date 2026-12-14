@@ -23,6 +23,7 @@ const {
   matchProduct,
   matchCategory,
 } = require('../shared/sales_products');
+const { etDayBoundary } = require('../shared/et_day_range');
 
 // eslint-disable-next-line new-cap
 const gsqRouter = express.Router();
@@ -780,20 +781,18 @@ const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
 const orderKey = (doc) =>
   doc.data().orderId || doc.id.replace(/_(verified|unverified)$/, '');
 
-const parseBoundary = (value, endOfDay) => {
-  if (!value) return null;
-  const date = new Date(`${value}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`);
-  return Number.isNaN(date.getTime()) ? undefined : date;
-};
-
-gsqRouter.get('/sales-analytics', async (req, res) => {
+// Revenue Analytics: what agents paid us for leads (Stripe orders), not agent
+// policy sales. Days are Eastern, matching the daily brief and P&L.
+// /sales-analytics stays as an alias so a browser still on the old client
+// keeps working until it reloads.
+gsqRouter.get(['/revenue-analytics', '/sales-analytics'], async (req, res) => {
   try {
     if (req.user?.role !== 'admin') {
       return res.status(403).send({ message: 'Forbidden' });
     }
 
-    const startDate = parseBoundary(req.query.startDate, false);
-    const endDate = parseBoundary(req.query.endDate, true);
+    const startDate = etDayBoundary(req.query.startDate, false);
+    const endDate = etDayBoundary(req.query.endDate, true);
     if (startDate === undefined || endDate === undefined) {
       return res.status(400).send({ message: 'Invalid date range' });
     }
@@ -899,7 +898,7 @@ gsqRouter.get('/sales-analytics', async (req, res) => {
       },
     });
   } catch (error) {
-    logger.error('Error fetching sales analytics', { error });
+    logger.error('Error fetching revenue analytics', { error });
     return res.status(500).send({ message: 'Internal server error' });
   }
 });

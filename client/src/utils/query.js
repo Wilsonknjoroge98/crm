@@ -324,10 +324,10 @@ const getSendblueConfig = async () => {
   return response.data;
 };
 
-const getSalesAnalytics = async ({ startDate, endDate }) => {
+const getRevenueAnalytics = async ({ startDate, endDate }) => {
   const response = await apiClient.request({
     method: 'GET',
-    url: '/gsq/sales-analytics',
+    url: '/gsq/revenue-analytics',
     params: { startDate, endDate },
   });
   return response.data?.data;
@@ -1324,7 +1324,7 @@ export {
   getInsurDialConfig,
   patchInsurDialConfig,
   getSendblueConfig,
-  getSalesAnalytics,
+  getRevenueAnalytics,
   getUnmatchedReviews,
   matchReview,
   dismissUnmatchedReview,

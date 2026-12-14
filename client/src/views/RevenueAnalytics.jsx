@@ -12,7 +12,9 @@ import { DataGrid } from '@mui/x-data-grid';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
-import { getSalesAnalytics } from '../utils/query';
+import utc from 'dayjs/plugin/utc';
+import timezone from 'dayjs/plugin/timezone';
+import { getRevenueAnalytics } from '../utils/query';
 import PageContainer from '../components/PageContainer';
 
 const MONO = '"JetBrains Mono", monospace';
@@ -26,16 +28,26 @@ const currency = new Intl.NumberFormat('en-US', {
 const formatCurrency = (value) => currency.format(Number(value) || 0);
 const formatPercent = (value) => `${(Number(value) || 0).toFixed(1)}%`;
 
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+// Days are Eastern, like the server's range and the daily brief, so "Today"
+// is the Eastern today even for someone browsing from another time zone.
+const TZ = 'America/New_York';
+
+// Today's Eastern calendar date as a plain (zone-free) day for the pickers.
+const easternToday = () => dayjs(dayjs().tz(TZ).format('YYYY-MM-DD'));
+
 // [label, start, end] relative to today.
 const PRESETS = [
-  ['Today', () => [dayjs(), dayjs()]],
-  ['Last 7 Days', () => [dayjs().subtract(6, 'day'), dayjs()]],
-  ['This Month', () => [dayjs().startOf('month'), dayjs()]],
+  ['Today', () => [easternToday(), easternToday()]],
+  ['Last 7 Days', () => [easternToday().subtract(6, 'day'), easternToday()]],
+  ['This Month', () => [easternToday().startOf('month'), easternToday()]],
   [
     'Last Month',
     () => [
-      dayjs().subtract(1, 'month').startOf('month'),
-      dayjs().subtract(1, 'month').endOf('month'),
+      easternToday().subtract(1, 'month').startOf('month'),
+      easternToday().subtract(1, 'month').endOf('month'),
     ],
   ],
 ];
@@ -77,8 +89,11 @@ const monoCell = (formatter) => (params) => (
   </Box>
 );
 
-const SalesAnalytics = () => {
-  const [range, setRange] = useState(() => [dayjs().startOf('month'), dayjs()]);
+const RevenueAnalytics = () => {
+  const [range, setRange] = useState(() => [
+    easternToday().startOf('month'),
+    easternToday(),
+  ]);
   // Tracked rather than derived: presets can resolve to identical ranges
   // (early in a month "This Month" and "Last 7 Days" are the same window).
   const [activePreset, setActivePreset] = useState('This Month');
@@ -103,8 +118,8 @@ const SalesAnalytics = () => {
   // date or preset change, rather than lingering on the previous numbers. It
   // is false while the query is disabled, so a mid-edit date won't stick.
   const { data, isFetching, error } = useQuery({
-    queryKey: ['salesAnalytics', params.startDate, params.endDate],
-    queryFn: () => getSalesAnalytics(params),
+    queryKey: ['revenueAnalytics', params.startDate, params.endDate],
+    queryFn: () => getRevenueAnalytics(params),
     enabled: Boolean(params.startDate && params.endDate),
   });
 
@@ -148,9 +163,9 @@ const SalesAnalytics = () => {
     <PageContainer width='xl'>
       <Stack spacing={2.5}>
         <Box>
-          <Typography variant='h4'>Sales Analytics</Typography>
+          <Typography variant='h4'>Revenue Analytics</Typography>
           <Typography color='text.secondary'>
-            Lead sales by product, straight from Stripe.
+            Lead revenue by product, straight from Stripe. Days are Eastern time.
           </Typography>
         </Box>
 
@@ -190,7 +205,7 @@ const SalesAnalytics = () => {
         </Stack>
 
         {error && (
-          <Alert severity='error'>Failed to load sales analytics.</Alert>
+          <Alert severity='error'>Failed to load revenue analytics.</Alert>
         )}
 
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
@@ -239,4 +254,4 @@ const SalesAnalytics = () => {
   );
 };
 
-export default SalesAnalytics;
+export default RevenueAnalytics;

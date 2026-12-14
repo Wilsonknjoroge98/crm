@@ -724,7 +724,7 @@ const applyPeopleFilters = ({
 };
 
 // Lead spend comes from the GSQ project's stripe_orders mirror, matched on
-// the purchasing account's email (see gsq.js /sales-analytics for the same
+// the purchasing account's email (see gsq.js /revenue-analytics for the same
 // source). The superuser has no purchasing email of its own, so it gets the
 // account-wide total across every succeeded order instead, matching how
 // leadsDelivered/totalClosed drop the ownership filter for that role.
@@ -736,7 +736,7 @@ const defaultCreateFirestore = () =>
   });
 
 // stripe_orders also mirrors SendBlue Line / Bot subscription revenue for
-// sales analytics; that isn't lead spend, so it's left out of ROI.
+// Revenue Analytics; that isn't lead spend, so it's left out of ROI.
 const NON_LEAD_ORDER_TYPES = new Set(['sendblue_line', 'sendblue_bot']);
 
 const sumAmountPaid = (snapshot) =>

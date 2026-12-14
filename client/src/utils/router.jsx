@@ -23,7 +23,7 @@ const Agents = lazy(() => import('../views/Agents'));
 const ReviewTriage = lazy(() => import('../views/ReviewTriage'));
 const LeadCredits = lazy(() => import('../views/LeadCredits'));
 const AccessRequests = lazy(() => import('../views/AccessRequests'));
-const SalesAnalytics = lazy(() => import('../views/SalesAnalytics'));
+const RevenueAnalytics = lazy(() => import('../views/RevenueAnalytics'));
 const ResetPassword = lazy(() => import('../views/ResetPassword'));
 const ForgotPassword = lazy(() => import('../views/ForgotPassword'));
 const Profile = lazy(() => import('../views/Profile'));
@@ -143,14 +143,19 @@ const router = createBrowserRouter([
         ),
       },
       {
-        path: '/sales-analytics',
+        path: '/revenue-analytics',
         element: (
           <Suspense
             fallback={<PageLoader />}
           >
-            <SalesAnalytics />
+            <RevenueAnalytics />
           </Suspense>
         ),
+      },
+      {
+        // Old name, kept so bookmarks still land on the page.
+        path: '/sales-analytics',
+        element: <Navigate to='/revenue-analytics' replace />,
       },
       {
         path: '/purchase-leads',

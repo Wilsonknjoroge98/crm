@@ -138,9 +138,9 @@ const SidePanel = () => {
       path: '/access-requests',
     },
     {
-      text: 'Sales Analytics',
+      text: 'Revenue Analytics',
       icon: CurrencyDollar,
-      path: '/sales-analytics',
+      path: '/revenue-analytics',
     },
     // Hidden for now. The /ad-publish route still exists.
     // {

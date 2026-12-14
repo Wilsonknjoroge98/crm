@@ -1,4 +1,4 @@
-// The products Sales Analytics (endpoints/gsq.js /sales-analytics) reports
+// The products Revenue Analytics (endpoints/gsq.js /revenue-analytics) reports
 // on, and how a gsq stripe_orders doc is matched to one. stripe_orders docs are
 // written by gsq: stripePurchase (utils/leadPurchase.js), subscription
 // invoices (utils/stripeOrders.js) and the marketplace (marketplace/fulfillment.js).
