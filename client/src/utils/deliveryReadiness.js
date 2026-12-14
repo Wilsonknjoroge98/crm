@@ -12,7 +12,9 @@ import { hasDeliveryCrm, isFexDigitalOnly } from './crmIntegrations.js';
 //     covers both.
 //   - transfer / keyley_transfer: a phone to ring, and states
 //     (isLicensedForCaller). There, a missing states field matches every
-//     caller and only an empty list matches no one.
+//     caller and only an empty list matches no one. An agent who takes live
+//     transfers from every state (agents/{email}.liveTransfersAllStates)
+//     needs no states for them.
 //   - aged / banked: delivered as a CSV and in FEX Digital; nothing to set.
 
 // Setup steps, in the order onboarding asks for them.
@@ -33,15 +35,23 @@ export const DELIVERY_PRODUCTS = Object.keys(PRODUCT_REQUIREMENTS);
 
 const TRANSFER_PRODUCTS = new Set(['transfer', 'keyley_transfer']);
 
+// Missing or malformed values never opt an agent in.
+export const takesAllStatesLiveTransfers = (account) =>
+  account?.liveTransfersAllStates === true;
+
 // crmOverrides: the Integrations panel's unsaved toggles, as passed to
 // hasDeliveryCrm.
 const isStepDone = (step, productId, account, { crmOverrides = {} } = {}) => {
   const states = account?.states;
   switch (step) {
     case 'states':
-      return TRANSFER_PRODUCTS.has(productId)
-        ? !(Array.isArray(states) && states.length === 0)
-        : Array.isArray(states) && states.length > 0;
+      if (!TRANSFER_PRODUCTS.has(productId)) {
+        return Array.isArray(states) && states.length > 0;
+      }
+      return (
+        takesAllStatesLiveTransfers(account) ||
+        !(Array.isArray(states) && states.length === 0)
+      );
     case 'phone':
       return Boolean(account?.phone);
     case 'crm_gsq':
