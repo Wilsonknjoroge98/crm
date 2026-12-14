@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { patchAccount } from '../utils/query';
 import { CRM_INTEGRATIONS } from '../utils/crmIntegrations';
+import { toStateCodes } from '../utils/stateCodes';
 
 import { useAgent } from '../hooks/useAgent';
 import { enqueueSnackbar } from 'notistack';
@@ -254,7 +255,8 @@ const AccountDetails = ({ data, defaultTab }) => {
       <UpdateStatesDialog
         open={openLiveTransfersStatesDlg}
         onClose={() => setOpenLiveTransfersStatesDlg(false)}
-        states={liveTransfersStates ?? states}
+        // Codes only: an old NY or full-name entry would block the save.
+        states={toStateCodes(liveTransfersStates ?? states)}
         mutate={saveLiveTransfersStates}
         field='liveTransfersStates'
         title='Live Transfer States'
