@@ -456,7 +456,8 @@ const AgentLedger = ({
   // lastBridgedDate: the last call the agent accepted, whether or not it ran
   // past the 90 seconds that use up a transfer.
   // The dialer only rings agents licensed in the caller's state
-  // (isLicensedForCaller in gsq); deliveryReadiness has the details.
+  // (isLicensedForCaller in gsq), unless they take live transfers from all
+  // states; deliveryReadiness has the details.
   const liveTransferDetail = (productId) => {
     const { missing } = readiness[productId];
     const needsPhone = missing.includes('phone');
@@ -466,7 +467,9 @@ const AgentLedger = ({
     }
     if (needsPhone) return 'Add a phone number to receive calls';
     if (needsStates) return 'Select your licensed states';
-    return 'Rings your phone';
+    return data?.liveTransfersAllStates === true
+      ? 'Rings your phone · all states'
+      : 'Rings your phone';
   };
   const liveTransferRow = ({ productId, adminPaused, balance, lastSeconds }) =>
     buildRow({

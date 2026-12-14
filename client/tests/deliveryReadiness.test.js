@@ -157,3 +157,17 @@ test('setupPlan skips steps already done', () => {
     { step: 'crm_keyley', products: ['keyley'] },
   ]);
 });
+
+test('live transfers from every state need no states, but web leads still do', () => {
+  const account = { states: [], phone: '+15552013344', liveTransfersAllStates: true };
+  assert.equal(productReadiness('transfer', account).ready, true);
+  assert.equal(productReadiness('keyley_transfer', account).ready, true);
+  assert.deepEqual(productReadiness('website', account).missing, ['states', 'crm_gsq']);
+  // Only a strict true opts in.
+  for (const value of ['true', 1, null]) {
+    assert.deepEqual(
+      productReadiness('transfer', { ...account, liveTransfersAllStates: value }).missing,
+      ['states'],
+    );
+  }
+});

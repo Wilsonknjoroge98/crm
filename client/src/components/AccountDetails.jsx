@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { patchAccount } from '../utils/query';
 import { CRM_INTEGRATIONS } from '../utils/crmIntegrations';
+import { takesAllStatesLiveTransfers } from '../utils/deliveryReadiness';
 
 import { useAgent } from '../hooks/useAgent';
 import { enqueueSnackbar } from 'notistack';
@@ -29,6 +30,7 @@ import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
 import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
 import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
+import PhoneInTalkOutlinedIcon from '@mui/icons-material/PhoneInTalkOutlined';
 import AgentCardSettings from './AgentCardSettings';
 import SendblueKeysDialog from './SendblueKeysDialog';
 import LeadsLedger from './LeadsLedger';
@@ -78,6 +80,31 @@ const AccountDetails = ({ data, defaultTab }) => {
       setDeliver(false);
     },
   });
+
+  // Live transfers from every state (agents/{email}.liveTransfersAllStates):
+  // its own mutation so a failure doesn't touch the GSQ Website switch.
+  const [allStatesOverride, setAllStatesOverride] = useState(null);
+  const liveTransfersAllStates =
+    allStatesOverride ?? takesAllStatesLiveTransfers(data);
+  const { mutate: saveAllStates, isPending: isAllStatesPending } = useMutation(
+    {
+      mutationFn: patchAccount,
+      onSuccess: () => {
+        enqueueSnackbar('Account updated!', SNACKBAR_SUCCESS_OPTIONS);
+        queryClient.invalidateQueries({ queryKey: ['account'] });
+      },
+      onError: (error) => {
+        const message =
+          error?.response?.data?.message || 'Failed to update account.';
+        enqueueSnackbar(message, SNACKBAR_ERROR_OPTIONS);
+        setAllStatesOverride(null);
+      },
+    },
+  );
+
+  useEffect(() => {
+    setAllStatesOverride(null);
+  }, [data?.liveTransfersAllStates]);
 
   const { mutate: updateCrm, isPending: isCrmPending } = useMutation({
     mutationFn: patchAccount,
@@ -534,6 +561,70 @@ const AccountDetails = ({ data, defaultTab }) => {
                 Edit States
               </Button>
             </Box>
+          </Card>
+
+          {/* Live transfers only: Website and Instant Form leads still
+              follow the licensed states above. */}
+          <Card
+            variant='outlined'
+            sx={{
+              mt: 2,
+              p: 2.5,
+              borderRadius: 3,
+              bgcolor: '#FFFFFF',
+              borderColor: BORDER,
+              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.03)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 2,
+            }}
+          >
+            <Stack direction='row' spacing={1.25} alignItems='center'>
+              <PhoneInTalkOutlinedIcon
+                sx={{ color: 'text.secondary', fontSize: '1.25rem' }}
+              />
+              <Box>
+                <Typography
+                  component='h3'
+                  id='live-transfers-all-states-label'
+                  sx={{ ...labelSx, fontSize: '0.8rem', color: INK }}
+                >
+                  Live transfers from all states
+                </Typography>
+                <Typography
+                  variant='caption'
+                  sx={{ color: 'text.secondary', display: 'block' }}
+                >
+                  Receive GSQ and Keyley live transfers from callers in any
+                  state, not only your licensed states. Website and Instant
+                  Form leads still follow your licensed states.
+                </Typography>
+              </Box>
+            </Stack>
+            <Switch
+              size='small'
+              slotProps={{
+                input: {
+                  'aria-labelledby': 'live-transfers-all-states-label',
+                },
+              }}
+              checked={liveTransfersAllStates}
+              disabled={isAllStatesPending}
+              onChange={(event) => {
+                const next = event.target.checked;
+                setAllStatesOverride(next);
+                saveAllStates({
+                  data: { email: agent?.email, liveTransfersAllStates: next },
+                });
+              }}
+              sx={{
+                '& .MuiSwitch-switchBase.Mui-checked': {
+                  color: 'success.main',
+                  '& + .MuiSwitch-track': { bgcolor: 'success.main' },
+                },
+              }}
+            />
           </Card>
         </Box>
       )}

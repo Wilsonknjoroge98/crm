@@ -256,10 +256,24 @@ gsqRouter.get('/', async (req, res) => {
   const keyleyLeads = keyleySnapshot?.data()?.outstandingLeads || 0;
   const keyleyLastIssuedDate = keyleySnapshot?.data()?.lastIssuedDate || null;
 
+  // One flat response from two kinds of doc in the gsq project:
+  // - agents/{email}: the agent's settings, shared by every product and set
+  //   before any purchase: states, phone, CRM flags, fexDigitalOnly,
+  //   liveTransfersAllStates, and deliver (the agent's GSQ Website switch).
+  // - Pool docs, one per product and brand, created at its first purchase:
+  //   the balance and delivery state for that pool. live_transfers/{email}
+  //   gives liveTransfers, lastDialedDate, lastBridgedDate and
+  //   liveTransfersPaused (its own deliver: an admin-only pause, not the
+  //   agent's switch); keyley_live_transfers/{email} the keyley* versions;
+  //   instant_forms/{email} and keyley/{email} the rest.
+  // New fields follow the same split: about the agent → agents/{email}; about
+  // one pool's balance or delivery → that pool's doc. phone is the one copy
+  // kept in both (the dialer reads the pool's), written together on PATCH.
   const data = {
     ...snapshot.data(),
     // Missing or malformed legacy values never opt an agent in.
     fexDigitalOnly: snapshot.data()?.fexDigitalOnly === true,
+    liveTransfersAllStates: snapshot.data()?.liveTransfersAllStates === true,
     liveTransfers,
     lastDialedDate,
     lastBridgedDate,
@@ -376,6 +390,7 @@ gsqRouter.patch('/', async (req, res) => {
       insurDialEnabled,
       sendBlueEnabled,
       fexDigitalOnly,
+      liveTransfersAllStates,
       bio,
       imageUrl,
       image,
@@ -394,6 +409,15 @@ gsqRouter.patch('/', async (req, res) => {
 
   if (fexDigitalOnly !== undefined && typeof fexDigitalOnly !== 'boolean') {
     return res.status(400).send({ message: 'fexDigitalOnly must be a boolean' });
+  }
+
+  if (
+    liveTransfersAllStates !== undefined &&
+    typeof liveTransfersAllStates !== 'boolean'
+  ) {
+    return res
+      .status(400)
+      .send({ message: 'liveTransfersAllStates must be a boolean' });
   }
 
   logger.log('Agent account update request received:', {
@@ -499,6 +523,14 @@ gsqRouter.patch('/', async (req, res) => {
   // Integrations, balances, states and pauses are untouched.
   if (fexDigitalOnly !== undefined) {
     updateObject.fexDigitalOnly = fexDigitalOnly;
+  }
+
+  // Live transfers from every state: gsq's dialer (isLicensedForCaller)
+  // skips the states check for both brands' live transfer pools. It lives on
+  // agents/{email}, not the pool docs, which only exist after a purchase.
+  // Website and Instant Form leads still follow states.
+  if (liveTransfersAllStates !== undefined) {
+    updateObject.liveTransfersAllStates = liveTransfersAllStates;
   }
 
   if (deliver !== undefined) {
