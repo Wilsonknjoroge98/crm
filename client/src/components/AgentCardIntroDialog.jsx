@@ -8,9 +8,7 @@ import {
   Stack,
   Box,
 } from '@mui/material';
-import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
-import PushPinOutlinedIcon from '@mui/icons-material/PushPinOutlined';
-import CallOutlinedIcon from '@mui/icons-material/CallOutlined';
+import { Phone, PushPin, User } from '@phosphor-icons/react';
 
 const STORAGE_KEY = 'producer_page_intro_seen';
 
@@ -53,19 +51,19 @@ const AgentCardIntroDialog = ({ open, setOpen }) => {
       <DialogContent>
         <Stack spacing={3} sx={{ mt: 0.5 }}>
           <Section
-            icon={<PersonOutlineIcon />}
+            icon={<User size={24} weight='thin' />}
             title="You're the face of the quote"
             description="Right after a lead picks a quote and verifies their phone number, they'll see your photo, name, and bio as a personal introduction."
           />
 
           <Section
-            icon={<CallOutlinedIcon />}
+            icon={<Phone size={24} weight='thin' />}
             title='One tap to reach you'
             description='A prominent "Call Now" button sits right alongside your photo, so a warmed-up lead can call you instantly, no digging for a phone number.'
           />
 
           <Section
-            icon={<PushPinOutlinedIcon />}
+            icon={<PushPin size={24} weight='thin' />}
             title='You stay with them'
             description="If that same lead comes back to look at more quotes, your photo is pinned to the top of the page so they immediately recognize who's helping them."
           />

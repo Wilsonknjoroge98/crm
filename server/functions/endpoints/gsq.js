@@ -12,6 +12,9 @@ const { SUPER_ADMIN_EMAIL } = require('../integrations/GSQ');
 const { bioProblem, normalizeBio } = require('../shared/bio');
 const { getAgentSendblueKeys } = require('../integrations/sendblue');
 const { startsGsqWebDelivery } = require('../shared/delivery_crm');
+const STATE_ABBREV_MAP = require('../shared/constants/state_abbrev_map');
+
+const STATE_CODES = new Set(Object.values(STATE_ABBREV_MAP));
 const {
   normalizeAgentPhone,
   existingLiveTransferRefs,
@@ -259,7 +262,7 @@ gsqRouter.get('/', async (req, res) => {
   // One flat response from two kinds of doc in the gsq project:
   // - agents/{email}: the agent's settings, shared by every product and set
   //   before any purchase: states, phone, CRM flags, fexDigitalOnly,
-  //   liveTransfersAllStates, and deliver (the agent's GSQ Website switch).
+  //   liveTransfersStates, and deliver (the agent's GSQ Website switch).
   // - Pool docs, one per product and brand, created at its first purchase:
   //   the balance and delivery state for that pool. live_transfers/{email}
   //   gives liveTransfers, lastDialedDate, lastBridgedDate and
@@ -273,7 +276,10 @@ gsqRouter.get('/', async (req, res) => {
     ...snapshot.data(),
     // Missing or malformed legacy values never opt an agent in.
     fexDigitalOnly: snapshot.data()?.fexDigitalOnly === true,
-    liveTransfersAllStates: snapshot.data()?.liveTransfersAllStates === true,
+    // null: live transfers follow states (isLicensedForCaller in gsq).
+    liveTransfersStates: Array.isArray(snapshot.data()?.liveTransfersStates)
+      ? snapshot.data().liveTransfersStates
+      : null,
     liveTransfers,
     lastDialedDate,
     lastBridgedDate,
@@ -390,7 +396,7 @@ gsqRouter.patch('/', async (req, res) => {
       insurDialEnabled,
       sendBlueEnabled,
       fexDigitalOnly,
-      liveTransfersAllStates,
+      liveTransfersStates,
       bio,
       imageUrl,
       image,
@@ -412,12 +418,16 @@ gsqRouter.patch('/', async (req, res) => {
   }
 
   if (
-    liveTransfersAllStates !== undefined &&
-    typeof liveTransfersAllStates !== 'boolean'
+    liveTransfersStates !== undefined &&
+    liveTransfersStates !== null &&
+    !(
+      Array.isArray(liveTransfersStates) &&
+      liveTransfersStates.every((code) => STATE_CODES.has(code))
+    )
   ) {
-    return res
-      .status(400)
-      .send({ message: 'liveTransfersAllStates must be a boolean' });
+    return res.status(400).send({
+      message: 'liveTransfersStates must be null or a list of state codes',
+    });
   }
 
   logger.log('Agent account update request received:', {
@@ -525,12 +535,13 @@ gsqRouter.patch('/', async (req, res) => {
     updateObject.fexDigitalOnly = fexDigitalOnly;
   }
 
-  // Live transfers from every state: gsq's dialer (isLicensedForCaller)
-  // skips the states check for both brands' live transfer pools. It lives on
+  // The states gsq's dialer (isLicensedForCaller) takes live transfers from,
+  // for both brands' pools; null goes back to following states. It lives on
   // agents/{email}, not the pool docs, which only exist after a purchase.
-  // Website and Instant Form leads still follow states.
-  if (liveTransfersAllStates !== undefined) {
-    updateObject.liveTransfersAllStates = liveTransfersAllStates;
+  // Website and Instant Form leads always follow states.
+  if (liveTransfersStates !== undefined) {
+    updateObject.liveTransfersStates =
+      liveTransfersStates === null ? null : [...new Set(liveTransfersStates)];
   }
 
   if (deliver !== undefined) {

@@ -11,7 +11,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import { Copy } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { enqueueSnackbar } from 'notistack';
 import { getSendblueConfig } from '../utils/query';
@@ -84,7 +84,7 @@ const KeyRow = ({ label, value }) => (
           onClick={() => copy(label, value)}
           sx={{ color: 'text.secondary' }}
         >
-          <ContentCopyIcon sx={{ fontSize: '1rem' }} />
+          <Copy size={16} weight='light' />
         </IconButton>
       </Tooltip>
     </Stack>

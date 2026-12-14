@@ -16,7 +16,6 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { patchAccount } from '../utils/query';
 import { CRM_INTEGRATIONS } from '../utils/crmIntegrations';
-import { takesAllStatesLiveTransfers } from '../utils/deliveryReadiness';
 
 import { useAgent } from '../hooks/useAgent';
 import { enqueueSnackbar } from 'notistack';
@@ -25,12 +24,14 @@ import {
   SNACKBAR_ERROR_OPTIONS,
 } from '../utils/constants';
 import UpdateStatesDialog from './UpdateStatesDialog';
-import EditIcon from '@mui/icons-material/Edit';
-import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
-import KeyOutlinedIcon from '@mui/icons-material/KeyOutlined';
-import PublicOutlinedIcon from '@mui/icons-material/PublicOutlined';
-import HubOutlinedIcon from '@mui/icons-material/HubOutlined';
-import PhoneInTalkOutlinedIcon from '@mui/icons-material/PhoneInTalkOutlined';
+import {
+  GlobeHemisphereWest,
+  Key,
+  PencilSimple,
+  PhoneCall,
+  Question,
+  ShareNetwork,
+} from '@phosphor-icons/react';
 import AgentCardSettings from './AgentCardSettings';
 import SendblueKeysDialog from './SendblueKeysDialog';
 import LeadsLedger from './LeadsLedger';
@@ -50,8 +51,48 @@ const STATUS_PILL_BASE = {
   },
 };
 
+// One state in a States tab card.
+const STATE_CHIP_SX = {
+  height: 24,
+  borderRadius: 1,
+  fontFamily: MONO,
+  fontWeight: 700,
+  fontSize: '0.75rem',
+  bgcolor: '#FFFFFF',
+  color: 'text.primary',
+  border: `1px solid ${BORDER}`,
+  boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+};
+
+const STATES_BOX_SX = {
+  p: 2,
+  borderRadius: 2,
+  bgcolor: '#FBFBFA',
+  border: `1px solid ${BORDER}`,
+  minHeight: 80,
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: 1,
+  alignItems: 'center',
+};
+
+const STATES_BUTTON_SX = {
+  borderRadius: 1.5,
+  py: 0.5,
+  px: 1.75,
+  color: 'text.primary',
+  borderColor: BORDER,
+  textTransform: 'none',
+  fontWeight: 600,
+  fontSize: '0.8125rem',
+  whiteSpace: 'nowrap',
+  '&:hover': { borderColor: '#051118', bgcolor: '#F9FAFB' },
+};
+
 const AccountDetails = ({ data, defaultTab }) => {
   const [openStatesDlg, setOpenStatesDlg] = useState(false);
+  const [openLiveTransfersStatesDlg, setOpenLiveTransfersStatesDlg] =
+    useState(false);
   const [openSendblueKeys, setOpenSendblueKeys] = useState(false);
   const [activeTab, setActiveTab] = useState(defaultTab ?? 0);
 
@@ -81,30 +122,27 @@ const AccountDetails = ({ data, defaultTab }) => {
     },
   });
 
-  // Live transfers from every state (agents/{email}.liveTransfersAllStates):
-  // its own mutation so a failure doesn't touch the GSQ Website switch.
-  const [allStatesOverride, setAllStatesOverride] = useState(null);
-  const liveTransfersAllStates =
-    allStatesOverride ?? takesAllStatesLiveTransfers(data);
-  const { mutate: saveAllStates, isPending: isAllStatesPending } = useMutation(
-    {
-      mutationFn: patchAccount,
-      onSuccess: () => {
-        enqueueSnackbar('Account updated!', SNACKBAR_SUCCESS_OPTIONS);
-        queryClient.invalidateQueries({ queryKey: ['account'] });
-      },
-      onError: (error) => {
-        const message =
-          error?.response?.data?.message || 'Failed to update account.';
-        enqueueSnackbar(message, SNACKBAR_ERROR_OPTIONS);
-        setAllStatesOverride(null);
-      },
+  // agents/{email}.liveTransfersStates: the states GSQ and Keyley live
+  // transfers ring for. null (the default) follows licensed states.
+  const liveTransfersStates = Array.isArray(data?.liveTransfersStates)
+    ? data.liveTransfersStates
+    : null;
+  const {
+    mutate: saveLiveTransfersStates,
+    isPending: isLiveTransfersStatesPending,
+  } = useMutation({
+    mutationFn: patchAccount,
+    onSuccess: () => {
+      enqueueSnackbar('Account updated!', SNACKBAR_SUCCESS_OPTIONS);
+      setOpenLiveTransfersStatesDlg(false);
+      queryClient.invalidateQueries({ queryKey: ['account'] });
     },
-  );
-
-  useEffect(() => {
-    setAllStatesOverride(null);
-  }, [data?.liveTransfersAllStates]);
+    onError: (error) => {
+      const message =
+        error?.response?.data?.message || 'Failed to update account.';
+      enqueueSnackbar(message, SNACKBAR_ERROR_OPTIONS);
+    },
+  });
 
   const { mutate: updateCrm, isPending: isCrmPending } = useMutation({
     mutationFn: patchAccount,
@@ -213,6 +251,17 @@ const AccountDetails = ({ data, defaultTab }) => {
         mutate={mutate}
       />
 
+      <UpdateStatesDialog
+        open={openLiveTransfersStatesDlg}
+        onClose={() => setOpenLiveTransfersStatesDlg(false)}
+        states={liveTransfersStates ?? states}
+        mutate={saveLiveTransfersStates}
+        field='liveTransfersStates'
+        title='Live Transfer States'
+        description='GSQ and Keyley live transfers ring you for callers in these states. Website and Instant Form leads still follow your licensed states.'
+        allowEmpty={false}
+      />
+
       <SendblueKeysDialog
         open={openSendblueKeys}
         onClose={() => setOpenSendblueKeys(false)}
@@ -310,7 +359,7 @@ const AccountDetails = ({ data, defaultTab }) => {
                           color: connected ? 'success.main' : 'text.secondary',
                         }}
                       >
-                        <HubOutlinedIcon sx={{ fontSize: '1.35rem' }} />
+                        <ShareNetwork size={22} weight='thin' />
                       </Box>
                       <Box>
                         <Stack
@@ -357,11 +406,7 @@ const AccountDetails = ({ data, defaultTab }) => {
                         <Button
                           size='small'
                           variant='outlined'
-                          startIcon={
-                            <KeyOutlinedIcon
-                              sx={{ fontSize: '0.9rem !important' }}
-                            />
-                          }
+                          startIcon={<Key size={14} weight='light' />}
                           onClick={() => setOpenSendblueKeys(true)}
                           sx={{
                             py: 0.4,
@@ -398,7 +443,7 @@ const AccountDetails = ({ data, defaultTab }) => {
                             size='small'
                             sx={{ color: 'text.secondary' }}
                           >
-                            <HelpOutlineIcon fontSize='small' />
+                            <Question size={20} weight='thin' />
                           </IconButton>
                         </Tooltip>
                       ) : (
@@ -465,8 +510,11 @@ const AccountDetails = ({ data, defaultTab }) => {
               mb={2.5}
             >
               <Stack direction='row' spacing={1.25} alignItems='center'>
-                <PublicOutlinedIcon
-                  sx={{ color: 'text.secondary', fontSize: '1.25rem' }}
+                <Box
+                  component={GlobeHemisphereWest}
+                  size={20}
+                  weight='thin'
+                  sx={{ color: 'text.secondary', flexShrink: 0 }}
                 />
                 <Box>
                   {/* Card titles inside a tab: the CRM's small label, as on the
@@ -481,8 +529,7 @@ const AccountDetails = ({ data, defaultTab }) => {
                     variant='caption'
                     sx={{ color: 'text.secondary', display: 'block' }}
                   >
-                    Leads will only be routed to your CRM from these specified
-                    states.
+                    For Website and Instant Form leads.
                   </Typography>
                 </Box>
               </Stack>
@@ -498,36 +545,14 @@ const AccountDetails = ({ data, defaultTab }) => {
               />
             </Stack>
 
-            <Box
-              sx={{
-                p: 2,
-                borderRadius: 2,
-                bgcolor: '#FBFBFA',
-                border: `1px solid ${BORDER}`,
-                minHeight: 80,
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: 1,
-                alignItems: 'center',
-              }}
-            >
+            <Box sx={STATES_BOX_SX}>
               {states.length > 0 ? (
                 states.map((state) => (
                   <Chip
                     key={state}
                     label={state}
                     size='small'
-                    sx={{
-                      height: 24,
-                      borderRadius: 1,
-                      fontFamily: MONO,
-                      fontWeight: 700,
-                      fontSize: '0.75rem',
-                      bgcolor: '#FFFFFF',
-                      color: 'text.primary',
-                      border: `1px solid ${BORDER}`,
-                      boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-                    }}
+                    sx={STATE_CHIP_SX}
                   />
                 ))
               ) : (
@@ -544,7 +569,7 @@ const AccountDetails = ({ data, defaultTab }) => {
               <Button
                 variant='outlined'
                 size='small'
-                startIcon={<EditIcon sx={{ fontSize: '0.85rem !important' }} />}
+                startIcon={<PencilSimple size={14} weight='light' />}
                 onClick={() => setOpenStatesDlg(true)}
                 sx={{
                   borderRadius: 1.5,
@@ -563,68 +588,120 @@ const AccountDetails = ({ data, defaultTab }) => {
             </Box>
           </Card>
 
-          {/* Live transfers only: Website and Instant Form leads still
-              follow the licensed states above. */}
+          {/* Built like Licensed States. Live transfers only: Website and
+              Instant Form leads always follow the licensed states above. */}
           <Card
             variant='outlined'
             sx={{
               mt: 2,
-              p: 2.5,
+              p: 3,
               borderRadius: 3,
               bgcolor: '#FFFFFF',
               borderColor: BORDER,
               boxShadow: '0 1px 3px rgba(0, 0, 0, 0.03)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 2,
             }}
           >
-            <Stack direction='row' spacing={1.25} alignItems='center'>
-              <PhoneInTalkOutlinedIcon
-                sx={{ color: 'text.secondary', fontSize: '1.25rem' }}
-              />
-              <Box>
-                <Typography
-                  component='h3'
-                  id='live-transfers-all-states-label'
-                  sx={{ ...labelSx, fontSize: '0.8rem', color: INK }}
-                >
-                  Live transfers from all states
-                </Typography>
-                <Typography
-                  variant='caption'
-                  sx={{ color: 'text.secondary', display: 'block' }}
-                >
-                  Receive GSQ and Keyley live transfers from callers in any
-                  state, not only your licensed states. Website and Instant
-                  Form leads still follow your licensed states.
-                </Typography>
-              </Box>
+            <Stack
+              direction='row'
+              justifyContent='space-between'
+              alignItems='center'
+              mb={2.5}
+            >
+              <Stack direction='row' spacing={1.25} alignItems='center'>
+                <Box
+                  component={PhoneCall}
+                  size={20}
+                  weight='thin'
+                  sx={{ color: 'text.secondary', flexShrink: 0 }}
+                />
+                <Box>
+                  <Typography
+                    component='h3'
+                    sx={{ ...labelSx, fontSize: '0.8rem', color: INK }}
+                  >
+                    Live Transfer States
+                  </Typography>
+                  <Typography
+                    variant='caption'
+                    sx={{ color: 'text.secondary', display: 'block' }}
+                  >
+                    For GSQ and Keyley live transfers.
+                  </Typography>
+                </Box>
+              </Stack>
+              {liveTransfersStates ? (
+                <Chip
+                  label={`${liveTransfersStates.length} Active`}
+                  size='small'
+                  sx={{
+                    ...STATUS_PILL_BASE,
+                    bgcolor: 'success.light',
+                    color: 'success.main',
+                    border: '1px solid rgba(63, 111, 91, 0.2)',
+                  }}
+                />
+              ) : (
+                <Chip
+                  label='Same as licensed'
+                  size='small'
+                  sx={{
+                    ...STATUS_PILL_BASE,
+                    bgcolor: '#F3F4F6',
+                    color: 'text.secondary',
+                    border: `1px solid ${BORDER}`,
+                  }}
+                />
+              )}
             </Stack>
-            <Switch
-              size='small'
-              slotProps={{
-                input: {
-                  'aria-labelledby': 'live-transfers-all-states-label',
-                },
-              }}
-              checked={liveTransfersAllStates}
-              disabled={isAllStatesPending}
-              onChange={(event) => {
-                const next = event.target.checked;
-                setAllStatesOverride(next);
-                saveAllStates({
-                  data: { email: agent?.email, liveTransfersAllStates: next },
-                });
-              }}
-              sx={{
-                '& .MuiSwitch-switchBase.Mui-checked': {
-                  color: 'success.main',
-                  '& + .MuiSwitch-track': { bgcolor: 'success.main' },
-                },
-              }}
-            />
+
+            <Box sx={STATES_BOX_SX}>
+              {liveTransfersStates ? (
+                liveTransfersStates.map((state) => (
+                  <Chip
+                    key={state}
+                    label={state}
+                    size='small'
+                    sx={STATE_CHIP_SX}
+                  />
+                ))
+              ) : (
+                <Typography variant='body2' sx={{ color: 'text.secondary' }}>
+                  Calls come from your licensed states.
+                </Typography>
+              )}
+            </Box>
+
+            <Stack
+              direction='row'
+              spacing={1}
+              justifyContent='flex-end'
+              sx={{ mt: 2.5 }}
+            >
+              {liveTransfersStates && (
+                <Button
+                  size='small'
+                  variant='text'
+                  disabled={isLiveTransfersStatesPending}
+                  onClick={() =>
+                    saveLiveTransfersStates({
+                      data: { email: agent?.email, liveTransfersStates: null },
+                    })
+                  }
+                  sx={{ ...STATES_BUTTON_SX, color: 'text.secondary' }}
+                >
+                  Use licensed states
+                </Button>
+              )}
+              <Button
+                variant='outlined'
+                size='small'
+                startIcon={<PencilSimple size={14} weight='light' />}
+                onClick={() => setOpenLiveTransfersStatesDlg(true)}
+                sx={STATES_BUTTON_SX}
+              >
+                {liveTransfersStates ? 'Edit States' : 'Customize'}
+              </Button>
+            </Stack>
           </Card>
         </Box>
       )}

@@ -27,9 +27,7 @@ import {
   Paper,
   Typography,
 } from '@mui/material';
-import ContentCopyOutlinedIcon from '@mui/icons-material/ContentCopyOutlined';
-import FileUploadOutlinedIcon from '@mui/icons-material/FileUploadOutlined';
-import OpenInNewOutlinedIcon from '@mui/icons-material/OpenInNewOutlined';
+import { ArrowSquareOut, Copy, UploadSimple } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useSelector } from 'react-redux';
 import { enqueueSnackbar } from 'notistack';
@@ -149,7 +147,7 @@ function PageLink({ label, address, url, onCopy }) {
             aria-label={`Copy ${label} link`}
             onClick={() => onCopy(url)}
           >
-            <ContentCopyOutlinedIcon sx={{ fontSize: 15 }} />
+            <Copy size={15} weight='light' />
           </IconButton>
         </Tooltip>
         <Tooltip title='Open in a new tab' arrow>
@@ -161,7 +159,7 @@ function PageLink({ label, address, url, onCopy }) {
             target='_blank'
             rel='noopener noreferrer'
           >
-            <OpenInNewOutlinedIcon sx={{ fontSize: 15 }} />
+            <ArrowSquareOut size={15} weight='light' />
           </IconButton>
         </Tooltip>
       </Stack>
@@ -766,7 +764,12 @@ export default function AgentCardSettings({ accountData, agentData }) {
                   cursor: 'pointer',
                 }}
               >
-                <FileUploadOutlinedIcon color='action' sx={{ my: 1 }} />
+                <Box
+                  component={UploadSimple}
+                  size={24}
+                  weight='thin'
+                  sx={{ color: 'action.active', my: 1 }}
+                />
                 <Typography variant='body2'>
                   Drag and drop a profile photo, or upload one
                 </Typography>
