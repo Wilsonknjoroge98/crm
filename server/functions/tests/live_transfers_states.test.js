@@ -39,39 +39,39 @@ const patch = (account, app = makeApp()) =>
 
 describe('live transfer states', () => {
   test.each([[['TX', 'GA']], [[]], [null]])('saves %p on agents/{email} and nothing else', async (value) => {
-    expect((await patch({ liveTransferStates: value })).status).toBe(200);
+    expect((await patch({ liveTransfersStates: value })).status).toBe(200);
     expect(update).toHaveBeenCalledWith({
-      liveTransferStates: value, name: '', npn: '', slug: '',
+      liveTransfersStates: value, name: '', npn: '', slug: '',
     });
     // No pool doc is read or created.
     expect(mockDb.collection).not.toHaveBeenCalled();
   });
   test('drops repeated states', async () => {
-    expect((await patch({ liveTransferStates: ['TX', 'TX', 'GA'] })).status).toBe(200);
-    expect(update.mock.calls[0][0].liveTransferStates).toEqual(['TX', 'GA']);
+    expect((await patch({ liveTransfersStates: ['TX', 'TX', 'GA'] })).status).toBe(200);
+    expect(update.mock.calls[0][0].liveTransfersStates).toEqual(['TX', 'GA']);
   });
   test.each([[['tx']], [['Texas']], [['ALL']], [['XX']], ['TX'], [true], [{}]])(
     'rejects %p without a write', async (value) => {
-      const res = await patch({ liveTransferStates: value });
+      const res = await patch({ liveTransfersStates: value });
       expect(res.status).toBe(400);
-      expect(res.body.message).toBe('liveTransferStates must be null or a list of state codes');
+      expect(res.body.message).toBe('liveTransfersStates must be null or a list of state codes');
       expect(update).not.toHaveBeenCalled();
     },
   );
   test('another agent cannot set it', async () => {
-    expect((await patch({ liveTransferStates: ['TX'] }, makeApp('other@example.invalid'))).status).toBe(403);
+    expect((await patch({ liveTransfersStates: ['TX'] }, makeApp('other@example.invalid'))).status).toBe(403);
     expect(update).not.toHaveBeenCalled();
   });
   test('omitted leaves the stored value alone', async () => {
     expect((await patch({ states: ['TX'] })).status).toBe(200);
-    expect(update.mock.calls[0][0]).not.toHaveProperty('liveTransferStates');
+    expect(update.mock.calls[0][0]).not.toHaveProperty('liveTransfersStates');
   });
   test.each([
     [undefined, null], [null, null], ['TX', null], [[], []], [['TX'], ['TX']],
   ])('GET returns stored %p as %p', async (stored, expected) => {
-    mockDb.doc.mockReturnValue({ get: async () => ({ exists: true, data: () => ({ liveTransferStates: stored }) }) });
+    mockDb.doc.mockReturnValue({ get: async () => ({ exists: true, data: () => ({ liveTransfersStates: stored }) }) });
     const res = await request(makeApp()).get('/gsq').query({ email: EMAIL });
     expect(res.status).toBe(200);
-    expect(res.body.liveTransferStates).toEqual(expected);
+    expect(res.body.liveTransfersStates).toEqual(expected);
   });
 });

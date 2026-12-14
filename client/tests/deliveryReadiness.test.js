@@ -159,19 +159,19 @@ test('setupPlan skips steps already done', () => {
 });
 
 test('live transfer states replace licensed states for live transfers only', () => {
-  const account = { states: [], phone: '+15552013344', liveTransferStates: ['TX'] };
+  const account = { states: [], phone: '+15552013344', liveTransfersStates: ['TX'] };
   assert.equal(productReadiness('transfer', account).ready, true);
   assert.equal(productReadiness('keyley_transfer', account).ready, true);
   assert.deepEqual(productReadiness('website', account).missing, ['states', 'crm_gsq']);
   // Their own empty list blocks calls, even with licensed states.
   assert.deepEqual(
-    productReadiness('transfer', { states: ['TX'], phone: '+1555', liveTransferStates: [] }).missing,
+    productReadiness('transfer', { states: ['TX'], phone: '+1555', liveTransfersStates: [] }).missing,
     ['states'],
   );
   // Anything but a list falls back to licensed states.
   for (const value of [null, undefined, 'TX']) {
     assert.deepEqual(
-      productReadiness('transfer', { ...account, liveTransferStates: value }).missing,
+      productReadiness('transfer', { ...account, liveTransfersStates: value }).missing,
       ['states'],
     );
   }

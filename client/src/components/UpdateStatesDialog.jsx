@@ -71,7 +71,7 @@ export const ALL_STATES = [
 ];
 
 // Edits one list of state codes on agents/{email}: states (licensed states)
-// by default, or another field such as liveTransferStates.
+// by default, or another field such as liveTransfersStates.
 export default function UpdateStatesDialog({
   open,
   onClose,

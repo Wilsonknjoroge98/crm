@@ -262,7 +262,7 @@ gsqRouter.get('/', async (req, res) => {
   // One flat response from two kinds of doc in the gsq project:
   // - agents/{email}: the agent's settings, shared by every product and set
   //   before any purchase: states, phone, CRM flags, fexDigitalOnly,
-  //   liveTransferStates, and deliver (the agent's GSQ Website switch).
+  //   liveTransfersStates, and deliver (the agent's GSQ Website switch).
   // - Pool docs, one per product and brand, created at its first purchase:
   //   the balance and delivery state for that pool. live_transfers/{email}
   //   gives liveTransfers, lastDialedDate, lastBridgedDate and
@@ -277,8 +277,8 @@ gsqRouter.get('/', async (req, res) => {
     // Missing or malformed legacy values never opt an agent in.
     fexDigitalOnly: snapshot.data()?.fexDigitalOnly === true,
     // null: live transfers follow states (isLicensedForCaller in gsq).
-    liveTransferStates: Array.isArray(snapshot.data()?.liveTransferStates)
-      ? snapshot.data().liveTransferStates
+    liveTransfersStates: Array.isArray(snapshot.data()?.liveTransfersStates)
+      ? snapshot.data().liveTransfersStates
       : null,
     liveTransfers,
     lastDialedDate,
@@ -396,7 +396,7 @@ gsqRouter.patch('/', async (req, res) => {
       insurDialEnabled,
       sendBlueEnabled,
       fexDigitalOnly,
-      liveTransferStates,
+      liveTransfersStates,
       bio,
       imageUrl,
       image,
@@ -418,15 +418,15 @@ gsqRouter.patch('/', async (req, res) => {
   }
 
   if (
-    liveTransferStates !== undefined &&
-    liveTransferStates !== null &&
+    liveTransfersStates !== undefined &&
+    liveTransfersStates !== null &&
     !(
-      Array.isArray(liveTransferStates) &&
-      liveTransferStates.every((code) => STATE_CODES.has(code))
+      Array.isArray(liveTransfersStates) &&
+      liveTransfersStates.every((code) => STATE_CODES.has(code))
     )
   ) {
     return res.status(400).send({
-      message: 'liveTransferStates must be null or a list of state codes',
+      message: 'liveTransfersStates must be null or a list of state codes',
     });
   }
 
@@ -539,9 +539,9 @@ gsqRouter.patch('/', async (req, res) => {
   // for both brands' pools; null goes back to following states. It lives on
   // agents/{email}, not the pool docs, which only exist after a purchase.
   // Website and Instant Form leads always follow states.
-  if (liveTransferStates !== undefined) {
-    updateObject.liveTransferStates =
-      liveTransferStates === null ? null : [...new Set(liveTransferStates)];
+  if (liveTransfersStates !== undefined) {
+    updateObject.liveTransfersStates =
+      liveTransfersStates === null ? null : [...new Set(liveTransfersStates)];
   }
 
   if (deliver !== undefined) {

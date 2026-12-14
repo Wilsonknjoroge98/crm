@@ -74,7 +74,7 @@ const STATES_BUTTON_SX = {
 
 const AccountDetails = ({ data, defaultTab }) => {
   const [openStatesDlg, setOpenStatesDlg] = useState(false);
-  const [openLiveTransferStatesDlg, setOpenLiveTransferStatesDlg] =
+  const [openLiveTransfersStatesDlg, setOpenLiveTransfersStatesDlg] =
     useState(false);
   const [openSendblueKeys, setOpenSendblueKeys] = useState(false);
   const [activeTab, setActiveTab] = useState(defaultTab ?? 0);
@@ -105,19 +105,19 @@ const AccountDetails = ({ data, defaultTab }) => {
     },
   });
 
-  // agents/{email}.liveTransferStates: the states GSQ and Keyley live
+  // agents/{email}.liveTransfersStates: the states GSQ and Keyley live
   // transfers ring for. null (the default) follows licensed states.
-  const liveTransferStates = Array.isArray(data?.liveTransferStates)
-    ? data.liveTransferStates
+  const liveTransfersStates = Array.isArray(data?.liveTransfersStates)
+    ? data.liveTransfersStates
     : null;
   const {
-    mutate: saveLiveTransferStates,
-    isPending: isLiveTransferStatesPending,
+    mutate: saveLiveTransfersStates,
+    isPending: isLiveTransfersStatesPending,
   } = useMutation({
     mutationFn: patchAccount,
     onSuccess: () => {
       enqueueSnackbar('Account updated!', SNACKBAR_SUCCESS_OPTIONS);
-      setOpenLiveTransferStatesDlg(false);
+      setOpenLiveTransfersStatesDlg(false);
       queryClient.invalidateQueries({ queryKey: ['account'] });
     },
     onError: (error) => {
@@ -235,11 +235,11 @@ const AccountDetails = ({ data, defaultTab }) => {
       />
 
       <UpdateStatesDialog
-        open={openLiveTransferStatesDlg}
-        onClose={() => setOpenLiveTransferStatesDlg(false)}
-        states={liveTransferStates ?? states}
-        mutate={saveLiveTransferStates}
-        field='liveTransferStates'
+        open={openLiveTransfersStatesDlg}
+        onClose={() => setOpenLiveTransfersStatesDlg(false)}
+        states={liveTransfersStates ?? states}
+        mutate={saveLiveTransfersStates}
+        field='liveTransfersStates'
         title='Live Transfer States'
         description='GSQ and Keyley live transfers ring you for callers in these states. Website and Instant Form leads still follow your licensed states.'
         allowEmpty={false}
@@ -627,21 +627,21 @@ const AccountDetails = ({ data, defaultTab }) => {
                   variant='caption'
                   sx={{ color: 'text.secondary', display: 'block' }}
                 >
-                  {liveTransferStates
-                    ? `${describeStates(liveTransferStates)}. Used for GSQ and Keyley live transfers instead of your licensed states.`
+                  {liveTransfersStates
+                    ? `${describeStates(liveTransfersStates)}. Used for GSQ and Keyley live transfers instead of your licensed states.`
                     : 'Same as your licensed states. Customize to take GSQ and Keyley live transfers from other states.'}
                 </Typography>
               </Box>
             </Stack>
             <Stack direction='row' spacing={1} alignItems='center'>
-              {liveTransferStates && (
+              {liveTransfersStates && (
                 <Button
                   size='small'
                   variant='text'
-                  disabled={isLiveTransferStatesPending}
+                  disabled={isLiveTransfersStatesPending}
                   onClick={() =>
-                    saveLiveTransferStates({
-                      data: { email: agent?.email, liveTransferStates: null },
+                    saveLiveTransfersStates({
+                      data: { email: agent?.email, liveTransfersStates: null },
                     })
                   }
                   sx={{ ...STATES_BUTTON_SX, color: 'text.secondary' }}
@@ -652,10 +652,10 @@ const AccountDetails = ({ data, defaultTab }) => {
               <Button
                 variant='outlined'
                 size='small'
-                onClick={() => setOpenLiveTransferStatesDlg(true)}
+                onClick={() => setOpenLiveTransfersStatesDlg(true)}
                 sx={STATES_BUTTON_SX}
               >
-                {liveTransferStates ? 'Edit' : 'Customize'}
+                {liveTransfersStates ? 'Edit' : 'Customize'}
               </Button>
             </Stack>
           </Card>
