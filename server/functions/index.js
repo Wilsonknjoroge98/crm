@@ -1,10 +1,8 @@
 const functions = require('firebase-functions');
-const { onSchedule } = require('firebase-functions/scheduler');
 
 const { inboundGSQ, inboundSendblueNumber } = require('./integrations/GSQ');
 const { inboundShepherdsSale } = require('./integrations/shepherds');
 const { inboundSendblue } = require('./integrations/sendblue');
-const { updatePolicyStatus } = require('./jobs/update_policy_status');
 
 const expressApp = require('./server.js');
 
@@ -80,13 +78,4 @@ exports.sendblueWebhook = functions.https.onRequest(
     secrets: ['SUPABASE_SERVICE_ROLE_KEY', 'SEND_BLUE_WEBHOOK_SECRET'],
   },
   inboundSendblue,
-);
-
-exports.updatePolicyStatus = onSchedule(
-  {
-    schedule: '0 0 * * *',
-    timeZone: 'America/Los_Angeles',
-    secrets: ['SUPABASE_SERVICE_ROLE_KEY'],
-  },
-  updatePolicyStatus,
 );
