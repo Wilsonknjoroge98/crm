@@ -72,6 +72,7 @@ const post = (payload = body, token = 'secret') =>
 
 beforeEach(() => {
   process.env.SHEPHERDS_TOKEN = 'secret';
+  process.env.AGENTOS_SALE_TOKEN = 'afa-secret';
   process.env.GSQ_SERVICE_ACCOUNT_KEY = '{}';
   mockGsqDocs = {};
   mockCreateClientSale.mockReset();
@@ -155,6 +156,70 @@ describe('inboundShepherdsSale', () => {
       }),
       saleSource: 'shepherds',
     });
+  });
+
+  const issuedLead = () => {
+    mockGsqDocs.leads = [
+      {
+        id: 'g1',
+        data: { phone: body.client_phone, issuedTo: 'agent@shepherds.com' },
+      },
+    ];
+    mockTables({
+      agents: [{ data: AGENT, error: null }],
+      leads: [
+        { data: [{ id: 'lead-1', phone: body.client_phone }], error: null },
+      ],
+      clients: [{ data: [], error: null }],
+    });
+  };
+
+  test('books a sale on a Keyley lead', async () => {
+    issuedLead();
+    mockGsqDocs = { keyley_leads: mockGsqDocs.leads };
+
+    const res = await post(body, 'afa-secret');
+
+    expect(res.status).toBe(201);
+    expect(mockCreateClientSale).toHaveBeenCalled();
+  });
+
+  test("stamps a sale sent with AFA's token as agentos", async () => {
+    issuedLead();
+
+    const res = await post(body, 'afa-secret');
+
+    expect(res.status).toBe(201);
+    expect(mockCreateClientSale).toHaveBeenCalledWith(
+      expect.objectContaining({ saleSource: 'agentos' }),
+    );
+  });
+
+  test('a body cannot choose the sale source', async () => {
+    issuedLead();
+
+    await post({ ...body, sale_source: 'agentos', saleSource: 'agentos' });
+
+    expect(mockCreateClientSale).toHaveBeenCalledWith(
+      expect.objectContaining({ saleSource: 'shepherds' }),
+    );
+  });
+
+  test('an unset AFA token admits nobody', async () => {
+    delete process.env.AGENTOS_SALE_TOKEN;
+
+    expect((await post(body, 'afa-secret')).status).toBe(401);
+    expect((await post(body, '')).status).toBe(401);
+    expect((await post(body, 'undefined')).status).toBe(401);
+  });
+
+  test('reads the agent email spelled Agent_email', async () => {
+    issuedLead();
+    const { agent_email: email, ...rest } = body;
+
+    const res = await post({ ...rest, Agent_email: email }, 'afa-secret');
+
+    expect(res.status).toBe(201);
   });
 
   test('answers 200 when a concurrent retry already booked the sale', async () => {

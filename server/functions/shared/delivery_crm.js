@@ -4,8 +4,20 @@
 
 // GSQ's flags; Keyley swaps in its own Ringy flag.
 const DELIVERY_CRM_FLAGS = {
-  gsq: ['ringyEnabled', 'ghlEnabled', 'sendBlueEnabled', 'insurDialEnabled'],
-  keyley: ['keyleyRingyEnabled', 'ghlEnabled', 'sendBlueEnabled', 'insurDialEnabled'],
+  gsq: [
+    'ringyEnabled',
+    'ghlEnabled',
+    'sendBlueEnabled',
+    'insurDialEnabled',
+    'agentOSEnabled',
+  ],
+  keyley: [
+    'keyleyRingyEnabled',
+    'ghlEnabled',
+    'sendBlueEnabled',
+    'insurDialEnabled',
+    'agentOSEnabled',
+  ],
 };
 
 const hasDeliveryCrm = (agent, brand = 'gsq') =>

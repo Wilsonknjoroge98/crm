@@ -53,12 +53,14 @@ exports.sendblueNumber = functions.https.onRequest(
   inboundSendblueNumber,
 );
 
-// shepherds financial's crm -> crm: a sale on a gsq lead issued to one of
-// their agents. Authenticated with its own SHEPHERDS_TOKEN.
+// an outside agency's crm -> crm: a sale on a gsq lead issued to one of
+// their agents. Each agency has its own token, which also names the sale's
+// source: SHEPHERDS_TOKEN (Shepherds Financial), AGENTOS_SALE_TOKEN (AFA).
 exports.shepherdsSale = functions.https.onRequest(
   {
     secrets: [
       'SHEPHERDS_TOKEN',
+      'AGENTOS_SALE_TOKEN',
       'SUPABASE_SERVICE_ROLE_KEY',
       'GSQ_SERVICE_ACCOUNT_KEY',
       'GSQ_PROJECT_ID',

@@ -35,6 +35,7 @@ import {
 } from '@phosphor-icons/react';
 import AgentCardSettings from './AgentCardSettings';
 import SendblueKeysDialog from './SendblueKeysDialog';
+import AgentOSDialog from './AgentOSDialog';
 import LeadsLedger from './LeadsLedger';
 import { BORDER, INK, MONO, SANS, labelSx } from '../views/marketplace/ui';
 
@@ -95,6 +96,7 @@ const AccountDetails = ({ data, defaultTab }) => {
   const [openLiveTransfersStatesDlg, setOpenLiveTransfersStatesDlg] =
     useState(false);
   const [openSendblueKeys, setOpenSendblueKeys] = useState(false);
+  const [openAgentOS, setOpenAgentOS] = useState(false);
   const [activeTab, setActiveTab] = useState(defaultTab ?? 0);
 
   const agent = useAgent();
@@ -166,6 +168,8 @@ const AccountDetails = ({ data, defaultTab }) => {
       const message =
         crm === 'sendBlueEnabled' ? (
           'Your Sendblue line is still being provisioned.'
+        ) : integration?.hasLeadUrl ? (
+          `Add your ${integration.label} lead URL to connect.`
         ) : integration?.setupUrl ? (
           <>
             <Link
@@ -182,6 +186,8 @@ const AccountDetails = ({ data, defaultTab }) => {
           error?.response?.data?.message || 'Failed to update account.'
         );
       enqueueSnackbar(message, SNACKBAR_ERROR_OPTIONS);
+      // Nothing saved to turn on yet: take the agent straight to the URL field.
+      if (integration?.key === 'agentOS') setOpenAgentOS(true);
       setCrmOverrides((current) => {
         const next = { ...current };
         delete next[variables.crmKey];
@@ -267,6 +273,12 @@ const AccountDetails = ({ data, defaultTab }) => {
       <SendblueKeysDialog
         open={openSendblueKeys}
         onClose={() => setOpenSendblueKeys(false)}
+        email={agent?.email}
+      />
+
+      <AgentOSDialog
+        open={openAgentOS}
+        onClose={() => setOpenAgentOS(false)}
         email={agent?.email}
       />
 
@@ -420,6 +432,25 @@ const AccountDetails = ({ data, defaultTab }) => {
                           }}
                         >
                           API Key
+                        </Button>
+                      )}
+
+                      {key === 'agentOS' && (
+                        <Button
+                          size='small'
+                          variant='outlined'
+                          startIcon={<Key size={14} weight='light' />}
+                          onClick={() => setOpenAgentOS(true)}
+                          sx={{
+                            py: 0.4,
+                            px: 1.25,
+                            fontSize: '0.75rem',
+                            borderRadius: 1.5,
+                            color: 'text.primary',
+                            borderColor: BORDER,
+                          }}
+                        >
+                          Lead URL
                         </Button>
                       )}
 
