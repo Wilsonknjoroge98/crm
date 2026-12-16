@@ -29,6 +29,15 @@ export const CRM_INTEGRATIONS = [
       'https://docs.google.com/document/d/1rtzU2BLKzsZnedzcLOvHWQAqS1nUMR85Iep3y1B53GY/edit?usp=sharing',
   },
   {
+    key: 'agentOS',
+    label: 'AgentOS',
+    field: 'agentOSEnabled',
+    description:
+      "American First Agency's CRM. Paste your FEX Digital lead URL to connect.",
+    // Connected by pasting a URL in AgentOSDialog, not through a setup guide.
+    hasLeadUrl: true,
+  },
+  {
     key: 'sendblue',
     label: 'Sendblue SMS',
     field: 'sendBlueEnabled',
@@ -51,3 +60,15 @@ export const hasDeliveryCrm = (data, brand, overrides = {}) =>
 
 // Explicit opt-in only; strings and missing values stay off.
 export const isFexDigitalOnly = (data) => data?.fexDigitalOnly === true;
+
+// AgentOS (American First Agency): the agent's private lead URL. Same pattern
+// as the crm server (server/functions/shared/agentos.js) and gsq
+// (functions/utils/agentOS.js), which are the ones that enforce it.
+export const AGENTOS_URL_PREFIX =
+  'https://americanfirstagency.com/api/public/leads/inbound/';
+
+export const isAgentOSUrl = (url) =>
+  typeof url === 'string' &&
+  /^https:\/\/americanfirstagency\.com\/api\/public\/leads\/inbound\/[A-Za-z0-9_-]{16,128}\/?$/.test(
+    url,
+  );

@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  AGENTOS_URL_PREFIX,
   CRM_INTEGRATIONS,
+  isAgentOSUrl,
   KEYLEY_RINGY_SETUP_URL,
   hasDeliveryCrm,
   isFexDigitalOnly,
@@ -12,7 +14,7 @@ const guide = 'https://docs.google.com/document/d/1Kkaq6MMviMIaVh3iqZibDjymdAfrB
 
 test('the CRM list replaces InsurDial with a separate Keyley Ringy card', () => {
   assert.deepEqual(CRM_INTEGRATIONS.map(({ key }) => key), [
-    'ringy', 'keyleyRingy', 'ghl', 'sendblue',
+    'ringy', 'keyleyRingy', 'ghl', 'agentOS', 'sendblue',
   ]);
   const ringy = CRM_INTEGRATIONS.find(({ key }) => key === 'keyleyRingy');
   assert.equal(ringy.label, 'Keyley Ringy');
@@ -29,7 +31,7 @@ test('GSQ Ringy alone never satisfies Keyley delivery setup, and vice versa', ()
 });
 
 test('shared delivery integrations still count for both brands', () => {
-  for (const field of ['ghlEnabled', 'sendBlueEnabled', 'insurDialEnabled']) {
+  for (const field of ['ghlEnabled', 'sendBlueEnabled', 'insurDialEnabled', 'agentOSEnabled']) {
     assert.equal(hasDeliveryCrm({ [field]: true }, 'gsq'), true);
     assert.equal(hasDeliveryCrm({ [field]: true }, 'keyley'), true);
   }
@@ -75,4 +77,31 @@ test('FEX Digital only is explicit and separate from external connections', () =
   assert.equal(isFexDigitalOnly({ fexDigitalOnly: true }), true);
   assert.equal(hasDeliveryCrm({ fexDigitalOnly: true }, 'gsq'), false);
   assert.equal(hasDeliveryCrm({ fexDigitalOnly: true }, 'keyley'), false);
+});
+
+test('AgentOS has a card that connects through its lead URL dialog', () => {
+  const agentOS = CRM_INTEGRATIONS.find(({ key }) => key === 'agentOS');
+  assert.equal(agentOS.field, 'agentOSEnabled');
+  assert.equal(agentOS.hasLeadUrl, true);
+  assert.equal(agentOS.brand, undefined);
+  const source = readFileSync(new URL('../src/components/AccountDetails.jsx', import.meta.url), 'utf8');
+  assert.match(source, /key === 'agentOS' && \([\s\S]*?setOpenAgentOS\(true\)[\s\S]*?Lead URL/);
+  assert.match(source, /integration\?\.key === 'agentOS'\) setOpenAgentOS\(true\)/);
+});
+
+test('only an AFA inbound URL with a key looks like an AgentOS lead URL', () => {
+  const url = `${AGENTOS_URL_PREFIX}0123456789abcdef0123456789abcdef`;
+  assert.equal(isAgentOSUrl(url), true);
+  assert.equal(isAgentOSUrl(`${url}/`), true);
+  for (const bad of [
+    undefined,
+    '',
+    AGENTOS_URL_PREFIX,
+    '0123456789abcdef0123456789abcdef',
+    url.replace('https://', 'http://'),
+    url.replace('americanfirstagency.com', 'americanfirstagency.com.evil.test'),
+    `${url}?x=1`,
+  ]) {
+    assert.equal(isAgentOSUrl(bad), false, String(bad));
+  }
 });

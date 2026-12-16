@@ -315,6 +315,26 @@ const patchInsurDialConfig = async ({ data }) => {
   return response.data;
 };
 
+// Whether an AgentOS lead URL is saved, and the last four characters of its
+// key. Session-scoped server side; the URL itself never comes back.
+const getAgentOSConfig = async () => {
+  const response = await apiClient.request({
+    method: 'GET',
+    url: '/gsq/agentos-config',
+  });
+  return response.data;
+};
+
+// data: { email, url }. Don't log it: the URL is the agent's credential.
+const patchAgentOSConfig = async ({ data }) => {
+  const response = await apiClient.request({
+    method: 'PATCH',
+    data: { account: data },
+    url: '/gsq/agentos-config',
+  });
+  return response.data;
+};
+
 // Session-scoped server side, no email param on purpose
 const getSendblueConfig = async () => {
   const response = await apiClient.request({
@@ -1323,6 +1343,8 @@ export {
   patchAccount,
   getInsurDialConfig,
   patchInsurDialConfig,
+  getAgentOSConfig,
+  patchAgentOSConfig,
   getSendblueConfig,
   getSalesAnalytics,
   getUnmatchedReviews,

@@ -9,7 +9,7 @@ const { BRANDS, isBrand, parseLeadSource } = require('../shared/brands');
 // The mark-sold flow behind POST /client, shared with sales reported by
 // outside CRMs. Resolves to the HTTP status and body the caller should send.
 //
-// saleSource names the outside CRM reporting the sale (e.g. 'shepherds').
+// saleSource names the outside CRM reporting the sale ('shepherds' or 'agentos').
 // It is stored on the client, and a unique index allows one client per lead
 // per source, so a webhook retried while the first request is still running
 // can't book the sale twice.

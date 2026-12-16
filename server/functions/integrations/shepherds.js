@@ -3,10 +3,19 @@ const { Firestore } = require('firebase-admin/firestore');
 const logger = require('firebase-functions/logger');
 const { supabaseService } = require('../services/supabase');
 const { createClientSale } = require('../services/clientSale');
+const { ALL_LEAD_COLLECTIONS } = require('../shared/brands');
 
-// Shepherds Financial is a separate agency whose CRM reports sales on leads
-// gsq sold to their agents. Deployed as its own function (shepherdsSale) and
-// authenticated with a shared SHEPHERDS_TOKEN rather than a crm session.
+// Outside agencies whose CRMs report sales on leads gsq sold to their agents:
+// Shepherds Financial, and American First Agency (AgentOS). Deployed as its
+// own function (shepherdsSale, named for the first of them) and authenticated
+// with a bearer token per agency rather than a crm session.
+
+// The token a caller presents decides which agency the sale is stamped with
+// (clients.sale_source), so one agency can't report a sale as another.
+const SALE_SOURCES = [
+  { source: 'shepherds', label: 'Shepherds', tokenEnv: 'SHEPHERDS_TOKEN' },
+  { source: 'agentos', label: 'AgentOS', tokenEnv: 'AGENTOS_SALE_TOKEN' },
+];
 
 const normalizeEmail = (value) =>
   String(value ?? '')
@@ -27,7 +36,13 @@ const isAssignedTo = (data, email) =>
     (assignee) => normalizeEmail(assignee) === email,
   );
 
-// A sale closed in Shepherds Financial's CRM on a lead gsq sold to one of
+// every token is compared, so timing doesn't show which agency one belongs to
+const sourceForToken = (header) =>
+  SALE_SOURCES.filter(({ tokenEnv }) =>
+    bearerMatches(header, process.env[tokenEnv]),
+  )[0] ?? null;
+
+// A sale closed in an outside agency's CRM on a lead gsq sold to one of
 // their agents. It only counts when gsq actually issued (or redistributed)
 // that phone to that agent; then it runs the same mark-sold flow as POST
 // /client, which flips the gsq docs sold and records the premium.
@@ -36,13 +51,18 @@ const inboundShepherdsSale = async (req, res) => {
     return res.status(405).send({ message: 'Method not allowed' });
   }
 
-  if (!bearerMatches(req.headers.authorization, process.env.SHEPHERDS_TOKEN)) {
-    logger.warn('Unauthorized Shepherds sale attempt');
+  const saleSource = sourceForToken(req.headers.authorization);
+  if (!saleSource) {
+    logger.warn('Unauthorized outside sale attempt');
     return res.status(401).send({ message: 'Unauthorized' });
   }
+  const { source, label } = saleSource;
 
   const phone = String(req.body?.client_phone ?? '').replace(/\D/g, '');
-  const agentEmail = normalizeEmail(req.body?.agent_email);
+  // AFA was sent the field name as "Agent_email"; both spellings are read
+  const agentEmail = normalizeEmail(
+    req.body?.agent_email ?? req.body?.Agent_email,
+  );
   const monthlyPremium = Number(req.body?.monthly_premium);
 
   if (
@@ -57,7 +77,12 @@ const inboundShepherdsSale = async (req, res) => {
     });
   }
 
-  logger.log('Shepherds sale received', { phone, agentEmail, monthlyPremium });
+  logger.log(`${label} sale received`, {
+    source,
+    phone,
+    agentEmail,
+    monthlyPremium,
+  });
 
   try {
     const db = new Firestore({
@@ -66,7 +91,8 @@ const inboundShepherdsSale = async (req, res) => {
     });
 
     const snapshots = await Promise.all(
-      ['leads', 'instant_form_leads'].map((name) =>
+      // every brand's lead docs: a Keyley lead sells like a GSQ one
+      ALL_LEAD_COLLECTIONS.map((name) =>
         db.collection(name).where('phone', '==', phone).get(),
       ),
     );
@@ -75,7 +101,7 @@ const inboundShepherdsSale = async (req, res) => {
       .find((doc) => isAssignedTo(doc.data(), agentEmail));
 
     if (!gsqLead) {
-      logger.warn('Shepherds sale has no matching gsq lead', {
+      logger.warn(`${label} sale has no matching gsq lead`, {
         phone,
         agentEmail,
       });
@@ -114,7 +140,7 @@ const inboundShepherdsSale = async (req, res) => {
     // The sale has to land on a lead we delivered to this agent; it never
     // creates one.
     if (!lead) {
-      logger.warn('Shepherds sale has no matching crm lead', {
+      logger.warn(`${label} sale has no matching crm lead`, {
         phone,
         agentEmail,
       });
@@ -136,7 +162,7 @@ const inboundShepherdsSale = async (req, res) => {
 
     if (existingError) throw existingError;
     if (existingClients?.length) {
-      logger.log('Shepherds sale already recorded', {
+      logger.log(`${label} sale already recorded`, {
         leadId: lead.id,
         clientId: existingClients[0].id,
       });
@@ -161,10 +187,10 @@ const inboundShepherdsSale = async (req, res) => {
         brand: lead.brand,
         lead_vendor_id: lead.lead_vendor_id,
       },
-      saleSource: 'shepherds',
+      saleSource: source,
     });
 
-    logger.log('Shepherds sale processed', {
+    logger.log(`${label} sale processed`, {
       phone,
       agentEmail,
       gsqLeadId: gsqLead.id,
@@ -173,7 +199,7 @@ const inboundShepherdsSale = async (req, res) => {
 
     return res.status(status).send(body);
   } catch (error) {
-    logger.error('Error processing Shepherds sale', {
+    logger.error(`Error processing ${label} sale`, {
       phone,
       agentEmail,
       errorMessage: error?.message,
