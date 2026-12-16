@@ -138,7 +138,7 @@ const SidePanel = () => {
       path: '/access-requests',
     },
     {
-      text: 'Sales Analytics',
+      text: 'Rev Analytics',
       icon: CurrencyDollar,
       path: '/sales-analytics',
     },

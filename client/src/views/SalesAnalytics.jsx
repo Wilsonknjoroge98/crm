@@ -12,8 +12,20 @@ import { DataGrid } from '@mui/x-data-grid';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { useQuery } from '@tanstack/react-query';
 import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import timezone from 'dayjs/plugin/timezone';
 import { getSalesAnalytics } from '../utils/query';
 import PageContainer from '../components/PageContainer';
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+
+// Report days are Eastern days; the server bounds each one in ET
+// (server/functions/shared/sales_products.js reportDayBoundary). Today is the
+// Eastern date whatever the browser's time zone, as a plain local date so the
+// date pickers show it unchanged.
+const etToday = () =>
+  dayjs(dayjs().tz('America/New_York').format('YYYY-MM-DD'));
 
 const MONO = '"JetBrains Mono", monospace';
 const SANS = '"Inter", sans-serif';
@@ -26,16 +38,16 @@ const currency = new Intl.NumberFormat('en-US', {
 const formatCurrency = (value) => currency.format(Number(value) || 0);
 const formatPercent = (value) => `${(Number(value) || 0).toFixed(1)}%`;
 
-// [label, start, end] relative to today.
+// [label, start, end] relative to today in ET.
 const PRESETS = [
-  ['Today', () => [dayjs(), dayjs()]],
-  ['Last 7 Days', () => [dayjs().subtract(6, 'day'), dayjs()]],
-  ['This Month', () => [dayjs().startOf('month'), dayjs()]],
+  ['Today', () => [etToday(), etToday()]],
+  ['Last 7 Days', () => [etToday().subtract(6, 'day'), etToday()]],
+  ['This Month', () => [etToday().startOf('month'), etToday()]],
   [
     'Last Month',
     () => [
-      dayjs().subtract(1, 'month').startOf('month'),
-      dayjs().subtract(1, 'month').endOf('month'),
+      etToday().subtract(1, 'month').startOf('month'),
+      etToday().subtract(1, 'month').endOf('month'),
     ],
   ],
 ];
@@ -78,7 +90,10 @@ const monoCell = (formatter) => (params) => (
 );
 
 const SalesAnalytics = () => {
-  const [range, setRange] = useState(() => [dayjs().startOf('month'), dayjs()]);
+  const [range, setRange] = useState(() => [
+    etToday().startOf('month'),
+    etToday(),
+  ]);
   // Tracked rather than derived: presets can resolve to identical ranges
   // (early in a month "This Month" and "Last 7 Days" are the same window).
   const [activePreset, setActivePreset] = useState('This Month');
@@ -148,9 +163,9 @@ const SalesAnalytics = () => {
     <PageContainer width='xl'>
       <Stack spacing={2.5}>
         <Box>
-          <Typography variant='h4'>Sales Analytics</Typography>
+          <Typography variant='h4'>Rev Analytics</Typography>
           <Typography color='text.secondary'>
-            Lead sales by product, straight from Stripe.
+            Lead sales by product, straight from Stripe. Days are Eastern Time.
           </Typography>
         </Box>
 
@@ -189,9 +204,7 @@ const SalesAnalytics = () => {
           </Stack>
         </Stack>
 
-        {error && (
-          <Alert severity='error'>Failed to load sales analytics.</Alert>
-        )}
+        {error && <Alert severity='error'>Failed to load rev analytics.</Alert>}
 
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
           <MetricCard

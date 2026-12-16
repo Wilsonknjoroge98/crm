@@ -93,3 +93,39 @@ describe('Sales Analytics product matching', () => {
     expect(new Set(categoryKeys).size).toBe(categoryKeys.length);
   });
 });
+
+describe('Rev Analytics report days (Eastern Time)', () => {
+  const { reportDayBoundary } = require('../shared/sales_products');
+  const iso = (value, endOfDay) => reportDayBoundary(value, endOfDay).toISOString();
+
+  test('a winter day runs midnight to midnight EST (UTC-5)', () => {
+    expect(iso('2026-12-16', false)).toBe('2026-12-16T05:00:00.000Z');
+    expect(iso('2026-12-16', true)).toBe('2026-12-17T04:59:59.999Z');
+  });
+
+  test('a summer day runs midnight to midnight EDT (UTC-4)', () => {
+    expect(iso('2026-07-04', false)).toBe('2026-07-04T04:00:00.000Z');
+    expect(iso('2026-07-04', true)).toBe('2026-07-05T03:59:59.999Z');
+  });
+
+  test('DST change days are covered whole (23 and 25 hours)', () => {
+    expect(iso('2026-03-08', false)).toBe('2026-03-08T05:00:00.000Z');
+    expect(iso('2026-03-08', true)).toBe('2026-03-09T03:59:59.999Z');
+    expect(iso('2026-11-01', false)).toBe('2026-11-01T04:00:00.000Z');
+    expect(iso('2026-11-01', true)).toBe('2026-11-02T04:59:59.999Z');
+  });
+
+  test('an order paid at 9pm ET falls on that ET day, not the next UTC one', () => {
+    const paidAt = new Date('2026-12-17T02:00:00.000Z'); // Dec 16, 9pm EST
+    expect(paidAt <= reportDayBoundary('2026-12-16', true)).toBe(true);
+    expect(paidAt >= reportDayBoundary('2026-12-17', false)).toBe(false);
+  });
+
+  test('no value is no bound; a malformed or impossible date is invalid', () => {
+    expect(reportDayBoundary(undefined, false)).toBeNull();
+    expect(reportDayBoundary('', true)).toBeNull();
+    expect(reportDayBoundary('2026-02-30', false)).toBeUndefined();
+    expect(reportDayBoundary('12/16/2026', false)).toBeUndefined();
+    expect(reportDayBoundary('not-a-date', true)).toBeUndefined();
+  });
+});

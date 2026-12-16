@@ -1,4 +1,4 @@
-// The products Sales Analytics (endpoints/gsq.js /sales-analytics) reports
+// The products Rev Analytics (endpoints/gsq.js /sales-analytics) reports
 // on, and how a gsq stripe_orders doc is matched to one. stripe_orders docs are
 // written by gsq: stripePurchase (utils/leadPurchase.js), subscription
 // invoices (utils/stripeOrders.js) and the marketplace (marketplace/fulfillment.js).
@@ -7,6 +7,15 @@
 // house brand (shared/brands.js); a product or order without one is GSQ,
 // since every order before Keyley was. Keyley leads are leadType fresh_lead
 // with brand keyley, not a lead type of their own.
+
+const dayjs = require('dayjs');
+const utc = require('dayjs/plugin/utc');
+const timezone = require('dayjs/plugin/timezone');
+const customParseFormat = require('dayjs/plugin/customParseFormat');
+
+dayjs.extend(utc);
+dayjs.extend(timezone);
+dayjs.extend(customParseFormat);
 
 const DEFAULT_BRAND = 'gsq';
 const brandOf = (record) => record.brand || DEFAULT_BRAND;
@@ -250,10 +259,33 @@ const matchProduct = (order) =>
 const matchCategory = (order) =>
   SALES_CATEGORIES.find((category) => sameBrandAndType(category, order));
 
+// Rev Analytics days are Eastern days, like the leaderboard and cashflow.
+const REPORT_TZ = 'America/New_York';
+
+/**
+ * The instant a report day starts (or, with endOfDay, its last millisecond),
+ * in Eastern Time, DST included. null for no value, undefined for one that
+ * isn't a real YYYY-MM-DD date. The end is the next day's midnight minus 1 ms
+ * so a 23- or 25-hour DST day is covered whole.
+ * @param {string} value Day as YYYY-MM-DD.
+ * @param {boolean} endOfDay Whether to return the day's end, not its start.
+ * @return {Date|null|undefined} The boundary.
+ */
+const reportDayBoundary = (value, endOfDay) => {
+  if (!value) return null;
+  const day = dayjs.utc(value, 'YYYY-MM-DD', true);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !day.isValid()) return undefined;
+  if (!endOfDay) return dayjs.tz(value, REPORT_TZ).toDate();
+  const nextDay = day.add(1, 'day').format('YYYY-MM-DD');
+  return new Date(dayjs.tz(nextDay, REPORT_TZ).valueOf() - 1);
+};
+
 module.exports = {
   SALES_PRODUCTS,
   SALES_CATEGORIES,
   brandOf,
   matchProduct,
   matchCategory,
+  REPORT_TZ,
+  reportDayBoundary,
 };
