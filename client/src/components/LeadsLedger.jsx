@@ -488,6 +488,36 @@ const AgentLedger = ({
       adminPaused,
     });
 
+  // Leads earned from clients' positive Google reviews
+  // (agents/{email}.outstandingReviewLeads): one
+  // balance across both brands, so its own card rather than a row under
+  // either. gsq gives one only when a GSQ or Keyley lead has no paying agent,
+  // whether or not Website is paused, so it delivers once either brand can
+  // reach the agent. Shown once an agent has been given any; they can't be
+  // bought, so an empty row offers no Purchase.
+  const reviewLeads = Number(data?.outstandingReviewLeads) || 0;
+  const reviewLeadsSource = () => {
+    const needsSetup = !readiness.website.ready && !readiness.keyley.ready;
+    let action = <ActionNote>Automatic</ActionNote>;
+    if (needsSetup) action = deliverySetup;
+    else if (reviewLeads === 0) action = <ActionNote>All delivered</ActionNote>;
+    return {
+      title: 'Review Leads',
+      rows: [
+        {
+          name: 'GSQ or Keyley',
+          detail: needsSetup
+            ? crmSetupDetail('website')
+            : "Earned from your clients' Google reviews. Delivered automatically.",
+          balance: reviewLeads,
+          lastSeconds: data?.reviewLeadsLastIssuedDate?._seconds,
+          action,
+          status: statusOf({ needsSetup, paused: false, balance: reviewLeads }),
+        },
+      ],
+    };
+  };
+
   const sources = [
     {
       title: 'GSQ',
@@ -553,6 +583,7 @@ const AgentLedger = ({
         }),
       ],
     },
+    ...(data?.outstandingReviewLeads != null ? [reviewLeadsSource()] : []),
   ];
 
   const totalBalance = sources
@@ -752,6 +783,17 @@ const AdminLedger = ({ data }) => {
           name: 'Live Transfer',
           total: data?.keyleyLiveTransfers ?? 0,
           agents: counts.keyley_transfer ?? 0,
+        },
+      ],
+    },
+    {
+      title: 'Review Leads',
+      rows: [
+        {
+          name: 'GSQ or Keyley',
+          detail: 'Given only from leads no paying agent can take',
+          total: data?.outstandingReviewLeads ?? 0,
+          agents: counts.review ?? 0,
         },
       ],
     },

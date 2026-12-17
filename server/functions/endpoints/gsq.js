@@ -434,6 +434,9 @@ gsqRouter.get('/', async (req, res) => {
       agents: docs.filter((doc) => (doc[field] || 0) > 0).length,
     });
     const web = outstanding(agents, 'outstandingLeads');
+    // Leads owed for a review, given only from leads no paying agent can
+    // take (gsq functions/utils/reviewLeads.js)
+    const review = outstanding(agents, 'outstandingReviewLeads');
     const transfers = outstanding(
       liveTransfersDocs,
       'outstandingLiveTransfers',
@@ -457,8 +460,10 @@ gsqRouter.get('/', async (req, res) => {
       instantForms: instant.total,
       keyleyLeads: keyleyWeb.total,
       keyleyLiveTransfers: keyleyTransfers.total,
+      outstandingReviewLeads: review.total,
       agentCounts: {
         web: web.agents,
+        review: review.agents,
         instant: instant.agents,
         transfer: transfers.agents,
         keyley: keyleyWeb.agents,

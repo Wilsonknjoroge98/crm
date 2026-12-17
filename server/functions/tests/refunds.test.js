@@ -983,6 +983,52 @@ describe('POST /refunds/:leadId/approve', () => {
     expect(leadUpdate.mock.calls[0][0].refunded).toBe(true);
   });
 
+  test.each([
+    [
+      'a paid lead credits a paid unverified lead',
+      {},
+      { unverified: 1, outstandingLeads: 1 },
+    ],
+    [
+      'a review lead credits a review lead back',
+      { reviewLead: true },
+      { outstandingReviewLeads: 1 },
+    ],
+  ])('%s', async (_, gsqLead, credited) => {
+    const supabase = makeSupabase([
+      {
+        table: 'leads',
+        result: {
+          data: {
+            refund_status: 'requested',
+            gsq_id: 'gsq-1',
+            requested_by: { email: 'agent-1@example.com' },
+          },
+          error: null,
+        },
+      },
+      {
+        table: 'leads',
+        result: { data: { id: 'lead-1' }, error: null },
+      },
+    ]);
+    const agentUpdate = jest.fn().mockResolvedValue(undefined);
+    const createFirestore = makeFirestore({
+      leadsDocs: { 'gsq-1': gsqLead },
+      agentsDocs: { 'agent-1@example.com': {} },
+      agentUpdate,
+    });
+    const app = makeApp({ supabase, createFirestore, role: 'admin' });
+
+    const res = await request(app).post('/refunds/lead-1/approve');
+
+    expect(res.status).toBe(200);
+    expect(agentUpdate).toHaveBeenCalledTimes(1);
+    // FieldValue.increment(1) for each field, and no other field
+    const update = agentUpdate.mock.calls[0][0];
+    expect(Object.keys(update).sort()).toEqual(Object.keys(credited).sort());
+  });
+
   test('credits nothing and reverts when the refunded stamp fails', async () => {
     const supabase = makeSupabase([
       {

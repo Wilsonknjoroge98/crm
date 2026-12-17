@@ -12,6 +12,13 @@ export const REASONS = {
   other: 'Other',
 };
 export const OTHER = 'other';
+// Reviews give review leads (agents/{email}.outstandingReviewLeads), whatever
+// the lead type: gsq sends them only from leads no paying agent can take
+// (server/functions/endpoints/free_leads.js).
+export const REVIEWS = 'reviews';
+// A review is always worth this many review leads (REVIEW_QUANTITY in the server).
+export const REVIEW_QUANTITY = 2;
+
 export const DEFAULT_REASON = 'reviews';
 
 // what a row or pending giving shows as its reason
