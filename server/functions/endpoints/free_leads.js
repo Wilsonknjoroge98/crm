@@ -62,7 +62,7 @@ const LEAD_TYPES = {
 const REASONS = ['reviews', 'promotions', 'unused_discount', 'other'];
 const OTHER = 'other';
 
-// Leads given for a review go to the agent's review leads
+// Leads given for a client's positive Google review go to the agent's review leads
 // (agents/{email}.outstandingReviewLeads), whatever the lead type: gsq hands
 // them out only from leads no paying agent can take, from GSQ Website,
 // Instant Forms or Keyley (findAndReserveAgent, pickAgentFromPool). The

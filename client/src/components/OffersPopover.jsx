@@ -25,8 +25,10 @@ export const FREE_LEAD_OFFERS = [
     id: 'google-review-bounty',
     title: '2 Fresh Leads',
     badge: 'Review Bounty',
+    // Review leads can be any lead type (gsq functions/utils/reviewLeads.js),
+    // so never promise verified ones.
     description:
-      'Earn 2 free verified leads when a client leaves a positive Google review.',
+      'Earn 2 free leads when a client leaves a positive Google review.',
     actionLabel: 'Copy Review Link',
     url: 'https://g.page/r/Cae_g-5KWKUtEAE/review',
   },

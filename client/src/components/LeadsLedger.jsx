@@ -488,7 +488,8 @@ const AgentLedger = ({
       adminPaused,
     });
 
-  // Leads owed for a review (agents/{email}.outstandingReviewLeads): one
+  // Leads earned from clients' positive Google reviews
+  // (agents/{email}.outstandingReviewLeads): one
   // balance across both brands, so its own card rather than a row under
   // either. gsq gives one only when a GSQ or Keyley lead has no paying agent,
   // whether or not Website is paused, so it delivers once either brand can
@@ -507,9 +508,9 @@ const AgentLedger = ({
           name: 'GSQ or Keyley',
           detail: needsSetup
             ? crmSetupDetail('website')
-            : 'Thanks for your review. Delivered automatically.',
+            : "Earned from your clients' Google reviews. Delivered automatically.",
           balance: reviewLeads,
-          lastSeconds: data?.lastReviewLeadIssuedDate?._seconds,
+          lastSeconds: data?.reviewLeadsLastIssuedDate?._seconds,
           action,
           status: statusOf({ needsSetup, paused: false, balance: reviewLeads }),
         },
