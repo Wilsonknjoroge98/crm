@@ -62,6 +62,25 @@ const LEAD_TYPES = {
 const REASONS = ['reviews', 'promotions', 'unused_discount', 'other'];
 const OTHER = 'other';
 
+// Leads given for a review go to the agent's review leads
+// (agents/{email}.outstandingReviewLeads), whatever the lead type: gsq hands
+// them out only from leads no paying agent can take, from GSQ Website,
+// Instant Forms or Keyley (findAndReserveAgent, pickAgentFromPool). The
+// agents doc must exist; the balance itself starts at the first giving.
+const REVIEWS = 'reviews';
+// a review is always worth this many (REVIEW_QUANTITY in client/src/utils/freeLeads.js)
+const REVIEW_QUANTITY = 2;
+const REVIEW_LEADS = {
+  collection: 'agents',
+  counter: null,
+  fields: ['outstandingReviewLeads'],
+  missing: 'This agent has no GSQ account yet',
+};
+const ledgerFor = ({ leadType, reason }) =>
+  reason === REVIEWS ? REVIEW_LEADS : LEAD_TYPES[leadType];
+const missingLedgerError = (type) =>
+  type.missing || `This agent has no ${type.product} balance yet`;
+
 // GSQ Firestore collection holding one marker per giving, keyed by its id
 const MARKER_COLLECTION = 'free_leads';
 
@@ -111,6 +130,9 @@ const validate = ({
     return 'How many must be a whole number from 1 to 100';
   }
   if (!REASONS.includes(reason)) return 'Pick a reason';
+  if (reason === REVIEWS && quantity !== REVIEW_QUANTITY) {
+    return `A review is ${REVIEW_QUANTITY} leads`;
+  }
   const note = typeof reasonNote === 'string' ? reasonNote.trim() : '';
   if (reason === OTHER && (note.length < 1 || note.length > 500)) {
     return 'Other needs a reason of 1 to 500 characters';
@@ -147,7 +169,7 @@ const createFreeLeadsRouter = ({
     if (invalid) return res.status(400).json({ error: invalid });
     const { id, agentId, leadType, quantity, reason } = req.body;
     const reasonNote = reason === OTHER ? req.body.reasonNote.trim() : null;
-    const type = LEAD_TYPES[leadType];
+    const type = ledgerFor({ leadType, reason });
 
     const { data: agent, error: agentError } = await supabase
       .from('agents')
@@ -192,7 +214,10 @@ const createFreeLeadsRouter = ({
         if (marker.exists) {
           return isSameFreeLeads(marker.data(), freeLeads) ? 'replay' : 'conflict';
         }
-        if (!ledger.exists || typeof ledger.get(type.counter) !== 'number') {
+        if (
+          !ledger.exists ||
+          (type.counter && typeof ledger.get(type.counter) !== 'number')
+        ) {
           return 'no-balance';
         }
         tx.update(
@@ -208,9 +233,7 @@ const createFreeLeadsRouter = ({
         return 'credited';
       });
       if (outcome === 'no-balance') {
-        return res.status(409).json({
-          error: `This agent has no ${type.product} balance yet`,
-        });
+        return res.status(409).json({ error: missingLedgerError(type) });
       }
       if (outcome === 'conflict') {
         return res.status(409).json({

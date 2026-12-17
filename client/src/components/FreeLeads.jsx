@@ -32,6 +32,9 @@ import {
   DEFAULT_REASON,
   OTHER,
   REASONS,
+  REVIEWS,
+  REVIEW_QUANTITY,
+  gaveReviewLeads,
   reasonText,
 } from '../utils/freeLeads';
 import {
@@ -71,15 +74,20 @@ const HEAD_CELL_SX = {
   fontSize: '.75rem',
   letterSpacing: 1,
 };
-const formatDate = (value) => (value ? dayjs(value).format('MMM D, YYYY') : '—');
+const formatDate = (value) =>
+  value ? dayjs(value).format('MMM D, YYYY') : '—';
 
 const fullName = (person) =>
   [person?.first_name, person?.last_name].filter(Boolean).join(' ') ||
   person?.email ||
   '—';
 
-const describe = ({ quantity, leadType }) =>
-  `${quantity} ${LEAD_TYPES[leadType]} lead${quantity === 1 ? '' : 's'}`;
+// a Reviews giving is review leads, whatever lead type rode along with it
+const leadTypeLabel = (leadType, reason) =>
+  reason === REVIEWS ? 'Review' : LEAD_TYPES[leadType] || leadType;
+
+const describe = ({ quantity, leadType, reason }) =>
+  `${quantity} ${leadTypeLabel(leadType, reason)} lead${quantity === 1 ? '' : 's'}`;
 
 // Free leads that were sent but got no final answer (network error, timeout, 5xx,
 // tab closed). It keeps its id in localStorage, so it survives reloads and
@@ -120,7 +128,8 @@ const FreeLeads = () => {
   const set = (field) => (value) =>
     setForm((prev) => ({ ...prev, [field]: value }));
 
-  const quantity = Number(form.quantity);
+  const isReview = form.reasonChoice === REVIEWS;
+  const quantity = isReview ? REVIEW_QUANTITY : Number(form.quantity);
   const reasonNote = form.reasonChoice === OTHER ? form.otherReason.trim() : '';
   const reason = reasonText(form.reasonChoice, reasonNote);
   const isValid =
@@ -132,7 +141,11 @@ const FreeLeads = () => {
     (form.reasonChoice !== OTHER ||
       (reasonNote.length >= 1 && reasonNote.length <= 500));
   const name = form.agent ? fullName(form.agent) : '';
-  const what = describe({ quantity, leadType: form.leadType });
+  const what = describe({
+    quantity,
+    leadType: form.leadType,
+    reason: form.reasonChoice,
+  });
 
   // agentName rides along for the pending notice; the server ignores it
   const { mutate: send, isPending } = useMutation({
@@ -238,23 +251,34 @@ const FreeLeads = () => {
             isOptionEqualToValue={(option, value) => option.id === value.id}
             renderInput={(params) => <TextField {...params} label='Agent' />}
           />
-          <TextField
-            select
-            label='Lead Type'
-            value={form.leadType}
-            onChange={(e) => set('leadType')(e.target.value)}
-          >
-            {Object.entries(LEAD_TYPES).map(([value, label]) => (
-              <MenuItem key={value} value={value}>
-                {label}
-              </MenuItem>
-            ))}
-          </TextField>
+          {isReview ? (
+            <TextField
+              disabled
+              label='Lead Type'
+              value='Review Leads'
+              helperText='Sent from any lead no paying agent can take: GSQ Website, Instant Form or Keyley.'
+            />
+          ) : (
+            <TextField
+              select
+              label='Lead Type'
+              value={form.leadType}
+              onChange={(e) => set('leadType')(e.target.value)}
+            >
+              {Object.entries(LEAD_TYPES).map(([value, label]) => (
+                <MenuItem key={value} value={value}>
+                  {label}
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
           <TextField
             label='Quantity'
             type='number'
-            value={form.quantity}
+            disabled={isReview}
+            value={isReview ? REVIEW_QUANTITY : form.quantity}
             onChange={(e) => set('quantity')(e.target.value)}
+            helperText={isReview ? 'A review is always 2 leads.' : undefined}
             slotProps={{ htmlInput: { min: 1, max: 100, step: 1 } }}
           />
           {/* labelled like Invite Agent's sections, radios like the bio picker */}
@@ -371,15 +395,15 @@ const FreeLeads = () => {
                     <Box component='span' sx={{ fontFamily: MONO }}>
                       {row.quantity}
                     </Box>{' '}
-                    {LEAD_TYPES[row.lead_type] || row.lead_type}
+                    {gaveReviewLeads(row)
+                      ? 'Review Leads'
+                      : LEAD_TYPES[row.lead_type] || row.lead_type}
                   </TableCell>
                   <TableCell sx={{ maxWidth: 260 }}>
                     {reasonText(row.reason, row.reason_note)}
                   </TableCell>
                   <TableCell>
-                    {row.given_by_agent
-                      ? fullName(row.given_by_agent)
-                      : '—'}
+                    {row.given_by_agent ? fullName(row.given_by_agent) : '—'}
                   </TableCell>
                   <TableCell sx={{ fontFamily: MONO, whiteSpace: 'nowrap' }}>
                     {formatDate(row.created_at)}

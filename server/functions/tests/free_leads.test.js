@@ -277,6 +277,52 @@ describe('POST /free-leads', () => {
     },
   );
 
+  test.each([
+    'gsq_verified',
+    'gsq_unverified',
+    'keyley_verified',
+    'gsq_instant_form',
+    'gsq_live_transfer',
+  ])('reviews on %s credits only outstandingReviewLeads', async (leadType) => {
+    const res = await post(
+      body({ leadType, reason: 'reviews', reasonNote: undefined }),
+    );
+    expect(res.status).toBe(201);
+    expect(createFirestore.updates).toEqual({
+      [`agents/${EMAIL}`]: [
+        { outstandingReviewLeads: FieldValue.increment(2) },
+      ],
+    });
+  });
+
+  test.each([1, 3, 10])('reviews with %i leads is a 400', async (quantity) => {
+    const res = await post(
+      body({ reason: 'reviews', reasonNote: undefined, quantity }),
+    );
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('A review is 2 leads');
+    expect(createFirestore.updates).toEqual({});
+  });
+
+  test('reviews only needs the agents doc, not a website balance', async () => {
+    createFirestore = makeFirestore({
+      docs: { [`agents/${EMAIL}`]: { name: 'x' } },
+    });
+    const res = await post(body({ reason: 'reviews', reasonNote: undefined }));
+    expect(res.status).toBe(201);
+    expect(createFirestore.updates[`agents/${EMAIL}`]).toEqual([
+      { outstandingReviewLeads: FieldValue.increment(2) },
+    ]);
+  });
+
+  test('reviews for an agent with no agents doc is a 409', async () => {
+    createFirestore = makeFirestore({ docs: {} });
+    const res = await post(body({ reason: 'reviews', reasonNote: undefined }));
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('This agent has no GSQ account yet');
+    expect(createFirestore.creates[`free_leads/${FREE_LEADS_ID}`]).toBeUndefined();
+  });
+
   test('a Firestore failure is a 502 and no row is written', async () => {
     createFirestore = makeFirestore({
       docs: ALL_LEDGERS,
