@@ -34,7 +34,6 @@ import {
   REASONS,
   REVIEWS,
   REVIEW_QUANTITY,
-  gaveReviewLeads,
   reasonText,
 } from '../utils/freeLeads';
 import {
@@ -395,7 +394,7 @@ const FreeLeads = () => {
                     <Box component='span' sx={{ fontFamily: MONO }}>
                       {row.quantity}
                     </Box>{' '}
-                    {gaveReviewLeads(row)
+                    {row.reason === REVIEWS
                       ? 'Review Leads'
                       : LEAD_TYPES[row.lead_type] || row.lead_type}
                   </TableCell>

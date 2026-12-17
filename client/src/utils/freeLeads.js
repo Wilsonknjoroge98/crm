@@ -19,16 +19,6 @@ export const REVIEWS = 'reviews';
 // A review is always worth this many review leads (REVIEW_QUANTITY in the server).
 export const REVIEW_QUANTITY = 2;
 
-// When Reviews started giving review leads. A Reviews giving from before then
-// went into the paid balance of its lead type, so it keeps that label.
-// Set it to the day the review leads change ships.
-export const REVIEW_LEADS_SINCE = '2026-12-18T00:00:00Z';
-
-// whether a free_leads row gave review leads, rather than its lead type
-export const gaveReviewLeads = (row) =>
-  row?.reason === REVIEWS &&
-  Boolean(row.created_at) &&
-  new Date(row.created_at) >= new Date(REVIEW_LEADS_SINCE);
 export const DEFAULT_REASON = 'reviews';
 
 // what a row or pending giving shows as its reason
