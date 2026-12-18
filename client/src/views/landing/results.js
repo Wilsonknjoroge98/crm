@@ -3,7 +3,10 @@
 // the results table both read from here, so the two can't drift apart.
 // Website leads and live transfers come from the 2026 fresh-lead pitch
 // sheet (Apr–Aug 2026 rollup), aged leads from the 2026 aged-lead rollup.
-// Update the matching methodology below alongside any number you change.
+// Method: sale = a client the receiving agent linked to that lead (or a policy
+// written for that person after delivery); refunded and disconnected unverified
+// leads excluded. Website Apr 1–Aug 31, 2026; transfers >90s Jun 1–Sep 19;
+// aged = Website leads created Apr 1–Sep 12 and resold. Sales through Oct 10.
 // Plain data, no React or MUI, so node tests can import it directly.
 
 // Cost per sale = price ÷ close rate, rounded to whole dollars.
@@ -78,41 +81,13 @@ export const RESULT_GROUPS = [
   },
 ];
 
-// How a lead ages, one short line each.
-export const AGING = [
-  {
-    window: 'Day 0–30',
-    stage: 'Fresh',
-    price: '$39',
-    body: 'Issued to one agent for 30 days.',
-  },
-  {
-    window: 'Day 31–90',
-    stage: 'Second chance',
-    price: '$6 verified · $4',
-    body: "If it isn't marked sold.",
-  },
-  {
-    window: 'Day 91–180',
-    stage: 'Third chance',
-    price: '$3 verified · $1.50',
-    body: 'Sold once more as a final sale.',
-  },
-  {
-    window: 'Once marked sold',
-    stage: 'Retired',
-    price: null,
-    body: 'Leaves the market for good.',
-  },
-];
-
 // Supporting notes from the same rollups.
 export const TOP_QUARTER_NOTE =
   'Among agents with 200+ Website leads, the top quarter closed 14–17%.';
 export const AGED_SPEED_NOTE =
   'Aged leads: median 4 days from delivery to sale.';
 export const COST_PER_SALE_NOTE =
-  'Cost per sale = lead price ÷ close rate. Results depend on your states, products and follow-up speed.';
+  "Cost per sale = lead price ÷ close rate. Results depend on your states, products and follow-up speed. Past results don't guarantee future results.";
 
 // $12,224,842.80 -> "$12.2M". Rounded down, so the page never claims more
 // than the database holds.
@@ -123,9 +98,3 @@ export const formatTotal = (amount) => {
 };
 
 export const formatUsd = (amount) => `$${amount.toLocaleString('en-US')}`;
-
-export const FRESH_METHODOLOGY =
-  "Website leads issued Apr 1–Aug 31, 2026 and live transfers connected for more than 90 seconds Jun 1–Sep 19, 2026. A sale counts only when the agent who received the lead or call wrote a policy for that person on or after delivery or recorded the sale against that lead (FEX Digital CRM and lead records, sales logged through Oct 10, 2026), for agents who mark sales in the CRM (a client upload or a policy). Unverified leads that were refunded or flagged as disconnected numbers are left out of the count. Premium comes from the client record or policy; time to sale runs to the first upload or policy. Instant Form leads (launched Sep 21, 2026) are left out until sales mature. Past results don't guarantee future results. Prices are list prices and can change.";
-
-export const AGED_METHODOLOGY =
-  "Website leads created Apr 1–Sep 12, 2026 and resold as aged leads. A sale counts only when the agent who bought the aged lead marked that person sold or wrote a policy for them on or after delivery (matched by phone or email, sales logged through Oct 10, 2026). Close rates cover agents who mark sales in the FEX Digital CRM (a client upload or a policy). Unverified leads that were refunded or flagged as disconnected numbers are left out of the count. Premium comes from the client record or policy; time to sale runs to the first upload or policy. Past results don't guarantee future results. Prices are list prices and can change.";

@@ -1,32 +1,25 @@
 // ResultsSection.jsx
 // "Results · 2026": fresh and aged leads in one chapter. One comparison
 // table (grouped Fresh / Aged) answers the question an agent actually has,
-// what one sale costs in leads, then a compact strip shows how a lead ages,
-// and the footnote carries the all-time total and how it was measured.
+// what one sale costs in leads; the footnote carries the all-time total.
 // Every figure comes from landing/results.js, which the hero also reads.
 // #fresh-leads and #aged-leads (footer links) land on their table groups.
 import { useQuery } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import { getPublicStats } from '../../utils/query';
 import {
-  ACCENT,
   ACCENT_TINT,
   HAIRLINE,
-  HAIRLINE_STRONG,
   INK,
   MONO,
   SLATE_BODY,
   SLATE_MUTED,
-  SLATE_REFERENCE,
   Section,
   eyebrowSx,
 } from './blocks';
 import {
-  AGED_METHODOLOGY,
   AGED_SPEED_NOTE,
-  AGING,
   COST_PER_SALE_NOTE,
-  FRESH_METHODOLOGY,
   RESULT_GROUPS,
   TOP_QUARTER_NOTE,
   formatTotal,
@@ -41,9 +34,6 @@ const COLUMNS = [
   { key: 'cost', label: 'Cost per sale' },
   { key: 'premium', label: 'Premium per sale' },
 ];
-
-// The stage colours step down from ink to hairline as a lead ages.
-const AGING_RULES = [INK, ACCENT, SLATE_REFERENCE, HAIRLINE_STRONG];
 
 const srOnly = {
   position: 'absolute',
@@ -254,83 +244,6 @@ function ResultsTable() {
   );
 }
 
-function AgingStrip() {
-  return (
-    <Box sx={{ mt: { xs: 5, md: 6 } }}>
-      <Box
-        component='h3'
-        sx={{ ...eyebrowSx, m: 0, mb: 2, color: SLATE_MUTED }}
-      >
-        How a lead ages
-      </Box>
-      <Box
-        component='ol'
-        sx={{
-          listStyle: 'none',
-          m: 0,
-          p: 0,
-          display: 'grid',
-          gridTemplateColumns: {
-            xs: 'repeat(2, minmax(0, 1fr))',
-            md: 'repeat(4, minmax(0, 1fr))',
-          },
-          columnGap: { xs: 2, md: 3 },
-          rowGap: 3,
-        }}
-      >
-        {AGING.map((a, i) => (
-          <Box
-            component='li'
-            key={a.stage}
-            sx={{ borderTop: `2px solid ${AGING_RULES[i]}`, pt: 1.5 }}
-          >
-            <Box
-              sx={{ fontFamily: MONO, fontSize: '0.75rem', color: SLATE_MUTED }}
-            >
-              {a.window}
-            </Box>
-            <Box
-              sx={{
-                mt: 0.5,
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'baseline',
-                columnGap: 1,
-              }}
-            >
-              <Box component='span' sx={{ fontWeight: 700, color: INK }}>
-                {a.stage}
-              </Box>
-              {a.price && (
-                <Box
-                  component='span'
-                  sx={{
-                    fontFamily: MONO,
-                    fontSize: '0.8125rem',
-                    color: SLATE_BODY,
-                  }}
-                >
-                  {a.price}
-                </Box>
-              )}
-            </Box>
-            <Box
-              sx={{
-                mt: 0.5,
-                fontSize: '0.875rem',
-                lineHeight: 1.5,
-                color: SLATE_MUTED,
-              }}
-            >
-              {a.body}
-            </Box>
-          </Box>
-        ))}
-      </Box>
-    </Box>
-  );
-}
-
 // The all-time total (the admin's Total Closed card). Hidden if the public
 // stats can't be loaded.
 function TotalLine() {
@@ -386,27 +299,6 @@ function Footnotes() {
           {TOP_QUARTER_NOTE} {AGED_SPEED_NOTE}
         </li>
       </Box>
-      <Box
-        component='details'
-        sx={{
-          mt: 1.5,
-          '& summary': {
-            cursor: 'pointer',
-            color: ACCENT,
-            fontWeight: 600,
-            width: 'fit-content',
-          },
-          '& p': { m: 0, mt: 1 },
-        }}
-      >
-        <summary>How we measured it</summary>
-        <p>
-          <strong>Fresh leads.</strong> {FRESH_METHODOLOGY}
-        </p>
-        <p>
-          <strong>Aged leads.</strong> {AGED_METHODOLOGY}
-        </p>
-      </Box>
     </Box>
   );
 }
@@ -421,7 +313,6 @@ export default function ResultsSection() {
         intro='Averages per sale from 2026 agent results. Premium is annual.'
       >
         <ResultsTable />
-        <AgingStrip />
         <Footnotes />
       </Section>
     </Box>

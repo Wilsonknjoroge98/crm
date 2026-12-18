@@ -1,15 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  AGING,
+  COST_PER_SALE_NOTE,
   RESULT_GROUPS,
   WEBSITE_LEAD,
   costPerSale,
   formatTotal,
   leadsPerSale,
   oneIn,
-  FRESH_METHODOLOGY,
-  AGED_METHODOLOGY,
 } from '../src/views/landing/results.js';
 
 const rows = RESULT_GROUPS.flatMap((g) => g.rows);
@@ -46,13 +44,6 @@ test('table is grouped Fresh then Aged with the footer anchors', () => {
   assert.equal(rows.filter((r) => r.highlight).length, 1);
 });
 
-test('aging strip has the four stages', () => {
-  assert.deepEqual(
-    AGING.map((a) => a.stage),
-    ['Fresh', 'Second chance', 'Third chance', 'Retired'],
-  );
-});
-
 test('all-time total rounds down, never up', () => {
   assert.equal(formatTotal(7012345), '$7.0M');
   assert.equal(formatTotal(7099999), '$7.0M');
@@ -62,12 +53,7 @@ test('all-time total rounds down, never up', () => {
 });
 
 test('copy rules: no em dashes and never the word Funnel', () => {
-  const copy = JSON.stringify([
-    RESULT_GROUPS,
-    AGING,
-    FRESH_METHODOLOGY,
-    AGED_METHODOLOGY,
-  ]);
+  const copy = JSON.stringify([RESULT_GROUPS]);
   assert.ok(!copy.includes('\u2014'), 'em dash in landing copy');
   assert.ok(!/funnel/i.test(copy), '"Funnel" in landing copy');
 });
