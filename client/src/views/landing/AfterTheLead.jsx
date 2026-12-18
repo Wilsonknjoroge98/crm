@@ -53,9 +53,9 @@ function Notification({ stamp, text, phone }) {
       sx={{
         bgcolor: NEUTRAL,
         borderRadius: CARD,
-        p: { xs: 2, md: 3 },
+        p: { xs: 1.5, md: 2 },
         // Same height in every column, so the copy below lines up.
-        minHeight: { md: 210 },
+        minHeight: { md: 168 },
         display: 'flex',
         alignItems: 'center',
       }}

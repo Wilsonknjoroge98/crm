@@ -234,7 +234,8 @@ export default function ProducerPage() {
         sx={{
           display: 'grid',
           gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' },
-          alignItems: 'center',
+          // Copy starts under the title; no centring gap beside the mock-up.
+          alignItems: 'start',
           gap: { xs: 3, md: 8 },
         }}
       >
@@ -292,8 +293,7 @@ export default function ProducerPage() {
           sx={{
             bgcolor: NEUTRAL,
             borderRadius: '10px',
-            p: { xs: 2, md: 5 },
-            minHeight: { md: 360 },
+            p: { xs: 2, md: 3 },
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

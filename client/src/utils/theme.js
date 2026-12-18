@@ -7,6 +7,12 @@ export const createAppTheme = () => {
         main: '#051118', // Deep Executive Ink / Off-Black
         contrastText: '#F2F2F2',
       },
+      // The blue tile in the FEX Digital logo (public/icon.svg). Brand
+      // moments only (the logo mark, the landing hero's one accent), never
+      // UI states.
+      brand: {
+        main: '#233DFF',
+      },
       secondary: {
         main: '#2F4E6F', // Slate Blue
         light: '#F0F4F8', // Slate Tint (for neutral info chips: LEAD, inventory counts)

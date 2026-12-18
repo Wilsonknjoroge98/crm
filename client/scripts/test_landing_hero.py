@@ -10,7 +10,8 @@ In another terminal:
 First use: uv run --with playwright python -m playwright install chromium
 
 No live data is read or submitted. Non-local requests are blocked and the
-existing public-stats endpoint is stubbed. Optional --screenshots DIR writes
+existing public-stats endpoint is stubbed (with a total, so the results
+footnote renders). Optional --screenshots DIR writes
 review images; these are not committed by this script.
 """
 
@@ -21,19 +22,21 @@ from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
 
-WIDTHS = (320, 360, 390, 450, 599, 600, 768, 899, 900, 1024, 1200, 1440)
+WIDTHS = (320, 360, 390, 430, 450, 599, 600, 768, 899, 900, 1024, 1200, 1280, 1440)
 CRITICAL = (
-    ".fex-handoff__quote-title",
-    ".fex-handoff__coverage",
-    ".fex-handoff__plan",
-    ".fex-handoff__verified",
+    ".fex-convo__name",
+    ".fex-convo__bubble--out",
+    ".fex-convo__bubble--in",
+    ".fex-convo__pill",
+    ".fex-convo__chip",
 )
+STATS = {"totalClosed": 7012345, "closedSales": 4349}
 
 
 def intercept(route, origin):
     request = route.request
     if "/public-stats" in request.url and request.method == "GET":
-        route.fulfill(json={"data": {"totalClosed": 0, "closedSales": 0}})
+        route.fulfill(json={"data": STATS})
     elif request.url.startswith(origin + "/") and request.method in ("GET", "HEAD"):
         route.continue_()
     else:
@@ -56,7 +59,7 @@ def assert_unobscured(page, selector):
 
 def check_viewport(browser, origin, width, reduced, screenshots):
     context = browser.new_context(
-        viewport={"width": width, "height": 1000},
+        viewport={"width": width, "height": 900},
         reduced_motion="reduce" if reduced else "no-preference",
     )
     context.route("**/*", lambda route: intercept(route, origin))
@@ -66,69 +69,78 @@ def check_viewport(browser, origin, width, reduced, screenshots):
     page.goto(origin + "/")
     expect(page.locator("h1")).to_have_text("Know more. Before you call.")
     page.evaluate("document.fonts.ready")
-    figure = page.locator("figure.fex-handoff")
+
+    # Hero metric: one producer-sized number, linking to the results.
+    main = page.locator("main")
+    expect(main).to_contain_text("1 in 9 Website leads becomes a sale.")
+    expect(main).to_contain_text("$349 in lead cost per sale")
+    expect(main).to_contain_text("$2,023 average annual premium")
+    expect(main.get_by_role("link", name="See results →")).to_have_attribute("href", "#results")
+    # The all-time total moved out of the hero, into the results footnote.
+    expect(main).not_to_contain_text("$7.0M")
+    expect(page.locator("#results")).to_contain_text(
+        "Since launch, agents have written $7.0M in annual premium across 4,349 sales"
+    )
+    for anchor in ("#results", "#fresh-leads", "#aged-leads", "#rules", "#how-it-works"):
+        assert page.locator(anchor).count() == 1, f"Missing or duplicate anchor {anchor}"
+    body_text = page.locator("body").inner_text()
+    assert "\u2014" not in body_text, "Em dash in page copy"
+    assert "funnel" not in body_text.lower(), "Never write Funnel"
+    assert "Quote details in your CRM" not in body_text
+
+    figure = page.locator("figure.fex-convo")
     expect(figure).to_be_visible()
     expect(figure.locator("figcaption")).to_contain_text("Illustrative Website lead.")
     assert figure.get_attribute("aria-labelledby"), "Figure needs a text alternative"
     assert figure.locator("button, a, input, [tabindex]").count() == 0
     assert page.locator("body").evaluate("el => el.scrollWidth") <= width + 1
     assert page.locator("main").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+
+    # Nothing in the art spills outside the figure (the calendar pill
+    # overhangs the phone, never the column).
+    spill = figure.evaluate("""fig => {
+      const box = fig.getBoundingClientRect();
+      return [...fig.querySelectorAll('.fex-convo__scene *')]
+        .map(el => [el.className.baseVal ?? el.className, el.getBoundingClientRect()])
+        .filter(([, r]) => r.width && (r.left < box.left - 1 || r.right > box.right + 1))
+        .map(([c]) => c);
+    }""")
+    assert not spill, f"Art overflows its column: {spill}"
+
     figure.scroll_into_view_if_needed()
     for selector in CRITICAL:
         expect(page.locator(selector)).to_be_visible()
         assert_unobscured(page, selector)
-        assert page.locator(selector).evaluate("el => getComputedStyle(el).opacity") == "1"
+        size = page.locator(selector).evaluate("el => parseFloat(getComputedStyle(el).fontSize)")
+        floor = 8 if selector == ".fex-convo__chip" else 9  # the chip is a label
+        assert size >= floor, f"{selector} text too small: {size}px"
 
-    scene_height = page.locator(".fex-handoff__scene").bounding_box()["height"]
+    # One blue accent: the outgoing bubble uses the logo blue from the theme.
+    blue = page.locator(".fex-convo__bubble--out").evaluate(
+        "el => getComputedStyle(el).backgroundColor"
+    )
+    assert blue == "rgb(35, 61, 255)", blue
+
+    scene_height = page.locator(".fex-convo__scene").bounding_box()["height"]
     if width <= 450:
-        assert scene_height <= 286, f"Mobile artwork too tall: {scene_height}"
-    assert page.locator(".fex-handoff__thread path").count() == 2, (
-        "One dashed trace plus one packet layer; more overlaid strokes blur it"
-    )
-    connector = page.locator(".fex-handoff__thread-path").evaluate("""el => ({
-        width: parseFloat(getComputedStyle(el).strokeWidth),
-        dash: getComputedStyle(el).strokeDasharray,
-        cap: getComputedStyle(el).strokeLinecap,
-        vector: getComputedStyle(el).vectorEffect,
-        opacity: getComputedStyle(el).opacity
-    })""")
-    assert connector["width"] == 1, "Connector is a crisp one-pixel hairline"
-    assert connector["dash"] == "4px, 4px", "Connector is evenly dashed end to end"
-    assert connector["cap"] == "butt", "Square dash ends stay sharp"
-    assert connector["vector"] == "non-scaling-stroke"
-    assert connector["opacity"] == "1", "Solid colour: opacity softens a hairline"
+        assert scene_height <= 360, f"Mobile artwork too tall: {scene_height}"
 
-    # The trace hides on compact columns (a container query, not a viewport
-    # width), so ask the page rather than inferring it from the viewport.
-    shown = page.locator(".fex-handoff__thread").evaluate(
-        "el => getComputedStyle(el).display !== 'none'"
-    )
-    if shown:
-        # The trace plugs in: the port sits on the horizontal run and the
-        # socket under the vertical run, at every width the trace is shown.
-        fit = page.evaluate("""() => {
-          const mid = s => { const r = document.querySelector(s).getBoundingClientRect();
-                             return [r.left + r.width / 2, r.top + r.height / 2]; };
-          const m = document.querySelector('.fex-handoff__thread-path').getScreenCTM();
-          const at = (x, y) => new DOMPoint(x, y).matrixTransform(m);
-          const port = mid('.fex-handoff__port'), socket = mid('.fex-handoff__socket');
-          return {portDy: Math.abs(port[1] - at(300, 150).y),
-                  socketDx: Math.abs(socket[0] - at(438, 250).x)};
-        }""")
-        assert fit["portDy"] <= 1, f"Port is off the trace: {fit}"
-        assert fit["socketDx"] <= 2, f"Socket is off the trace: {fit}"
+    # Static art: nothing animates, with or without reduced motion.
+    animated = figure.evaluate("el => el.getAnimations({subtree: true}).length")
+    assert animated == 0, f"Nothing in the art may move: {animated}"
 
-    # Packets travel the trace, and only the trace; with reduced motion they
-    # park in place and nothing in the art moves.
-    animated = figure.evaluate("""el => el.getAnimations({subtree: true})
-        .map(a => a.effect.target.getAttribute('class'))""")
-    if reduced or not shown:
-        assert animated == [], f"Nothing may move here: {animated}"
-    else:
-        assert animated == ["fex-handoff__thread-packet"], animated
+    # Desktop: the whole hero (copy, form, logos, metric, art) sits above a
+    # 900px fold.
+    if width >= 1024:
+        page.evaluate("window.scrollTo(0, 0)")
+        for selector in ("h1", "form#get-started", "figure.fex-convo"):
+            bottom = page.locator(selector).bounding_box()
+            assert bottom["y"] + bottom["height"] <= 900, f"{selector} below the fold at {width}"
+        link = main.get_by_role("link", name="See results →").bounding_box()
+        assert link["y"] + link["height"] <= 900, f"Hero metric below the fold at {width}"
 
-    if screenshots and width in (320, 390, 1024, 1440) and not reduced:
-        page.locator("h1").scroll_into_view_if_needed()
+    if screenshots and width in (320, 390, 1024, 1280, 1440) and not reduced:
+        page.evaluate("window.scrollTo(0, 0)")
         page.screenshot(path=str(screenshots / f"hero-{width}.png"))
         figure.screenshot(path=str(screenshots / f"art-{width}.png"))
 
@@ -162,7 +174,7 @@ def main():
         args.screenshots.mkdir(parents=True, exist_ok=True)
     results = []
     with sync_playwright() as playwright:
-        browser = getattr(playwright, args.browser).launch(headless=True)
+        browser = getattr(playwright, args.browser).launch(headless=True, **({"executable_path": __import__("os").environ["PW_CHROME"]} if __import__("os").environ.get("PW_CHROME") else {}))
         for width in WIDTHS:
             results.append(check_viewport(browser, origin, width, False, args.screenshots))
         for width in (390, 1440):

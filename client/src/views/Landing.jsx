@@ -6,15 +6,13 @@
 import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { Link as RouterLink, Navigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
-import { getPublicStats } from '../utils/query';
-import AgedLeadSections from './landing/AgedLeadSections';
-import FreshLeadSections from './landing/FreshLeadSections';
 import LeadJourney from './landing/LeadJourney';
 import AccessRequestDialog from './landing/AccessRequestDialog';
 import LeadRules from './landing/LeadRules';
-import HeroHandoff from './landing/HeroHandoff';
+import HeroConversation from './landing/HeroConversation';
+import ResultsSection from './landing/ResultsSection';
+import { WEBSITE_LEAD, formatUsd, oneIn } from './landing/results';
 // Every colour comes from the app theme, by way of landing/tokens.js.
 import {
   ACCENT,
@@ -283,63 +281,84 @@ function StackBar() {
   );
 }
 
-// One published result, linking to the full numbers.
-const statSx = { fontFamily: MONO, fontWeight: 700, color: INK };
-
-// $12,224,842.80 -> "$12.2M". Rounded down, so the page never claims more
-// than the database holds.
-const formatTotal = (amount) => {
-  if (amount >= 1e6) return `$${(Math.floor(amount / 1e5) / 10).toFixed(1)}M`;
-  if (amount >= 1e3) return `$${Math.floor(amount / 1e3)}K`;
-  return `$${Math.floor(amount)}`;
-};
-
-// The live all-time total (the admin's Total Closed card): proof the leads
-// get written. The per-agent maths lives in the performance section, which
-// the link opens. If the total can't be loaded, only the link shows.
-function ProofLine() {
-  const { data: stats } = useQuery({
-    queryKey: ['public-stats'],
-    queryFn: getPublicStats,
-    staleTime: 10 * 60 * 1000,
-    retry: false,
-  });
-  const hasTotal = stats?.totalClosed > 0;
-
+// The hero's one number, sized for a single producer: how many Website
+// leads it takes to make a sale, and what that sale costs in leads. The
+// figures come from landing/results.js, the same module the results table
+// reads, so the two can't drift. (The all-time total lives in the results
+// footnote, not here.)
+function HeroMetric() {
   return (
-    <Box sx={{ fontSize: '0.875rem', color: SLATE_BODY, lineHeight: 1.6 }}>
-      {hasTotal && (
-        <Box sx={{ mb: 0.5 }}>
-          Agents on FEX Digital have written{' '}
-          <Box component='strong' sx={statSx}>
-            {formatTotal(stats.totalClosed)}
-          </Box>{' '}
-          in annual premium
-          {stats.closedSales > 0 && (
-            <>
-              {' '}
-              across{' '}
-              <Box component='strong' sx={statSx}>
-                {stats.closedSales.toLocaleString('en-US')}
-              </Box>{' '}
-              sales
-            </>
-          )}
-          .
-        </Box>
-      )}
+    <Box
+      sx={{
+        width: '100%',
+        maxWidth: 520,
+        pt: 2.5,
+        borderTop: `1px solid ${HAIRLINE}`,
+      }}
+    >
       <Box
-        component='a'
-        href='#fresh-leads'
+        component='p'
         sx={{
-          color: ACCENT,
-          fontWeight: 600,
-          textDecoration: 'none',
-          whiteSpace: 'nowrap',
-          '&:hover': { textDecoration: 'underline' },
+          m: 0,
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'baseline',
+          justifyContent: { xs: 'center', md: 'flex-start' },
+          columnGap: 1.25,
+          rowGap: 0.25,
+          color: INK,
         }}
       >
-        See all results →
+        <Box
+          component='strong'
+          sx={{
+            fontFamily: MONO,
+            fontWeight: 700,
+            fontSize: { xs: '1.75rem', md: '2rem' },
+            lineHeight: 1.1,
+            letterSpacing: '-1px',
+            // Mono spaces are wide; pull the three parts together.
+            wordSpacing: '-0.3em',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {oneIn(WEBSITE_LEAD.closeRate)}
+        </Box>{' '}
+        <Box
+          component='span'
+          sx={{ fontSize: { xs: '1rem', md: '1.0625rem' }, fontWeight: 600 }}
+        >
+          Website leads becomes a sale.
+        </Box>
+      </Box>
+      <Box
+        component='p'
+        sx={{
+          m: 0,
+          mt: 0.75,
+          fontSize: '0.875rem',
+          lineHeight: 1.6,
+          color: SLATE_MUTED,
+          '& strong': { fontFamily: MONO, fontWeight: 600, color: SLATE_BODY },
+        }}
+      >
+        <strong>{formatUsd(WEBSITE_LEAD.costPerSale)}</strong> in lead cost per
+        sale · <strong>{formatUsd(WEBSITE_LEAD.avgPremium)}</strong> average
+        annual premium{' '}
+        <Box
+          component='a'
+          href='#results'
+          sx={{
+            ml: 0.5,
+            color: ACCENT,
+            fontWeight: 600,
+            textDecoration: 'none',
+            whiteSpace: 'nowrap',
+            '&:hover': { textDecoration: 'underline' },
+          }}
+        >
+          See results →
+        </Box>
       </Box>
     </Box>
   );
@@ -673,7 +692,7 @@ export default function Landing() {
         fontFamily: SANS,
         // Flat architecture: nothing on this page casts a shadow.
         '& *': { boxShadow: 'none', textShadow: 'none' },
-        // In-page links (#fresh-leads, #get-started) clear the sticky header.
+        // In-page links (#results, #get-started) clear the sticky header.
         '& [id]': { scrollMarginTop: '72px' },
       }}
     >
@@ -705,7 +724,7 @@ export default function Landing() {
             flexDirection: 'column',
             alignItems: { xs: 'center', md: 'flex-start' },
             textAlign: { xs: 'center', md: 'left' },
-            pb: { md: 9 },
+            pb: { md: 4 },
           }}
         >
           <Box
@@ -744,17 +763,16 @@ export default function Landing() {
 
           <CaptureForm id={CAPTURE_ID} />
           <StackBar />
-          <ProofLine />
+          <HeroMetric />
         </Box>
 
-        <HeroHandoff />
+        <HeroConversation />
       </Box>
 
-      {/* Four chapters: how it works, fresh, aged, then the rules that
-          cover both. */}
+      {/* Three chapters: how it works, the results (fresh and aged in one
+          table), then the rules that cover both. */}
       <LeadJourney />
-      <FreshLeadSections />
-      <AgedLeadSections />
+      <ResultsSection />
       <LeadRules />
 
       <Footer />

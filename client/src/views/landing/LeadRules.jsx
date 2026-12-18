@@ -5,8 +5,8 @@
 // both; a rule that only applies to fresh leads carries a `scope` label.
 // (When a lead leaves the market is told by the aging timeline in the aged
 // chapter, so it is only a line in the intro here.)
-// One split row per rule: the words on one side, a small product mock-up on
-// the other, sides alternating down the page.
+// A 2×2 grid of compact cards: a small product mock-up on top, then the
+// rule in one sentence.
 // Each row describes behaviour that exists in gsq / the crm today (phone
 // check before the text code, litigator screen on Website leads, the 7-day refund request on unverified fresh leads, the lead-flow
 // switch and state picker in Profile). Change the copy when the rule changes.
@@ -82,11 +82,11 @@ function MockCard({ children }) {
     <Box
       sx={{
         width: '100%',
-        maxWidth: 360,
+        maxWidth: 320,
         bgcolor: WHITE,
         border: `1px solid ${HAIRLINE}`,
         borderRadius: '10px',
-        p: 2.5,
+        p: 2,
         color: INK,
         fontSize: '0.875rem',
       }}
@@ -360,10 +360,10 @@ function Icon({ name }) {
     <Box
       aria-hidden='true'
       sx={{
-        width: 44,
-        height: 44,
-        mb: 2,
-        borderRadius: '8px',
+        width: 32,
+        height: 32,
+        flexShrink: 0,
+        borderRadius: '6px',
         bgcolor: ACCENT_TINT,
         color: ACCENT,
         display: 'flex',
@@ -375,8 +375,8 @@ function Icon({ name }) {
         component='svg'
         viewBox='0 0 24 24'
         sx={{
-          width: 22,
-          height: 22,
+          width: 18,
+          height: 18,
           fill: 'none',
           stroke: 'currentColor',
           strokeWidth: 1.75,
@@ -395,14 +395,14 @@ const RULES = [
     tag: 'Verified',
     icon: 'phone',
     title: 'Verified means a real cell phone that answered a text',
-    body: "Before we send the code, we check that the number is a working cell phone. Landlines and dead numbers don't get one.",
+    body: "We check that the number is a working cell phone before we send the code, so landlines and dead numbers don't get one.",
     Mock: VerifiedMock,
   },
   {
     tag: 'Screened',
     icon: 'shield',
     title: 'We screen out the people who sue agents',
-    body: 'Every Website lead number is checked against a list of known TCPA litigators. A match is blocked before it ever reaches you.',
+    body: 'Every Website lead number is checked against a list of known TCPA litigators, and a match is blocked before it ever reaches you.',
     Mock: ScreenedMock,
   },
   {
@@ -410,7 +410,7 @@ const RULES = [
     scope: 'Fresh leads only',
     icon: 'swap',
     title: 'Bad number? Ask for a replacement',
-    body: 'Flag an unverified fresh lead from its card within 7 days. Approved requests put a replacement lead back in your account.',
+    body: 'Flag an unverified fresh lead from its card within 7 days, and an approved request puts a replacement lead back in your account.',
     Mock: ReplacedMock,
   },
   {
@@ -445,81 +445,78 @@ export default function LeadRules() {
             listStyle: 'none',
             m: 0,
             p: 0,
-            pt: { xs: 1, md: 3 },
-            display: 'flex',
-            flexDirection: 'column',
-            gap: { xs: 6, md: 9 },
+            display: 'grid',
+            gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },
+            gap: { xs: 2, md: 3 },
           }}
         >
-          {RULES.map(({ tag, scope, icon, title, body, Mock }, i) => (
+          {RULES.map(({ tag, scope, icon, title, body, Mock }) => (
             <Box
               component='li'
               key={tag}
               sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' },
-                alignItems: 'center',
-                gap: { xs: 3, md: 8 },
+                display: 'flex',
+                flexDirection: 'column',
+                bgcolor: WHITE,
+                border: `1px solid ${HAIRLINE}`,
+                borderRadius: '8px',
+                p: { xs: 2, md: 2.5 },
               }}
             >
-              <Box>
-                <Icon name={icon} />
-                <Box
-                  sx={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    gap: 1,
-                    mb: 1,
-                  }}
-                >
-                  <Box sx={{ ...eyebrowSx, color: ACCENT }}>{tag}</Box>
-                  {scope && <Pill>{scope}</Pill>}
-                </Box>
-                <Box
-                  component='h3'
-                  sx={{
-                    m: 0,
-                    mb: 1.5,
-                    fontFamily: SERIF,
-                    fontWeight: 700,
-                    fontSize: { xs: '1.25rem', md: '1.5rem' },
-                    lineHeight: 1.3,
-                    color: INK,
-                  }}
-                >
-                  {title}
-                </Box>
-                <Box
-                  component='p'
-                  sx={{
-                    m: 0,
-                    fontSize: '1rem',
-                    lineHeight: 1.65,
-                    color: SLATE_BODY,
-                  }}
-                >
-                  {body}
-                </Box>
-              </Box>
-
-              {/* Decorative: the copy beside it says the same thing. */}
+              {/* Decorative: the copy under it says the same thing. */}
               <Box
                 aria-hidden='true'
                 sx={{
-                  // Alternate sides on desktop; always under the copy on phones.
-                  order: { md: i % 2 === 1 ? -1 : 0 },
-                  bgcolor: WHITE,
-                  border: `1px solid ${HAIRLINE}`,
-                  borderRadius: '10px',
-                  minHeight: { md: 300 },
-                  p: { xs: 2.5, md: 4 },
+                  bgcolor: NEUTRAL,
+                  borderRadius: '6px',
+                  height: { md: 188 },
+                  p: 2,
+                  mb: 2.5,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
                 <Mock />
+              </Box>
+              <Box
+                sx={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: 1,
+                  mb: 1,
+                }}
+              >
+                <Icon name={icon} />
+                <Box sx={{ ...eyebrowSx, color: ACCENT }}>{tag}</Box>
+                {scope && <Pill>{scope}</Pill>}
+              </Box>
+              <Box
+                component='h3'
+                sx={{
+                  m: 0,
+                  mb: 0.75,
+                  fontFamily: SERIF,
+                  fontWeight: 700,
+                  fontSize: { xs: '1.125rem', md: '1.1875rem' },
+                  lineHeight: 1.35,
+                  color: INK,
+                }}
+              >
+                {title}
+              </Box>
+              <Box
+                component='p'
+                sx={{
+                  m: 0,
+                  maxWidth: '60ch',
+                  fontSize: '0.9375rem',
+                  lineHeight: 1.6,
+                  color: SLATE_BODY,
+                }}
+              >
+                {body}
               </Box>
             </Box>
           ))}

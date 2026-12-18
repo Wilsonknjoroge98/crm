@@ -67,7 +67,7 @@ export function Section({ id, eyebrow, title, intro, children, sx }) {
         ...sectionPadding,
         // Sections sit in the page's flex column, so they need a set width.
         width: '100%',
-        py: { xs: 5, md: 8 },
+        py: { xs: 5, md: 7 },
         ...sx,
       }}
     >
@@ -76,7 +76,7 @@ export function Section({ id, eyebrow, title, intro, children, sx }) {
         component='h2'
         sx={{
           m: 0,
-          mb: intro ? 1.5 : { xs: 3, md: 5 },
+          mb: intro ? 1.5 : { xs: 3, md: 4 },
           fontFamily: SERIF,
           fontWeight: 700,
           fontSize: { xs: '1.625rem', md: '2.125rem' },
@@ -91,7 +91,7 @@ export function Section({ id, eyebrow, title, intro, children, sx }) {
           component='p'
           sx={{
             m: 0,
-            mb: { xs: 3, md: 5 },
+            mb: { xs: 3, md: 4 },
             maxWidth: 720,
             color: SLATE_BODY,
             fontSize: { xs: '1rem', md: '1.0625rem' },

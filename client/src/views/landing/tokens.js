@@ -16,6 +16,8 @@ export const ACCENT = palette.secondary.main;
 export const ACCENT_TINT = palette.secondary.light;
 export const ACCENT_BORDER = alpha(palette.secondary.main, 0.25);
 export const SLATE_NAVY = palette.secondary.main;
+// Logo blue: the brand's one bright accent, used sparingly (the hero art).
+export const BRAND_BLUE = palette.brand.main;
 
 // On an Ink background.
 export const ON_INK = palette.primary.contrastText;

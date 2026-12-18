@@ -76,7 +76,7 @@ function QuoteResults() {
         sx={{
           bgcolor: NEUTRAL,
           borderRadius: '10px',
-          p: { xs: 1.5, sm: 3, md: 5 },
+          p: { xs: 1.5, sm: 3, md: 3.5 },
           display: 'grid',
           gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
           gap: { xs: 1, sm: 2, md: 3 },

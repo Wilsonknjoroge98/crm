@@ -1,0 +1,398 @@
+/* Hero art: a lead becomes a booked call and a CRM record. Drawn on a
+   520-unit grid that scales with the figure's own width (--u), so the
+   composition holds from a 320px phone to the desktop column. Text never
+   drops below a legible floor. Colours arrive as CSS variables from
+   landing/tokens.js (the app theme); nothing here is a new colour. */
+.fex-convo {
+  container-type: inline-size;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 520px;
+  color: var(--convo-ink);
+  font-family: 'Inter', Helvetica, Arial, sans-serif;
+}
+.fex-convo *,
+.fex-convo *::before,
+.fex-convo *::after {
+  box-sizing: border-box;
+}
+.fex-convo__scene {
+  --u: calc(100cqw / 520);
+  --stroke: 1.5px;
+  position: relative;
+  display: grid;
+  grid-template-columns: 248fr 46fr 226fr;
+  grid-template-rows:
+    calc(var(--u) * 58) auto auto auto auto calc(var(--u) * 22)
+    auto auto calc(var(--u) * 16);
+  line-height: 1.35;
+}
+
+/* ── Phone ──────────────────────────────────────────────────────────── */
+.fex-convo__phone {
+  grid-column: 3;
+  grid-row: 1 / -1;
+  position: relative;
+  margin-right: calc(var(--u) * 18);
+  border: var(--stroke) solid var(--convo-rule-strong);
+  border-radius: calc(var(--u) * 32);
+  background: var(--convo-paper);
+}
+.fex-convo__phone::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--u) * 5);
+  border: 1px solid var(--convo-rule);
+  border-radius: calc(var(--u) * 27);
+}
+.fex-convo__notch {
+  position: absolute;
+  top: calc(var(--u) * 5);
+  left: 50%;
+  width: calc(var(--u) * 64);
+  height: calc(var(--u) * 13);
+  transform: translateX(-50%);
+  border: 1px solid var(--convo-rule);
+  border-top: 0;
+  border-radius: 0 0 calc(var(--u) * 9) calc(var(--u) * 9);
+}
+.fex-convo__chip,
+.fex-convo__bubble,
+.fex-convo__sent,
+.fex-convo__field {
+  grid-column: 3;
+  position: relative;
+  margin-left: calc(var(--u) * 13);
+  margin-right: calc(var(--u) * 31);
+}
+.fex-convo__chip {
+  grid-row: 1;
+  align-self: end;
+  justify-self: end;
+  margin-bottom: calc(var(--u) * 9);
+  padding: calc(var(--u) * 4) calc(var(--u) * 10);
+  border: 1px solid var(--convo-rule-strong);
+  border-radius: 999px;
+  font-size: max(8px, calc(var(--u) * 10));
+  color: var(--convo-muted);
+  white-space: nowrap;
+}
+.fex-convo__bubble {
+  padding: calc(var(--u) * 9) calc(var(--u) * 12);
+  border-radius: calc(var(--u) * 14);
+  font-size: max(9px, calc(var(--u) * 12.5));
+  line-height: 1.4;
+}
+.fex-convo__bubble--out {
+  grid-row: 2;
+  background: var(--convo-blue);
+  color: var(--convo-paper);
+}
+.fex-convo__sent {
+  grid-row: 3;
+  justify-self: end;
+  margin-top: calc(var(--u) * 5);
+  font-size: max(8px, calc(var(--u) * 10));
+  color: var(--convo-muted);
+}
+.fex-convo__bubble--in {
+  grid-row: 4;
+  justify-self: start;
+  margin-top: calc(var(--u) * 14);
+  border: var(--stroke) solid var(--convo-rule-strong);
+  background: var(--convo-paper);
+}
+.fex-convo__field {
+  grid-row: 8;
+  align-self: end;
+  padding: calc(var(--u) * 7) calc(var(--u) * 12);
+  border: var(--stroke) solid var(--convo-rule);
+  border-radius: 999px;
+  font-size: max(8px, calc(var(--u) * 11));
+  color: var(--convo-quiet);
+}
+
+/* ── Lead card ──────────────────────────────────────────────────────── */
+.fex-convo__card {
+  grid-column: 1;
+  grid-row: 2 / 5;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  margin-top: calc(var(--u) * -10);
+  padding: calc(var(--u) * 14) calc(var(--u) * 16) calc(var(--u) * 18);
+  border: var(--stroke) solid var(--convo-rule-strong);
+  border-radius: calc(var(--u) * 10);
+  background: var(--convo-paper);
+}
+.fex-convo__card-top {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 10);
+}
+.fex-convo__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(var(--u) * 34);
+  height: calc(var(--u) * 34);
+  border: 1px solid var(--convo-rule-strong);
+  border-radius: calc(var(--u) * 7);
+}
+.fex-convo__mark img {
+  display: block;
+  width: 62%;
+  height: auto;
+}
+.fex-convo__brand {
+  font-size: max(8.5px, calc(var(--u) * 11.5));
+  line-height: 1.35;
+}
+.fex-convo__brand span {
+  display: block;
+  color: var(--convo-muted);
+}
+.fex-convo__tag {
+  align-self: flex-start;
+  margin-left: auto;
+  font-size: max(7px, calc(var(--u) * 9));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.fex-convo__name {
+  margin-top: calc(var(--u) * 16);
+  font-size: max(11px, calc(var(--u) * 17));
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.fex-convo__reason {
+  margin-top: auto;
+  padding-top: calc(var(--u) * 14);
+  font-size: max(8.5px, calc(var(--u) * 11.5));
+}
+
+/* ── Connectors: round dots, a start dot, a chevron, a numbered step ── */
+.fex-convo__dot {
+  flex: none;
+  width: max(5px, calc(var(--u) * 7));
+  height: max(5px, calc(var(--u) * 7));
+  border-radius: 50%;
+  background: var(--convo-ink);
+}
+.fex-convo__dots {
+  background-image: radial-gradient(
+    circle,
+    var(--convo-ink) 0 1px,
+    transparent 1.5px
+  );
+  background-position: center;
+}
+.fex-convo__dots--x {
+  flex: 1;
+  height: 4px;
+  background-size: 5px 4px;
+  background-repeat: repeat-x;
+}
+.fex-convo__dots--y {
+  flex: 1;
+  width: 4px;
+  background-size: 4px 5px;
+  background-repeat: repeat-y;
+}
+.fex-convo__chevron {
+  flex: none;
+  width: max(7px, calc(var(--u) * 9));
+  height: max(7px, calc(var(--u) * 9));
+  stroke: var(--convo-ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.fex-convo__chevron--right {
+  margin-left: -3px;
+}
+.fex-convo__chevron--down {
+  margin-top: -3px;
+  transform: rotate(90deg);
+}
+.fex-convo__step {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: max(15px, calc(var(--u) * 20));
+  height: max(15px, calc(var(--u) * 20));
+  border-radius: 50%;
+  background: var(--convo-ink);
+  color: var(--convo-paper);
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: max(8px, calc(var(--u) * 10));
+  font-weight: 700;
+  line-height: 1;
+}
+.fex-convo__link {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+}
+.fex-convo__link--one {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+  /* Starts inside the card's padding, ends at the bubble's edge. */
+  margin-left: calc(var(--u) * -12);
+  margin-right: calc(var(--u) * -12);
+}
+.fex-convo__link--one .fex-convo__step {
+  left: 50%;
+  bottom: calc(100% + var(--u) * 6);
+  transform: translateX(-50%);
+}
+.fex-convo__link--two {
+  grid-column: 1;
+  grid-row: 5 / 7;
+  justify-self: end;
+  flex-direction: column;
+  margin-top: calc(var(--u) * -14);
+  margin-right: calc(var(--u) * 34);
+}
+.fex-convo__link--two .fex-convo__dots--y {
+  min-height: calc(var(--u) * 30);
+}
+.fex-convo__link--two .fex-convo__step {
+  top: 50%;
+  left: calc(100% + var(--u) * 10);
+  transform: translateY(-50%);
+}
+
+/* Reply to booked call: down from the reply, then right to the pill. */
+.fex-convo__booking {
+  grid-column: 3;
+  grid-row: 5;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  margin-top: calc(var(--u) * 6);
+  margin-left: calc(var(--u) * 30);
+}
+.fex-convo__elbow {
+  --pill-mid: calc(var(--u) * 15);
+  position: relative;
+  flex: 1;
+  min-width: calc(var(--u) * 24);
+  height: calc(var(--u) * 44);
+}
+.fex-convo__elbow .fex-convo__dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.fex-convo__elbow .fex-convo__dots--y {
+  position: absolute;
+  top: calc(var(--u) * 6);
+  bottom: calc(var(--pill-mid) - 2px);
+  left: calc(max(5px, var(--u) * 7) / 2 - 2px);
+}
+.fex-convo__elbow-run {
+  position: absolute;
+  left: calc(max(5px, var(--u) * 7) / 2 - 2px);
+  right: calc(var(--u) * 4);
+  bottom: calc(var(--pill-mid) - 2px);
+  display: flex;
+  align-items: center;
+  height: 4px;
+}
+.fex-convo__pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 6);
+  height: calc(var(--u) * 30);
+  min-height: 20px;
+  padding: 0 calc(var(--u) * 12);
+  border: var(--stroke) solid var(--convo-ink);
+  border-radius: 999px;
+  background: var(--convo-paper);
+  font-size: max(9px, calc(var(--u) * 12));
+  font-weight: 500;
+  white-space: nowrap;
+}
+.fex-convo__cal-icon {
+  width: max(10px, calc(var(--u) * 15));
+  height: max(10px, calc(var(--u) * 15));
+  stroke: var(--convo-ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+/* ── CRM window (muted: it's where the lead is filed, not the story) ── */
+.fex-convo__crm {
+  grid-column: 1;
+  grid-row: 7 / 9;
+  align-self: end;
+  display: grid;
+  grid-template-columns: calc(var(--u) * 36) 1fr;
+  margin-left: calc(var(--u) * 22);
+  border: var(--stroke) solid var(--convo-rule-strong);
+  border-radius: calc(var(--u) * 8);
+  background: var(--convo-paper);
+  color: var(--convo-muted);
+}
+.fex-convo__crm-rail {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 4);
+  padding: calc(var(--u) * 13) calc(var(--u) * 8);
+  border-right: 1px solid var(--convo-rule);
+}
+.fex-convo__crm-rail span {
+  height: calc(var(--u) * 5);
+  border-radius: 3px;
+  background: var(--convo-rule-strong);
+}
+.fex-convo__crm-head {
+  padding: calc(var(--u) * 9) calc(var(--u) * 12);
+  border-bottom: 1px solid var(--convo-rule);
+  font-size: max(9px, calc(var(--u) * 12.5));
+  font-weight: 700;
+  color: var(--convo-ink);
+}
+.fex-convo__crm-row {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 10);
+  min-height: calc(var(--u) * 32);
+  padding: calc(var(--u) * 6) calc(var(--u) * 12);
+  font-size: max(9px, calc(var(--u) * 12));
+}
+.fex-convo__crm-row + .fex-convo__crm-row {
+  border-top: 1px solid var(--convo-rule);
+}
+.fex-convo__crm-dot {
+  flex: none;
+  width: calc(var(--u) * 8);
+  height: calc(var(--u) * 8);
+  border-radius: 50%;
+  background: var(--convo-rule-strong);
+}
+.fex-convo__crm-bar {
+  width: 62%;
+  height: calc(var(--u) * 5);
+  border-radius: 3px;
+  background: var(--convo-neutral);
+}
+
+.fex-convo__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
