@@ -10,8 +10,11 @@
 export const costPerSale = (price, closeRate) =>
   Math.round(price / (closeRate / 100));
 
-// 11.2% -> "1 in 9": how many leads it takes, on average, to make one sale.
-export const oneIn = (closeRate) => `1 in ${Math.round(100 / closeRate)}`;
+// 11.2% -> 9: how many leads it takes, on average, to make one sale.
+export const leadsPerSale = (closeRate) => Math.round(100 / closeRate);
+
+// 11.2% -> "1 in 9".
+export const oneIn = (closeRate) => `1 in ${leadsPerSale(closeRate)}`;
 
 export const LIVE_TRANSFER = {
   key: 'live-transfer',

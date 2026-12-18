@@ -12,7 +12,12 @@ import AccessRequestDialog from './landing/AccessRequestDialog';
 import LeadRules from './landing/LeadRules';
 import HeroConversation from './landing/HeroConversation';
 import ResultsSection from './landing/ResultsSection';
-import { WEBSITE_LEAD, formatUsd, oneIn } from './landing/results';
+import {
+  WEBSITE_LEAD,
+  formatUsd,
+  leadsPerSale,
+  oneIn,
+} from './landing/results';
 // Every colour comes from the app theme, by way of landing/tokens.js.
 import {
   ACCENT,
@@ -342,9 +347,11 @@ function HeroMetric() {
           '& strong': { fontFamily: MONO, fontWeight: 600, color: SLATE_BODY },
         }}
       >
-        <strong>{formatUsd(WEBSITE_LEAD.costPerSale)}</strong> in lead cost per
-        sale · <strong>{formatUsd(WEBSITE_LEAD.avgPremium)}</strong> average
-        annual premium{' '}
+        {/* The agent's own math: price, leads per sale, what a sale pays. */}
+        <strong>{formatUsd(WEBSITE_LEAD.price)}</strong> a lead · about{' '}
+        <strong>{leadsPerSale(WEBSITE_LEAD.closeRate)}</strong> leads per sale ·
+        each sale averages <strong>{formatUsd(WEBSITE_LEAD.avgPremium)}</strong>{' '}
+        a year{' '}
         <Box
           component='a'
           href='#results'

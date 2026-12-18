@@ -23,7 +23,7 @@
   display: grid;
   grid-template-columns: 248fr 46fr 226fr;
   grid-template-rows:
-    calc(var(--u) * 58) auto auto auto auto calc(var(--u) * 22)
+    minmax(calc(var(--u) * 58), auto) auto auto auto auto calc(var(--u) * 22)
     auto auto calc(var(--u) * 16);
   line-height: 1.35;
 }
@@ -69,13 +69,49 @@
   grid-row: 1;
   align-self: end;
   justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: max(4px, calc(var(--u) * 5));
   margin-bottom: calc(var(--u) * 9);
-  padding: calc(var(--u) * 4) calc(var(--u) * 10);
+  /* Wider than the text column: the chip spans the phone's inner width. */
+  margin-left: calc(var(--u) * 10);
+  margin-right: calc(var(--u) * 26);
+  padding: calc(var(--u) * 4) calc(var(--u) * 10) calc(var(--u) * 4)
+    calc(var(--u) * 7);
   border: 1px solid var(--convo-rule-strong);
   border-radius: 999px;
   font-size: max(8px, calc(var(--u) * 10));
+  line-height: 1.25;
   color: var(--convo-muted);
   white-space: nowrap;
+}
+/* The asset is the full Sendblue wordmark; show only its square mark. */
+.fex-convo__chip-mark {
+  --mark: max(9px, calc(var(--u) * 11));
+  flex: none;
+  width: var(--mark);
+  height: var(--mark);
+  overflow: hidden;
+}
+.fex-convo__chip-mark img {
+  display: block;
+  height: 100%;
+  width: auto;
+  max-width: none;
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+/* Narrow columns: the label wraps to two short lines instead of
+   spilling past the phone. */
+@container (max-width: 440px) {
+  .fex-convo__chip {
+    white-space: normal;
+    border-radius: calc(var(--u) * 12);
+    text-wrap: balance;
+    /* Two lines: clear the notch, and let the top row grow to fit. */
+    margin-top: calc(var(--u) * 24);
+    margin-bottom: calc(var(--u) * 7);
+  }
 }
 .fex-convo__bubble {
   padding: calc(var(--u) * 9) calc(var(--u) * 12);
@@ -168,10 +204,33 @@
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
-.fex-convo__reason {
-  margin-top: auto;
-  padding-top: calc(var(--u) * 14);
-  font-size: max(8.5px, calc(var(--u) * 11.5));
+/* Label/value pairs in the results table's voice: small uppercase mono
+   labels over plain values, under one hairline. */
+.fex-convo__meta {
+  display: flex;
+  gap: calc(var(--u) * 18);
+  margin: auto 0 0;
+  padding-top: calc(var(--u) * 10);
+  border-top: 1px solid var(--convo-rule);
+}
+.fex-convo__name + .fex-convo__meta {
+  margin-top: calc(var(--u) * 10);
+}
+.fex-convo__meta div {
+  min-width: 0;
+}
+.fex-convo__meta dt {
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: max(7px, calc(var(--u) * 8.5));
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--convo-muted);
+}
+.fex-convo__meta dd {
+  margin: calc(var(--u) * 3) 0 0;
+  font-size: max(9px, calc(var(--u) * 12));
+  white-space: nowrap;
 }
 
 /* ── Connectors: round dots, a start dot, a chevron, a numbered step ── */

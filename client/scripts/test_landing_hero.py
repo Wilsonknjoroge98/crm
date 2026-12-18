@@ -25,6 +25,7 @@ from playwright.sync_api import expect, sync_playwright
 WIDTHS = (320, 360, 390, 430, 450, 599, 600, 768, 899, 900, 1024, 1200, 1280, 1440)
 CRITICAL = (
     ".fex-convo__name",
+    ".fex-convo__meta",
     ".fex-convo__bubble--out",
     ".fex-convo__bubble--in",
     ".fex-convo__pill",
@@ -73,8 +74,11 @@ def check_viewport(browser, origin, width, reduced, screenshots):
     # Hero metric: one producer-sized number, linking to the results.
     main = page.locator("main")
     expect(main).to_contain_text("1 in 9 Website leads becomes a sale.")
-    expect(main).to_contain_text("$349 in lead cost per sale")
-    expect(main).to_contain_text("$2,023 average annual premium")
+    # The sub-line is the agent's own math, not seller metrics.
+    expect(main).to_contain_text(
+        "$39 a lead · about 9 leads per sale · each sale averages $2,023 a year"
+    )
+    expect(main).not_to_contain_text("lead cost per sale")
     expect(main.get_by_role("link", name="See results →")).to_have_attribute("href", "#results")
     # The all-time total moved out of the hero, into the results footnote.
     expect(main).not_to_contain_text("$7.0M")
@@ -91,6 +95,17 @@ def check_viewport(browser, origin, width, reduced, screenshots):
     figure = page.locator("figure.fex-convo")
     expect(figure).to_be_visible()
     expect(figure.locator("figcaption")).to_contain_text("Illustrative Website lead.")
+    # Lead card: name alone, then label/value pairs (no "· Ohio" divider).
+    expect(figure.locator(".fex-convo__name")).to_have_text("Margaret H.")
+    expect(figure.locator(".fex-convo__meta dt")).to_have_text(["State", "Age", "Plan"])
+    expect(figure.locator(".fex-convo__meta dd")).to_have_text(["OH", "67", "Picked"])
+    # Chip: the muted Sendblue mark from the integrations row.
+    chip = figure.locator(".fex-convo__chip")
+    expect(chip).to_have_text("Texts from your Sendblue line")
+    mark = chip.locator("img")
+    assert mark.get_attribute("src") == "/integrations/sendblue.svg"
+    assert mark.evaluate("el => el.complete && el.naturalWidth > 0"), "Sendblue mark failed to load"
+    assert "grayscale(1)" in mark.evaluate("el => getComputedStyle(el).filter")
     assert figure.get_attribute("aria-labelledby"), "Figure needs a text alternative"
     assert figure.locator("button, a, input, [tabindex]").count() == 0
     assert page.locator("body").evaluate("el => el.scrollWidth") <= width + 1
@@ -112,7 +127,12 @@ def check_viewport(browser, origin, width, reduced, screenshots):
         expect(page.locator(selector)).to_be_visible()
         assert_unobscured(page, selector)
         size = page.locator(selector).evaluate("el => parseFloat(getComputedStyle(el).fontSize)")
-        floor = 8 if selector == ".fex-convo__chip" else 9  # the chip is a label
+        # The chip is a label; the meta row's floor is its values (dd).
+        if selector == ".fex-convo__meta":
+            size = page.locator(".fex-convo__meta dd").first.evaluate(
+                "el => parseFloat(getComputedStyle(el).fontSize)"
+            )
+        floor = 8 if selector == ".fex-convo__chip" else 9
         assert size >= floor, f"{selector} text too small: {size}px"
 
     # One blue accent: the outgoing bubble uses the logo blue from the theme.

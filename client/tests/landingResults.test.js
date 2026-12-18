@@ -6,6 +6,7 @@ import {
   WEBSITE_LEAD,
   costPerSale,
   formatTotal,
+  leadsPerSale,
   oneIn,
   FRESH_METHODOLOGY,
   AGED_METHODOLOGY,
@@ -15,6 +16,9 @@ const rows = RESULT_GROUPS.flatMap((g) => g.rows);
 
 test('hero metric reads from the published Website lead row', () => {
   assert.equal(oneIn(WEBSITE_LEAD.closeRate), '1 in 9');
+  // "about 9 leads per sale" in the sub-line is derived, not typed in.
+  assert.equal(leadsPerSale(WEBSITE_LEAD.closeRate), 9);
+  assert.equal(WEBSITE_LEAD.price, 39);
   assert.equal(WEBSITE_LEAD.costPerSale, 349);
   assert.equal(WEBSITE_LEAD.avgPremium, 2023);
   assert.ok(rows.includes(WEBSITE_LEAD), 'hero figure must be a table row');

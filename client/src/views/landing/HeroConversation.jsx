@@ -1,6 +1,6 @@
 // HeroConversation.jsx
 // The hero art: a native rebuild of Gloria's Instagram cover (Dec 2026).
-// A delivered lead (1) gets an automatic text from the agent's auto-texter
+// A delivered lead (1) gets an automatic text from the agent's Sendblue line
 // and books a call, and (2) lands in the agent's CRM. Flat hairlines, one
 // blue accent (the logo's), no motion. Every colour comes from the app
 // theme by way of tokens.js, passed in as CSS variables.
@@ -63,7 +63,14 @@ export default function HeroConversation() {
           <span className='fex-convo__notch' />
         </div>
 
-        <span className='fex-convo__chip'>Auto-texter and scheduler</span>
+        <span className='fex-convo__chip'>
+          {/* The Sendblue mark from the integrations row, cropped to the
+              mark and muted to grey: a label, not a logo placement. */}
+          <span className='fex-convo__chip-mark'>
+            <img src='/integrations/sendblue.svg' alt='' />
+          </span>
+          Texts from your Sendblue line
+        </span>
 
         <div className='fex-convo__card'>
           <div className='fex-convo__card-top'>
@@ -76,10 +83,21 @@ export default function HeroConversation() {
             </span>
             <span className='fex-convo__tag'>Exclusive</span>
           </div>
-          <div className='fex-convo__name'>Margaret H. · Ohio</div>
-          <div className='fex-convo__reason'>
-            The plan. The premium. The reason.
-          </div>
+          <div className='fex-convo__name'>Margaret H.</div>
+          <dl className='fex-convo__meta'>
+            <div>
+              <dt>State</dt>
+              <dd>OH</dd>
+            </div>
+            <div>
+              <dt>Age</dt>
+              <dd>67</dd>
+            </div>
+            <div>
+              <dt>Plan</dt>
+              <dd>Picked</dd>
+            </div>
+          </dl>
         </div>
 
         {/* (1) Lead card to the first text. */}
@@ -148,12 +166,11 @@ export default function HeroConversation() {
         <span className='fex-convo__field'>Text message</span>
       </div>
       <figcaption className='fex-convo__sr-only' id={captionId}>
-        Illustrative Website lead. A lead card for Margaret H. from Ohio,
-        delivered by FEX Digital with the plan, the premium and the reason.
-        First, the auto-texter and scheduler texts her automatically, asking to
-        go over the plan she picked; she replies that Thursday at 4 works, and
-        the call is booked for Thursday at 4:00 PM. Second, the lead lands in
-        your CRM.
+        Illustrative Website lead. A lead card for Margaret H., state Ohio, age
+        67, plan picked, delivered by FEX Digital. First, your Sendblue line
+        texts her automatically, asking to go over the plan she picked; she
+        replies that Thursday at 4 works, and the call is booked for Thursday at
+        4:00 PM. Second, the lead lands in your CRM.
       </figcaption>
     </figure>
   );
