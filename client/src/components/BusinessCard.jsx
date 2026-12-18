@@ -186,25 +186,34 @@ const SourceHeading = ({ person, isInstantForm }) => {
 // from clients' Google reviews instead of paid for. Written as an editorial
 // aside under the name, in the theme's heading serif set italic, so it reads
 // as provenance and leaves the source heading's sale type chip (Banked, Aged)
-// the only badge in the card.
+// the only badge in the card. Always one line: a narrow column truncates it
+// with an ellipsis, and the tooltip carries the whole meaning.
 const ReviewLeadNote = () => (
-  <Tooltip title="Free lead from the agent's review leads, not their paid balance">
+  <Tooltip title="Review lead: free, earned from a client's Google review, not the agent's paid balance">
     <Stack
       direction='row'
       spacing={0.5}
       alignItems='center'
-      sx={{ alignSelf: 'flex-start', pl: 0.25, color: 'text.secondary' }}
+      sx={{
+        alignSelf: 'flex-start',
+        maxWidth: '100%',
+        minWidth: 0,
+        pl: 0.25,
+        color: 'text.secondary',
+      }}
     >
-      <Star size={12} weight='fill' aria-hidden />
+      <Star size={12} weight='fill' aria-hidden style={{ flexShrink: 0 }} />
       <Typography
         variant='caption'
+        noWrap
         sx={{
           fontFamily: '"Libre Baskerville", serif',
           fontStyle: 'italic',
           lineHeight: 1.4,
+          minWidth: 0,
         }}
       >
-        Review lead, earned from a Google review
+        Earned from a Google review
       </Typography>
     </Stack>
   </Tooltip>
