@@ -258,6 +258,38 @@ describe('inboundGSQ premium payload', () => {
   );
 
   test.each([
+    ['omitted', undefined, false],
+    ['true', true, true],
+    ['false', false, false],
+    ['a string', 'true', false],
+  ])('stores review_lead when reviewLead is %s', async (_label, reviewLead, expected) => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    mockSupabaseFrom.mockImplementation((table) => {
+      if (table === 'lead_vendors') {
+        return makeLookupQuery({ data: { id: 'vendor-id' }, error: null });
+      }
+      if (table === 'agents') {
+        return makeLookupQuery({ data: { id: 'agent-id' }, error: null });
+      }
+      if (table === 'leads') {
+        return makeLeadsTable(insert);
+      }
+      throw new Error(`Unexpected table: ${table}`);
+    });
+
+    const request = makeRequest('67.35');
+    if (reviewLead !== undefined) {
+      request.body.reviewLead = reviewLead;
+    }
+
+    await inboundGSQ(request, makeResponse());
+
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ review_lead: expected }),
+    );
+  });
+
+  test.each([
     ['omitted', undefined, null],
     ['blank', '', null],
     ['provided', 'Female', 'Female'],

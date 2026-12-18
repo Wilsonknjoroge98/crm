@@ -26,6 +26,7 @@ import {
   FilePlus,
   Article,
   CaretRight,
+  Star,
 } from '@phosphor-icons/react';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
@@ -180,6 +181,34 @@ const SourceHeading = ({ person, isInstantForm }) => {
     </Stack>
   );
 };
+
+// A lead gsq gave from the agent's review leads (leads.review_lead), earned
+// from clients' Google reviews instead of paid for. Written as an editorial
+// aside under the name, in the theme's heading serif set italic, so it reads
+// as provenance and leaves the source heading's sale type chip (Banked, Aged)
+// the only badge in the card.
+const ReviewLeadNote = () => (
+  <Tooltip title="Free lead from the agent's review leads, not their paid balance">
+    <Stack
+      direction='row'
+      spacing={0.5}
+      alignItems='center'
+      sx={{ alignSelf: 'flex-start', pl: 0.25, color: 'text.secondary' }}
+    >
+      <Star size={12} weight='fill' aria-hidden />
+      <Typography
+        variant='caption'
+        sx={{
+          fontFamily: '"Libre Baskerville", serif',
+          fontStyle: 'italic',
+          lineHeight: 1.4,
+        }}
+      >
+        Review lead, earned from a Google review
+      </Typography>
+    </Stack>
+  </Tooltip>
+);
 
 const formatPhone = (value) => {
   const digits = String(value || '').replace(/\D/g, '');
@@ -916,6 +945,8 @@ const BusinessCard = ({
                 }}
               />
             </Stack>
+
+            {person.review_lead === true && <ReviewLeadNote />}
 
             {/* Outside the faded block, so Refunded stays legible. */}
             {isRefundRelevant && refundStatusLabel && (

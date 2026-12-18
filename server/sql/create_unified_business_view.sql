@@ -27,6 +27,10 @@ alter table public.leads
 alter table public.leads
   add column if not exists sex text;
 
+-- A lead gsq gave from the agent's review leads (see add_lead_review_lead.sql).
+alter table public.leads
+  add column if not exists review_lead boolean not null default false;
+
 -- House brand ('gsq' / 'keyley') and Keyley's mortgage answers. The full
 -- definitions, constraints and backfill are in add_lead_brand.sql and
 -- add_lead_mortgage_columns.sql; this only makes the view's columns exist.
@@ -209,6 +213,7 @@ select
   l.gsq_live_transfer,
   l.gsq_instant_form,
   l.gsq_segment,
+  l.review_lead,
   l.lead_vendor_id,
   lv.name as lead_vendor_name,
 

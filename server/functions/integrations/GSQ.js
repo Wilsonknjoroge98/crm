@@ -261,6 +261,8 @@ const inboundGSQ = async (req, res) => {
       gsq_id: lead.gsqId || null,
       gsq_instant_form: isInstantForm,
       gsq_segment: segment,
+      // given from the agent's review leads, not a paid balance
+      review_lead: lead.reviewLead === true,
       // house leads have a brand instead of a lead vendor (leads_source_check)
       brand,
       lead_vendor_id: null,
