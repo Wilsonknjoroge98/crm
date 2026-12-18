@@ -758,14 +758,19 @@ export default function Landing() {
             sx={{
               m: 0,
               mb: 4,
-              maxWidth: 560,
+              maxWidth: 600,
               fontSize: { xs: '1rem', md: '1.125rem' },
               lineHeight: 1.6,
               color: SLATE_BODY,
             }}
           >
-            Prospects see and compare real life insurance rates, right before
-            reaching your business.
+            {/* One sentence per line on desktop: who the lead is, then what
+                we do for you. */}
+            <Box component='span' sx={{ display: { md: 'block' } }}>
+              Life insurance shoppers who&apos;ve compared live rates and picked
+              a plan.
+            </Box>{' '}
+            We alert you the moment they ask, come back or call.
           </Box>
 
           <CaptureForm id={CAPTURE_ID} />

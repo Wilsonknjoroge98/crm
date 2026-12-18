@@ -40,12 +40,7 @@ test('table is grouped Fresh then Aged with the footer anchors', () => {
   );
   assert.deepEqual(
     rows.map((r) => r.product),
-    [
-      'Live transfer',
-      'Website lead',
-      '2nd chance verified',
-      '2nd chance unverified',
-    ],
+    ['Live transfer', 'Website lead', 'Verified', 'Unverified'],
   );
   assert.equal(oneIn(rows[0].closeRate), '1 in 3');
   assert.equal(rows.filter((r) => r.highlight).length, 1);

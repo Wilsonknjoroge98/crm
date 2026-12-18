@@ -37,9 +37,9 @@ import {
 const COLUMNS = [
   { key: 'product', label: 'Product' },
   { key: 'price', label: 'Price' },
-  { key: 'closes', label: 'Closes' },
-  { key: 'cost', label: 'Lead cost per sale' },
-  { key: 'premium', label: 'Avg annual premium' },
+  { key: 'closes', label: 'Close rate' },
+  { key: 'cost', label: 'Cost per sale' },
+  { key: 'premium', label: 'Premium per sale' },
 ];
 
 // The stage colours step down from ink to hairline as a lead ages.
@@ -121,7 +121,7 @@ function ResultRow({ row }) {
           </Box>
         </Box>
       </Box>
-      <Box component='td' data-label='Closes' sx={cellSx}>
+      <Box component='td' data-label='Close rate' sx={cellSx}>
         <Box component='span'>
           <Box component='span' sx={{ fontFamily: MONO, color: SLATE_BODY }}>
             {row.closeRate}%
@@ -137,12 +137,12 @@ function ResultRow({ row }) {
                 whiteSpace: 'nowrap',
               }}
             >
-              about {oneIn(row.closeRate)}
+              {oneIn(row.closeRate)}
             </Box>
           )}
         </Box>
       </Box>
-      <Box component='td' data-label='Lead cost per sale' sx={cellSx}>
+      <Box component='td' data-label='Cost per sale' sx={cellSx}>
         <Box
           component='span'
           sx={{ fontFamily: MONO, fontWeight: 700, color: INK }}
@@ -150,7 +150,7 @@ function ResultRow({ row }) {
           {formatUsd(row.costPerSale)}
         </Box>
       </Box>
-      <Box component='td' data-label='Avg annual premium' sx={cellSx}>
+      <Box component='td' data-label='Premium per sale' sx={cellSx}>
         <Box component='span' sx={{ fontFamily: MONO, color: SLATE_BODY }}>
           {formatUsd(row.avgPremium)}
         </Box>
@@ -172,8 +172,8 @@ function ResultsTable() {
       }}
     >
       <Box component='caption' sx={srOnly}>
-        Lead price, close rate, lead cost per sale and average annual premium,
-        by product
+        Average price, close rate, cost per sale and annual premium per sale, by
+        product
       </Box>
       <Box component='thead' sx={{ '@media (max-width: 599.95px)': srOnly }}>
         <tr>
@@ -418,7 +418,7 @@ export default function ResultsSection() {
         id='results'
         eyebrow='Results · 2026'
         title='What a sale costs you'
-        intro='Lead price, close rate and the lead cost of one sale, from 2026 agent results.'
+        intro='Averages per sale from 2026 agent results. Premium is annual.'
       >
         <ResultsTable />
         <AgingStrip />

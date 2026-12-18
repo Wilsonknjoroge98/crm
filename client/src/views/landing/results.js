@@ -6,7 +6,7 @@
 // Update the matching methodology below alongside any number you change.
 // Plain data, no React or MUI, so node tests can import it directly.
 
-// Lead cost per sale = price ÷ close rate, rounded to whole dollars.
+// Cost per sale = price ÷ close rate, rounded to whole dollars.
 export const costPerSale = (price, closeRate) =>
   Math.round(price / (closeRate / 100));
 
@@ -42,7 +42,7 @@ export const WEBSITE_LEAD = {
 export const SECOND_CHANCE_VERIFIED = {
   key: 'second-chance-verified',
   group: 'aged',
-  product: '2nd chance verified',
+  product: 'Verified',
   price: 6,
   unit: 'lead',
   closeRate: 1.63,
@@ -53,7 +53,7 @@ export const SECOND_CHANCE_VERIFIED = {
 export const SECOND_CHANCE_UNVERIFIED = {
   key: 'second-chance-unverified',
   group: 'aged',
-  product: '2nd chance unverified',
+  product: 'Unverified',
   price: 4,
   unit: 'lead',
   closeRate: 1.31,
@@ -73,7 +73,7 @@ export const RESULT_GROUPS = [
     key: 'aged',
     id: 'aged-leads',
     label: 'Aged',
-    note: 'Website leads, 31 to 180 days old',
+    note: 'Second-chance Website leads',
     rows: [SECOND_CHANCE_VERIFIED, SECOND_CHANCE_UNVERIFIED],
   },
 ];
@@ -112,7 +112,7 @@ export const TOP_QUARTER_NOTE =
 export const AGED_SPEED_NOTE =
   'Aged leads: median 4 days from delivery to sale.';
 export const COST_PER_SALE_NOTE =
-  'Lead cost per sale = lead price ÷ close rate. Results depend on your states, products and follow-up speed.';
+  'Cost per sale = lead price ÷ close rate. Results depend on your states, products and follow-up speed.';
 
 // $12,224,842.80 -> "$12.2M". Rounded down, so the page never claims more
 // than the database holds.
