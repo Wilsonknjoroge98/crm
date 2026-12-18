@@ -767,8 +767,7 @@ export default function Landing() {
             {/* One sentence per line on desktop: who the lead is, then what
                 we do for you. */}
             <Box component='span' sx={{ display: { md: 'block' } }}>
-              Life insurance shoppers who&apos;ve compared live rates and picked
-              a plan.
+              Life insurance shoppers we&apos;ve already quoted.
             </Box>{' '}
             We alert you the moment they ask, come back or call.
           </Box>
