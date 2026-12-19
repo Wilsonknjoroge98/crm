@@ -62,7 +62,7 @@ test('exports all legacy lead details, preserving false, zero and a premium rang
     'Selected Plan': 'Quote Plan', Beneficiary: 'Daughter', Priority: '0',
     Availability: 'Morning', Reason: 'Family', BMI: '25.8',
     'Cholesterol Medication': 'No', 'Blood Pressure Medication': 'Yes',
-    Verified: 'No', 'Lead Source': 'GSQ', Sold: 'No',
+    Verified: 'No', 'Lead Source': 'GSQ Website', Sold: 'No',
     'Refund Status': 'requested', 'Lead Received At': '2026-12-14T16:00:00Z',
     'Policy Number': '',
   });
@@ -142,6 +142,16 @@ test('keeps sales without policies, standalone clients and incomplete form answe
   assert.equal(rows[3]['Quoted Monthly Premium'], 'Up to 60');
 });
 
+test('names house lead sources brand then channel', async () => {
+  const rows = await readCsv([
+    { lead_id: 'if', brand: 'gsq', gsq_instant_form: true },
+    { lead_id: 'web', brand: 'gsq', gsq_instant_form: false },
+    { lead_id: 'keyley', brand: 'keyley' },
+  ]);
+  assert.deepEqual(rows.map((row) => row['Lead Source']),
+    ['GSQ Instant Form', 'GSQ Website', 'Keyley Website']);
+});
+
 test('keeps Unicode, quotes and line breaks and neutralizes formula-like text', async () => {
   const [row] = await readCsv([{
     lead_id: 'lead-3',
@@ -153,8 +163,19 @@ test('keeps Unicode, quotes and line breaks and neutralizes formula-like text', 
   }]);
   assert.equal(row['First Name'], 'Anaïs');
   assert.equal(row['Last Name'], "'  =1+1");
-  assert.equal(row.Phone, "'+15550102000");
+  assert.equal(row.Phone, '+15550102000');
   assert.equal(row.Availability, "'\tweekday");
   assert.equal(row.Reason, 'Family, said "yes"\nand asked to call.');
   assert.equal(row.Priority, '');
+});
+
+test('leaves signed phone numbers alone but still guards signed formulas', async () => {
+  const rows = await readCsv([
+    { first_name: '+1 (555) 010-2000', last_name: '-5550102000' },
+    { first_name: '+1+cmd', last_name: '-2+3' },
+  ].map((person) => ({ lead_id: 'x', ...person })));
+  assert.equal(rows[0]['First Name'], '+1 (555) 010-2000');
+  assert.equal(rows[0]['Last Name'], '-5550102000');
+  assert.equal(rows[1]['First Name'], "'+1+cmd");
+  assert.equal(rows[1]['Last Name'], "'-2+3");
 });

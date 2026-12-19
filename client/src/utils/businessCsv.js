@@ -25,6 +25,14 @@ const quotedPremium = ({ premium, premium_min: min, premium_max: max }) => {
   return max != null ? `Up to ${max}` : null;
 };
 
+// House leads read brand then channel, as on the card (GSQ Website, GSQ
+// Instant Form, Keyley Website). Outside vendors show their name.
+const leadSource = (person) => {
+  const brand = brandLabel(person.brand);
+  if (!brand) return person.lead_vendor_name;
+  return `${brand} ${person.gsq_instant_form === true ? 'Instant Form' : 'Website'}`;
+};
+
 const fullName = ({ first_name: first, last_name: last }) =>
   [first, last].filter(Boolean).join(' ');
 
@@ -61,7 +69,7 @@ const LEAD_COLUMNS = [
   ['Blood Pressure Medication', (p) => p.blood_pressure_medication],
   ['Health Class', (p) => p.health_class],
   ['Verified', (p) => p.verified],
-  ['Lead Source', (p) => brandLabel(p.brand) ?? p.lead_vendor_name],
+  ['Lead Source', leadSource],
   ['Sold', (p) => Boolean(p.client_id)],
   ['Lead Received At', (p) => p.lead_created_at],
   ['Refund Status', (p) => p.refund_status],
@@ -87,10 +95,13 @@ const cell = (value) => {
   if (value == null) return '""';
   if (typeof value === 'boolean') return value ? '"Yes"' : '"No"';
   // Quotes preserve CSV structure, but don't prevent a spreadsheet from
-  // evaluating formula-like text entered by a lead or an agent.
+  // evaluating formula-like text entered by a lead or an agent. A sign
+  // followed only by digits and phone punctuation (+15550102000) can't run
+  // as a formula, so it's left alone for dialers and re-imports.
   const text = String(value);
   const prefix = typeof value === 'string' &&
-    /^[\t\r\n]|^\s*[=+@＝＋＠－-]/u.test(text) ? "'" : '';
+    /^[\t\r\n]|^\s*[=+@＝＋＠－-]/u.test(text) &&
+    !/^[+-][\d ().-]*\d[\d ().-]*$/.test(text) ? "'" : '';
   return `"${prefix}${text.replaceAll('"', '""')}"`;
 };
 
