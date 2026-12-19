@@ -52,42 +52,11 @@ import ReleaseNotificationDialog, {
 } from '../components/ReleaseNotificationDialog';
 import PageContainer from '../components/PageContainer';
 import { isHouseLead } from '../utils/brands';
+import { downloadBusinessCsv } from '../utils/businessCsv';
 
 const SANS = '"Inter", sans-serif';
 const LOCAL_TIME_TICK_MS = 30000;
 const SUPERUSER_ID = 'beeb19f7-c42e-4175-9477-0a91c393101c';
-
-// Same columns Clients.jsx exported before the business view replaced the
-// separate Clients/Policies pages — one row per person, one row per policy.
-const CLIENT_CSV_COLUMNS = [
-  ['First Name', (p) => p.first_name],
-  ['Last Name', (p) => p.last_name],
-  ['Email', (p) => p.email],
-  ['Phone', (p) => p.phone],
-  ['Date of Birth', (p) => p.date_of_birth],
-  ['Address', (p) => p.address],
-  ['City', (p) => p.city],
-  ['State', (p) => p.state],
-  ['Zip Code', (p) => p.zip],
-  ['Occupation', (p) => p.occupation],
-  ['Annual Income', (p) => p.annual_income],
-];
-
-const POLICY_CSV_COLUMNS = [
-  ['Policy Number', (row) => row.policy_number],
-  ['Client Name', (row) => row.client_name],
-  ['Carrier', (row) => row.carrier_name],
-  ['Product', (row) => row.product_name],
-  ['Created At', (row) => row.created_at],
-  ['Writing Agent', (row) => row.writing_agent_name],
-  ['Premium Amount', (row) => row.premium_amount],
-  ['Coverage Amount', (row) => row.coverage_amount],
-  ['Status', (row) => row.policy_status],
-  ['Effective Date', (row) => row.effective_date],
-  ['Sold Date', (row) => row.sold_date],
-  ['Draft Day', (row) => row.draft_day],
-  ['Premium Frequency', (row) => row.premium_frequency],
-];
 
 const formatCurrency = (value) =>
   Number(value || 0).toLocaleString('en-US', {
@@ -95,65 +64,6 @@ const formatCurrency = (value) =>
     currency: 'USD',
     maximumFractionDigits: 2,
   });
-
-const escapeCsv = (value) => {
-  const normalized =
-    value === null || value === undefined
-      ? ''
-      : typeof value === 'boolean'
-        ? value
-          ? 'Yes'
-          : 'No'
-        : String(value);
-  return `"${normalized.replaceAll('"', '""')}"`;
-};
-
-const buildCsv = (columns, rows) => {
-  const header = columns.map(([label]) => escapeCsv(label)).join(',');
-  const body = rows.map((row) =>
-    columns.map(([, getValue]) => escapeCsv(getValue(row))).join(','),
-  );
-  return [header, ...body].join('\n');
-};
-
-const downloadCsv = (filename, content) => {
-  const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
-};
-
-// Splits the selection back into a clients file and a policies file — the
-// same two downloads Clients.jsx/Policies.jsx produced before both were
-// folded into this unified Business view.
-const downloadClientsAndPolicies = (rows, agents) => {
-  const agentNameById = new Map(
-    (agents || []).map((agent) => [
-      agent.id,
-      [agent.first_name, agent.last_name].filter(Boolean).join(' ') || null,
-    ]),
-  );
-
-  const policyRows = rows.flatMap((person) => {
-    const clientName =
-      [person.first_name, person.last_name].filter(Boolean).join(' ') || null;
-    return (person.policies || []).map((policy) => ({
-      ...policy,
-      client_name: clientName,
-      writing_agent_name: agentNameById.get(policy.writing_agent_id) ?? null,
-    }));
-  });
-
-  const today = new Date().toISOString().slice(0, 10);
-  downloadCsv(`clients_${today}.csv`, buildCsv(CLIENT_CSV_COLUMNS, rows));
-  downloadCsv(
-    `policies_${today}.csv`,
-    buildCsv(POLICY_CSV_COLUMNS, policyRows),
-  );
-};
 
 const formatMultiplier = (value) =>
   value === null || value === undefined ? '—' : `${Number(value).toFixed(1)}x`;
@@ -811,9 +721,9 @@ const Business = () => {
             <Button
               color='inherit'
               startIcon={<DownloadOutlinedIcon />}
-              onClick={() => downloadClientsAndPolicies(selectedRows, agents)}
+              onClick={() => downloadBusinessCsv(selectedRows, agents)}
             >
-              Download as .csv
+              Download CSV
             </Button>
             <Button
               color='inherit'
