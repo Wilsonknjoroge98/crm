@@ -11,6 +11,7 @@ const {
   SUPER_ADMIN_EMAIL,
 } = require('../integrations/GSQ');
 const { isHouseLead } = require('../shared/brands');
+const { overflowTypeFrom } = require('../shared/overflow_leads');
 const {
   isRefundableBrand,
   REFUND_ELIGIBILITY_CUTOFF,
@@ -22,8 +23,8 @@ const {
 // Refunds only make sense for GSQ leads — crediting a refund means crediting
 // the agent's outstandingLeads/unverified counters in GSQ's own Firestore,
 // which only exists for leads that actually came from GSQ. A lead gsq gave
-// from the agent's review leads (leads/{gsq_id}.reviewLead) credits
-// outstandingReviewLeads instead. The eligibility
+// from the agent's overflow leads (leads/{gsq_id}.overflowType) credits
+// outstandingOverflowLeads.{type} instead. The eligibility
 // rules live in shared/refund_eligibility.js so the business list's
 // refund_eligible flag matches what this route accepts.
 
@@ -303,28 +304,46 @@ const createRefundsRouter = ({
       try {
         // A refunded lead is a bad number the agent got a replacement for,
         // so the gsq marketplace must stop reselling it as an aged lead.
-        // Stamped before the credit so a failure here credits nothing;
-        // it is idempotent, so a re-approval after a revert is safe.
-        let reviewLead = false;
-        if (lead.gsq_id) {
-          const gsqLeadRef = firestore.doc(`leads/${lead.gsq_id}`);
-          // gsq marks a lead it gave from the agent's review leads
-          // (findAndReserveAgent): refunding one gives back a review lead,
-          // never a paid one.
-          reviewLead = (await gsqLeadRef.get()).data()?.reviewLead === true;
-          await gsqLeadRef.update({
-            refunded: true,
-            refundedAt: FieldValue.serverTimestamp(),
-          });
-        }
-        await ref.update(
-          reviewLead
-            ? { outstandingReviewLeads: FieldValue.increment(1) }
-            : {
-                unverified: FieldValue.increment(1),
-                outstandingLeads: FieldValue.increment(1),
-              },
-        );
+        // One transaction stamps the lead and credits the agent, so a failure
+        // does neither: gsq's weekly postpaid bill takes a lead off by its
+        // refundedAt, which must never be there without the credit.
+        await firestore.runTransaction(async (tx) => {
+          let overflowType = null;
+          if (lead.gsq_id) {
+            const gsqLeadRef = firestore.doc(`leads/${lead.gsq_id}`);
+            const gsqLead = (await tx.get(gsqLeadRef)).data();
+            // Already stamped, so already credited: an earlier approval went
+            // through but its answer was lost, and the lead was put back in
+            // the queue. Approve it without crediting again.
+            if (gsqLead?.refunded === true) {
+              logger.warn('GSQ lead already refunded, not crediting again', {
+                leadId,
+                email,
+              });
+              return;
+            }
+            // gsq marks a lead it gave from the agent's overflow leads
+            // (findAndReserveAgent): refunding one gives back the same type,
+            // never a prepaid lead.
+            overflowType = overflowTypeFrom(gsqLead);
+            tx.update(gsqLeadRef, {
+              refunded: true,
+              refundedAt: FieldValue.serverTimestamp(),
+            });
+          }
+          tx.update(
+            ref,
+            overflowType
+              ? {
+                  [`outstandingOverflowLeads.${overflowType}`]:
+                    FieldValue.increment(1),
+                }
+              : {
+                  unverified: FieldValue.increment(1),
+                  outstandingLeads: FieldValue.increment(1),
+                },
+          );
+        });
       } catch (firestoreError) {
         // Back in the queue, so it needs review again.
         const { error: revertError } = await supabase

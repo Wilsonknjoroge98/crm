@@ -488,31 +488,45 @@ const AgentLedger = ({
       adminPaused,
     });
 
-  // Leads earned from clients' positive Google reviews
-  // (agents/{email}.outstandingReviewLeads): one
-  // balance across both brands, so its own card rather than a row under
+  // Overflow leads (agents/{email}.outstandingOverflowLeads): review leads,
+  // free from clients' positive Google reviews, and postpaid leads, billed
+  // weekly. One balance across both brands, so its own card, not a row under
   // either. gsq gives one only when a GSQ or Keyley lead has no paying agent,
   // whether or not Website is paused, so it delivers once either brand can
   // reach the agent. Shown once an agent has been given any; they can't be
   // bought, so an empty row offers no Purchase.
-  const reviewLeads = Number(data?.outstandingReviewLeads) || 0;
-  const reviewLeadsSource = () => {
+  const overflowLeads = data?.outstandingOverflowLeads;
+  const reviewLeads = Number(overflowLeads?.review) || 0;
+  const postpaidLeads = Number(overflowLeads?.postpaid) || 0;
+  const overflowBalance = reviewLeads + postpaidLeads;
+  const overflowDetail =
+    overflowLeads?.postpaid == null ? (
+      "Earned from your clients' Google reviews. Delivered automatically."
+    ) : (
+      <>
+        <Num>{reviewLeads}</Num> {reviewLeads === 1 ? 'review' : 'reviews'} ·{' '}
+        <Num>{postpaidLeads}</Num> postpaid
+      </>
+    );
+  const overflowLeadsSource = () => {
     const needsSetup = !readiness.website.ready && !readiness.keyley.ready;
     let action = <ActionNote>Automatic</ActionNote>;
     if (needsSetup) action = deliverySetup;
-    else if (reviewLeads === 0) action = <ActionNote>All delivered</ActionNote>;
+    else if (overflowBalance === 0) action = <ActionNote>All delivered</ActionNote>;
     return {
-      title: 'Review Leads',
+      title: 'Overflow Leads',
       rows: [
         {
           name: 'GSQ or Keyley',
-          detail: needsSetup
-            ? crmSetupDetail('website')
-            : "Earned from your clients' Google reviews. Delivered automatically.",
-          balance: reviewLeads,
-          lastSeconds: data?.reviewLeadsLastIssuedDate?._seconds,
+          detail: needsSetup ? crmSetupDetail('website') : overflowDetail,
+          balance: overflowBalance,
+          lastSeconds: data?.overflowLeadsLastIssuedDate?._seconds,
           action,
-          status: statusOf({ needsSetup, paused: false, balance: reviewLeads }),
+          status: statusOf({
+            needsSetup,
+            paused: false,
+            balance: overflowBalance,
+          }),
         },
       ],
     };
@@ -583,7 +597,7 @@ const AgentLedger = ({
         }),
       ],
     },
-    ...(data?.outstandingReviewLeads != null ? [reviewLeadsSource()] : []),
+    ...(overflowLeads != null ? [overflowLeadsSource()] : []),
   ];
 
   const totalBalance = sources
@@ -787,13 +801,19 @@ const AdminLedger = ({ data }) => {
       ],
     },
     {
-      title: 'Review Leads',
+      title: 'Overflow Leads',
       rows: [
         {
-          name: 'GSQ or Keyley',
-          detail: 'Given only from leads no paying agent can take',
-          total: data?.outstandingReviewLeads ?? 0,
-          agents: counts.review ?? 0,
+          name: 'Review',
+          detail: 'Free. Given only from leads no paying agent can take',
+          total: data?.outstandingOverflowLeads?.review ?? 0,
+          agents: counts.overflow_review ?? 0,
+        },
+        {
+          name: 'Postpaid',
+          detail: 'Billed weekly. Given after every review lead',
+          total: data?.outstandingOverflowLeads?.postpaid ?? 0,
+          agents: counts.overflow_postpaid ?? 0,
         },
       ],
     },

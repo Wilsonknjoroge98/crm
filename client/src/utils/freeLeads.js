@@ -12,7 +12,7 @@ export const REASONS = {
   other: 'Other',
 };
 export const OTHER = 'other';
-// Reviews give review leads (agents/{email}.outstandingReviewLeads), whatever
+// Reviews give review leads (agents/{email}.outstandingOverflowLeads.review), whatever
 // the lead type: gsq sends them only from leads no paying agent can take
 // (server/functions/endpoints/free_leads.js).
 export const REVIEWS = 'reviews';

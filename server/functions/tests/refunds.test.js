@@ -6,6 +6,7 @@ const request = require('supertest');
 jest.mock('firebase-functions/logger', () => ({
   log: jest.fn(),
   error: jest.fn(),
+  warn: jest.fn(),
 }));
 
 const { createRefundsRouter } = require('../endpoints/refunds');
@@ -55,19 +56,22 @@ const makeSupabase = (calls) => {
 
 // Fake Firestore: doc('leads/<id>') and doc('agents/<email>') resolve from
 // the maps passed in; agentUpdate lets a test force the credit write to fail,
-// leadUpdate the refunded stamp on the gsq lead doc.
+// leadUpdate the refunded stamp on the gsq lead doc, commitError the whole
+// transaction. Writes only exist inside runTransaction, and are applied when it
+// commits, so a write made outside one throws.
 const makeFirestore = ({
   leadsDocs = {},
   agentsDocs = {},
   agentUpdate,
   leadUpdate,
+  commitError,
 } = {}) => {
   const doc = jest.fn((path) => {
     if (path.startsWith('leads/')) {
       const id = path.slice('leads/'.length);
       return {
         get: jest.fn().mockResolvedValue({ data: () => leadsDocs[id] }),
-        update: leadUpdate || jest.fn().mockResolvedValue(undefined),
+        write: leadUpdate || jest.fn().mockResolvedValue(undefined),
       };
     }
     if (path.startsWith('agents/')) {
@@ -76,14 +80,23 @@ const makeFirestore = ({
         get: jest.fn().mockResolvedValue({
           exists: Object.prototype.hasOwnProperty.call(agentsDocs, email),
         }),
-        update:
+        write:
           agentUpdate ||
           jest.fn().mockResolvedValue(undefined),
       };
     }
     throw new Error(`Unexpected doc path: ${path}`);
   });
-  return jest.fn(() => ({ doc }));
+  const runTransaction = async (fn) => {
+    const pending = [];
+    await fn({
+      get: (ref) => ref.get(),
+      update: (ref, data) => pending.push([ref, data]),
+    });
+    if (commitError) throw commitError;
+    for (const [ref, data] of pending) await ref.write(data);
+  };
+  return jest.fn(() => ({ doc, runTransaction }));
 };
 
 const makeApp = ({
@@ -991,8 +1004,18 @@ describe('POST /refunds/:leadId/approve', () => {
     ],
     [
       'a review lead credits a review lead back',
+      { overflowType: 'review' },
+      { 'outstandingOverflowLeads.review': 1 },
+    ],
+    [
+      'a postpaid lead credits a postpaid lead back',
+      { overflowType: 'postpaid' },
+      { 'outstandingOverflowLeads.postpaid': 1 },
+    ],
+    [
+      'a review lead from before the rename credits a review lead back',
       { reviewLead: true },
-      { outstandingReviewLeads: 1 },
+      { 'outstandingOverflowLeads.review': 1 },
     ],
   ])('%s', async (_, gsqLead, credited) => {
     const supabase = makeSupabase([
@@ -1065,6 +1088,68 @@ describe('POST /refunds/:leadId/approve', () => {
     expect(agentUpdate).not.toHaveBeenCalled();
     const revertUpdate = supabase.from.mock.results[2].value.update.mock.calls[0][0];
     expect(revertUpdate.refund_status).toBe('requested');
+  });
+
+  const pendingRefund = () => [
+    {
+      table: 'leads',
+      result: {
+        data: {
+          refund_status: 'requested',
+          gsq_id: 'gsq-1',
+          requested_by: { email: 'agent-1@example.com' },
+        },
+        error: null,
+      },
+    },
+    { table: 'leads', result: { data: { id: 'lead-1' }, error: null } },
+  ];
+
+  test('a failed transaction neither stamps the lead nor credits the agent', async () => {
+    const supabase = makeSupabase([
+      ...pendingRefund(),
+      { table: 'leads', result: { data: { id: 'lead-1' }, error: null } },
+    ]);
+    const agentUpdate = jest.fn();
+    const leadUpdate = jest.fn();
+    const createFirestore = makeFirestore({
+      leadsDocs: { 'gsq-1': { overflowType: 'postpaid' } },
+      agentsDocs: { 'agent-1@example.com': {} },
+      agentUpdate,
+      leadUpdate,
+      commitError: new Error('firestore down'),
+    });
+    const app = makeApp({ supabase, createFirestore, role: 'admin' });
+
+    const res = await request(app).post('/refunds/lead-1/approve');
+
+    expect(res.status).toBe(500);
+    expect(leadUpdate).not.toHaveBeenCalled();
+    expect(agentUpdate).not.toHaveBeenCalled();
+    const revertUpdate = supabase.from.mock.results[2].value.update.mock.calls[0][0];
+    expect(revertUpdate.refund_status).toBe('requested');
+  });
+
+  test('approving a lead gsq already has as refunded does not credit it twice', async () => {
+    const agentUpdate = jest.fn();
+    const leadUpdate = jest.fn();
+    const createFirestore = makeFirestore({
+      leadsDocs: { 'gsq-1': { overflowType: 'postpaid', refunded: true } },
+      agentsDocs: { 'agent-1@example.com': {} },
+      agentUpdate,
+      leadUpdate,
+    });
+    const app = makeApp({
+      supabase: makeSupabase(pendingRefund()),
+      createFirestore,
+      role: 'admin',
+    });
+
+    const res = await request(app).post('/refunds/lead-1/approve');
+
+    expect(res.status).toBe(200);
+    expect(leadUpdate).not.toHaveBeenCalled();
+    expect(agentUpdate).not.toHaveBeenCalled();
   });
 
   test('rejects a lead that is not pending', async () => {

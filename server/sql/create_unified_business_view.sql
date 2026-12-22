@@ -27,8 +27,12 @@ alter table public.leads
 alter table public.leads
   add column if not exists sex text;
 
--- A lead gsq gave from the agent's review leads (see add_lead_review_lead.sql).
+-- How gsq gave a lead no paying agent could take; null for any other lead (see
+-- add_lead_overflow_type.sql, which has the check and the backfill).
+-- review_lead is the old spelling, kept here only until
+-- drop_lead_review_lead.sql.
 alter table public.leads
+  add column if not exists overflow_type text,
   add column if not exists review_lead boolean not null default false;
 
 -- House brand ('gsq' / 'keyley') and Keyley's mortgage answers. The full
@@ -213,6 +217,7 @@ select
   l.gsq_live_transfer,
   l.gsq_instant_form,
   l.gsq_segment,
+  l.overflow_type,
   l.review_lead,
   l.lead_vendor_id,
   lv.name as lead_vendor_name,
