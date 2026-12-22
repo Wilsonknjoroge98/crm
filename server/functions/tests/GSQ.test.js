@@ -258,11 +258,14 @@ describe('inboundGSQ premium payload', () => {
   );
 
   test.each([
-    ['omitted', undefined, false],
-    ['true', true, true],
-    ['false', false, false],
-    ['a string', 'true', false],
-  ])('stores review_lead when reviewLead is %s', async (_label, reviewLead, expected) => {
+    ['omitted', {}, null],
+    ['null', { overflowType: null }, null],
+    ['review', { overflowType: 'review' }, 'review'],
+    ['postpaid', { overflowType: 'postpaid' }, 'postpaid'],
+    ['unknown', { overflowType: 'other' }, null],
+    ['the old reviewLead: true', { reviewLead: true }, 'review'],
+    ['the old reviewLead: false', { reviewLead: false }, null],
+  ])('stores overflow_type when it is %s', async (_label, sent, expected) => {
     const insert = jest.fn().mockResolvedValue({ error: null });
     mockSupabaseFrom.mockImplementation((table) => {
       if (table === 'lead_vendors') {
@@ -278,14 +281,12 @@ describe('inboundGSQ premium payload', () => {
     });
 
     const request = makeRequest('67.35');
-    if (reviewLead !== undefined) {
-      request.body.reviewLead = reviewLead;
-    }
+    Object.assign(request.body, sent);
 
     await inboundGSQ(request, makeResponse());
 
     expect(insert).toHaveBeenCalledWith(
-      expect.objectContaining({ review_lead: expected }),
+      expect.objectContaining({ overflow_type: expected }),
     );
   });
 

@@ -4,6 +4,7 @@ const { supabaseService } = require('../services/supabase');
 const logger = require('firebase-functions/logger');
 const { parsePremium } = require('./premium');
 const { BRANDS, ALL_LEAD_COLLECTIONS } = require('../shared/brands');
+const { overflowTypeFrom } = require('../shared/overflow_leads');
 
 // GSQ sends this literal email for leads issued to the platform itself
 // rather than a specific agent; ingestion and refunds both need to treat it
@@ -261,8 +262,8 @@ const inboundGSQ = async (req, res) => {
       gsq_id: lead.gsqId || null,
       gsq_instant_form: isInstantForm,
       gsq_segment: segment,
-      // given from the agent's review leads, not a paid balance
-      review_lead: lead.reviewLead === true,
+      // given from the agent's overflow leads, not a prepaid balance
+      overflow_type: overflowTypeFrom(lead),
       // house leads have a brand instead of a lead vendor (leads_source_check)
       brand,
       lead_vendor_id: null,

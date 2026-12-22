@@ -283,14 +283,14 @@ describe('POST /free-leads', () => {
     'keyley_verified',
     'gsq_instant_form',
     'gsq_live_transfer',
-  ])('reviews on %s credits only outstandingReviewLeads', async (leadType) => {
+  ])('reviews on %s credits only outstandingOverflowLeads.review', async (leadType) => {
     const res = await post(
       body({ leadType, reason: 'reviews', reasonNote: undefined }),
     );
     expect(res.status).toBe(201);
     expect(createFirestore.updates).toEqual({
       [`agents/${EMAIL}`]: [
-        { outstandingReviewLeads: FieldValue.increment(2) },
+        { 'outstandingOverflowLeads.review': FieldValue.increment(2) },
       ],
     });
   });
@@ -311,7 +311,7 @@ describe('POST /free-leads', () => {
     const res = await post(body({ reason: 'reviews', reasonNote: undefined }));
     expect(res.status).toBe(201);
     expect(createFirestore.updates[`agents/${EMAIL}`]).toEqual([
-      { outstandingReviewLeads: FieldValue.increment(2) },
+      { 'outstandingOverflowLeads.review': FieldValue.increment(2) },
     ]);
   });
 

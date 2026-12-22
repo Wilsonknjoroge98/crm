@@ -27,6 +27,7 @@ import {
   Article,
   CaretRight,
   Star,
+  Receipt,
 } from '@phosphor-icons/react';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
@@ -182,14 +183,29 @@ const SourceHeading = ({ person, isInstantForm }) => {
   );
 };
 
-// A lead gsq gave from the agent's review leads (leads.review_lead), earned
-// from clients' Google reviews instead of paid for. Written as an editorial
+// How gsq gave a lead no paying agent could take (leads.overflow_type).
+const OVERFLOW_NOTES = {
+  review: {
+    Icon: Star,
+    text: 'Earned from a Google review',
+    tooltip:
+      "Review lead: free, earned from a client's Google review, not the agent's paid balance",
+  },
+  postpaid: {
+    Icon: Receipt,
+    text: 'Postpaid, billed weekly',
+    tooltip:
+      "Postpaid lead: an overflow lead billed weekly, not taken from the agent's paid balance",
+  },
+};
+
+// A lead given from the agent's overflow leads, not their paid balance. Written as an editorial
 // aside under the name, in the theme's heading serif set italic, so it reads
 // as provenance and leaves the source heading's sale type chip (Banked, Aged)
 // the only badge in the card. Always one line: a narrow column truncates it
 // with an ellipsis, and the tooltip carries the whole meaning.
-const ReviewLeadNote = () => (
-  <Tooltip title="Review lead: free, earned from a client's Google review, not the agent's paid balance">
+const OverflowLeadNote = ({ note: { Icon, text, tooltip } }) => (
+  <Tooltip title={tooltip}>
     <Stack
       direction='row'
       spacing={0.5}
@@ -202,7 +218,7 @@ const ReviewLeadNote = () => (
         color: 'text.secondary',
       }}
     >
-      <Star size={12} weight='fill' aria-hidden style={{ flexShrink: 0 }} />
+      <Icon size={12} weight='fill' aria-hidden style={{ flexShrink: 0 }} />
       <Typography
         variant='caption'
         noWrap
@@ -213,7 +229,7 @@ const ReviewLeadNote = () => (
           minWidth: 0,
         }}
       >
-        Earned from a Google review
+        {text}
       </Typography>
     </Stack>
   </Tooltip>
@@ -955,7 +971,9 @@ const BusinessCard = ({
               />
             </Stack>
 
-            {person.review_lead === true && <ReviewLeadNote />}
+            {OVERFLOW_NOTES[person.overflow_type] && (
+              <OverflowLeadNote note={OVERFLOW_NOTES[person.overflow_type]} />
+            )}
 
             {/* Outside the faded block, so Refunded stays legible. */}
             {isRefundRelevant && refundStatusLabel && (

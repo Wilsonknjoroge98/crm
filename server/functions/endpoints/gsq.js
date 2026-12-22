@@ -434,9 +434,14 @@ gsqRouter.get('/', async (req, res) => {
       agents: docs.filter((doc) => (doc[field] || 0) > 0).length,
     });
     const web = outstanding(agents, 'outstandingLeads');
-    // Leads owed for a review, given only from leads no paying agent can
-    // take (gsq functions/utils/reviewLeads.js)
-    const review = outstanding(agents, 'outstandingReviewLeads');
+    // Overflow leads owed, by type: given only from leads no paying agent can
+    // take (gsq functions/utils/overflowLeads.js)
+    const overflowDocs = agents.map((doc) => ({
+      review: Number(doc.outstandingOverflowLeads?.review) || 0,
+      postpaid: Number(doc.outstandingOverflowLeads?.postpaid) || 0,
+    }));
+    const review = outstanding(overflowDocs, 'review');
+    const postpaid = outstanding(overflowDocs, 'postpaid');
     const transfers = outstanding(
       liveTransfersDocs,
       'outstandingLiveTransfers',
@@ -460,10 +465,14 @@ gsqRouter.get('/', async (req, res) => {
       instantForms: instant.total,
       keyleyLeads: keyleyWeb.total,
       keyleyLiveTransfers: keyleyTransfers.total,
-      outstandingReviewLeads: review.total,
+      outstandingOverflowLeads: {
+        review: review.total,
+        postpaid: postpaid.total,
+      },
       agentCounts: {
         web: web.agents,
-        review: review.agents,
+        overflow_review: review.agents,
+        overflow_postpaid: postpaid.agents,
         instant: instant.agents,
         transfer: transfers.agents,
         keyley: keyleyWeb.agents,

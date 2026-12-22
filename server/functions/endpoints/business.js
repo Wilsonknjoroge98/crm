@@ -99,7 +99,7 @@ const BUSINESS_LIST_FIELDS = [
   'gsq_live_transfer',
   'gsq_instant_form',
   'gsq_segment',
-  'review_lead',
+  'overflow_type',
   'client_created_at',
   'updated_at',
   // the card's Sale amount: clients.monthly_premium captured at close
@@ -163,7 +163,7 @@ const BUSINESS_DETAIL_FIELDS = [
   'gsq_live_transfer',
   'gsq_instant_form',
   'gsq_segment',
-  'review_lead',
+  'overflow_type',
   'brand',
   'lead_vendor_id',
   'lead_vendor_name',
