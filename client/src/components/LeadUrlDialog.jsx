@@ -12,8 +12,18 @@ import {
 } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { enqueueSnackbar } from 'notistack';
-import { getAgentOSConfig, patchAgentOSConfig } from '../utils/query';
-import { isAgentOSUrl, AGENTOS_URL_PREFIX } from '../utils/crmIntegrations';
+import {
+  getAgentOSConfig,
+  getOrionAIConfig,
+  patchAgentOSConfig,
+  patchOrionAIConfig,
+} from '../utils/query';
+import {
+  AGENTOS_URL_PREFIX,
+  isAgentOSUrl,
+  isOrionAIUrl,
+  ORION_AI_URL_PREFIX,
+} from '../utils/crmIntegrations';
 import {
   SNACKBAR_SUCCESS_OPTIONS,
   SNACKBAR_ERROR_OPTIONS,
@@ -23,10 +33,34 @@ import { MONO, SANS } from '../views/marketplace/ui';
 // Dialog headings, as in SendblueKeysDialog
 const SERIF = '"Libre Baskerville", serif';
 
-// The agent's AgentOS (American First Agency) lead URL. It is a credential:
+// By CRM_INTEGRATIONS key: every integration with hasLeadUrl needs one.
+const LEAD_URL_CRMS = {
+  agentOS: {
+    label: 'AgentOS',
+    urlPrefix: AGENTOS_URL_PREFIX,
+    isLeadUrl: isAgentOSUrl,
+    getConfig: getAgentOSConfig,
+    patchConfig: patchAgentOSConfig,
+    instructions:
+      'In AgentOS, create a lead source for FEX Digital and paste its lead URL here.',
+  },
+  orionAI: {
+    label: 'Orion AI',
+    urlPrefix: ORION_AI_URL_PREFIX,
+    isLeadUrl: isOrionAIUrl,
+    getConfig: getOrionAIConfig,
+    patchConfig: patchOrionAIConfig,
+    instructions:
+      'In Orion AI, create a lead webhook for FEX Digital and paste its lead URL here.',
+  },
+};
+
+// The agent's private lead URL for the CRM named by crmKey. It is a credential:
 // the server never sends it back, only the last four characters of its key,
 // so this dialog can replace the saved URL but not show it.
-const AgentOSDialog = ({ open, onClose, email }) => {
+const LeadUrlDialog = ({ crmKey, open, onClose, email }) => {
+  const { label, urlPrefix, isLeadUrl, getConfig, patchConfig, instructions } =
+    LEAD_URL_CRMS[crmKey];
   const [url, setUrl] = useState('');
   const queryClient = useQueryClient();
 
@@ -35,31 +69,31 @@ const AgentOSDialog = ({ open, onClose, email }) => {
   }, [open]);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['agentOSConfig', email],
-    queryFn: getAgentOSConfig,
+    queryKey: ['leadUrlConfig', crmKey, email],
+    queryFn: getConfig,
     enabled: open && !!email,
     staleTime: 0,
     retry: false,
   });
 
   const { mutate, isPending } = useMutation({
-    mutationFn: patchAgentOSConfig,
+    mutationFn: patchConfig,
     onSuccess: () => {
-      enqueueSnackbar('AgentOS connected!', SNACKBAR_SUCCESS_OPTIONS);
-      queryClient.invalidateQueries({ queryKey: ['agentOSConfig'] });
+      enqueueSnackbar(`${label} connected!`, SNACKBAR_SUCCESS_OPTIONS);
+      queryClient.invalidateQueries({ queryKey: ['leadUrlConfig', crmKey] });
       queryClient.invalidateQueries({ queryKey: ['account'] });
       onClose();
     },
     onError: (error) => {
       enqueueSnackbar(
-        error?.response?.data?.message || 'Could not save your AgentOS URL.',
+        error?.response?.data?.message || `Could not save your ${label} URL.`,
         SNACKBAR_ERROR_OPTIONS,
       );
     },
   });
 
   const trimmed = url.trim();
-  const valid = isAgentOSUrl(trimmed);
+  const valid = isLeadUrl(trimmed);
   const showError = trimmed.length > 0 && !valid;
 
   return (
@@ -71,7 +105,7 @@ const AgentOSDialog = ({ open, onClose, email }) => {
       slotProps={{ paper: { sx: { borderRadius: 3, p: 1 } } }}
     >
       <DialogTitle sx={{ fontFamily: SERIF, fontWeight: 700 }}>
-        AgentOS Lead URL
+        {label} Lead URL
       </DialogTitle>
       <DialogContent>
         {isLoading ? (
@@ -95,7 +129,7 @@ const AgentOSDialog = ({ open, onClose, email }) => {
                   is saved. Paste a new one to replace it.
                 </>
               ) : (
-                'In AgentOS, create a lead source for FEX Digital and paste its lead URL here.'
+                instructions
               )}
             </Typography>
             <TextField
@@ -104,20 +138,20 @@ const AgentOSDialog = ({ open, onClose, email }) => {
               size='small'
               type='password'
               label='Lead URL'
-              placeholder={`${AGENTOS_URL_PREFIX}…`}
+              placeholder={`${urlPrefix}…`}
               value={url}
               onChange={(event) => setUrl(event.target.value)}
               error={showError}
               helperText={
                 showError
-                  ? `Paste the full URL. It starts with ${AGENTOS_URL_PREFIX}`
+                  ? `Paste the full URL. It starts with ${urlPrefix}`
                   : ' '
               }
               slotProps={{
                 htmlInput: {
                   autoComplete: 'off',
                   spellCheck: false,
-                  'aria-label': 'AgentOS lead URL',
+                  'aria-label': `${label} lead URL`,
                 },
               }}
             />
@@ -142,4 +176,4 @@ const AgentOSDialog = ({ open, onClose, email }) => {
   );
 };
 
-export default AgentOSDialog;
+export default LeadUrlDialog;

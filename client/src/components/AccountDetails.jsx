@@ -35,7 +35,7 @@ import {
 } from '@phosphor-icons/react';
 import AgentCardSettings from './AgentCardSettings';
 import SendblueKeysDialog from './SendblueKeysDialog';
-import AgentOSDialog from './AgentOSDialog';
+import LeadUrlDialog from './LeadUrlDialog';
 import LeadsLedger from './LeadsLedger';
 import { BORDER, INK, MONO, SANS, labelSx } from '../views/marketplace/ui';
 
@@ -96,7 +96,8 @@ const AccountDetails = ({ data, defaultTab }) => {
   const [openLiveTransfersStatesDlg, setOpenLiveTransfersStatesDlg] =
     useState(false);
   const [openSendblueKeys, setOpenSendblueKeys] = useState(false);
-  const [openAgentOS, setOpenAgentOS] = useState(false);
+  // CRM_INTEGRATIONS key whose lead URL dialog is open
+  const [leadUrlCrm, setLeadUrlCrm] = useState(null);
   const [activeTab, setActiveTab] = useState(defaultTab ?? 0);
 
   const agent = useAgent();
@@ -187,7 +188,7 @@ const AccountDetails = ({ data, defaultTab }) => {
         );
       enqueueSnackbar(message, SNACKBAR_ERROR_OPTIONS);
       // Nothing saved to turn on yet: take the agent straight to the URL field.
-      if (integration?.key === 'agentOS') setOpenAgentOS(true);
+      if (integration?.hasLeadUrl) setLeadUrlCrm(integration.key);
       setCrmOverrides((current) => {
         const next = { ...current };
         delete next[variables.crmKey];
@@ -276,11 +277,17 @@ const AccountDetails = ({ data, defaultTab }) => {
         email={agent?.email}
       />
 
-      <AgentOSDialog
-        open={openAgentOS}
-        onClose={() => setOpenAgentOS(false)}
-        email={agent?.email}
-      />
+      {CRM_INTEGRATIONS.filter(({ hasLeadUrl }) => hasLeadUrl).map(
+        ({ key }) => (
+          <LeadUrlDialog
+            key={key}
+            crmKey={key}
+            open={leadUrlCrm === key}
+            onClose={() => setLeadUrlCrm(null)}
+            email={agent?.email}
+          />
+        ),
+      )}
 
       {/* Profile Section Navigation */}
       <Box sx={{ borderBottom: `1px solid ${BORDER}`, mb: 3 }}>
@@ -333,7 +340,15 @@ const AccountDetails = ({ data, defaultTab }) => {
         <Box sx={{ maxWidth: 860 }}>
           <Stack spacing={2}>
             {CRM_INTEGRATIONS.map(
-              ({ key, label, field, description, informational, setupUrl }) => {
+              ({
+                key,
+                label,
+                field,
+                description,
+                informational,
+                setupUrl,
+                hasLeadUrl,
+              }) => {
                 const connected = (crmOverrides[key] ?? data?.[field]) === true;
                 const updatePending = isCrmPending;
                 // Sendblue is provisioned by us, not self-serve: agents with a
@@ -435,12 +450,12 @@ const AccountDetails = ({ data, defaultTab }) => {
                         </Button>
                       )}
 
-                      {key === 'agentOS' && (
+                      {hasLeadUrl && (
                         <Button
                           size='small'
                           variant='outlined'
                           startIcon={<Key size={14} weight='light' />}
-                          onClick={() => setOpenAgentOS(true)}
+                          onClick={() => setLeadUrlCrm(key)}
                           sx={{
                             py: 0.4,
                             px: 1.25,

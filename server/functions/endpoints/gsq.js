@@ -13,6 +13,7 @@ const { bioProblem, normalizeBio } = require('../shared/bio');
 const { getAgentSendblueKeys } = require('../integrations/sendblue');
 const { startsGsqWebDelivery } = require('../shared/delivery_crm');
 const { isAgentOSUrl, agentOSKeyHint } = require('../shared/agentos');
+const { isOrionAIUrl, orionAIKeyHint } = require('../shared/orion_ai');
 const STATE_ABBREV_MAP = require('../shared/constants/state_abbrev_map');
 
 const STATE_CODES = new Set(Object.values(STATE_ABBREV_MAP));
@@ -164,89 +165,113 @@ gsqRouter.patch('/insurdial-config', async (req, res) => {
   res.status(200).send({ message: 'InsurDial API key saved successfully' });
 });
 
-// The agent's AgentOS (American First Agency) lead URL for the profile CRMs
-// tab. The URL is a credential, so it is never sent back: only whether one is
-// saved and the last four characters of its key. Email comes from the session.
-gsqRouter.get('/agentos-config', async (req, res) => {
-  const { data: authData, error: authError } =
-    await req.supabase.auth.getUser();
-  const email = authData?.user?.email;
-  if (authError || !email) {
-    return res.status(403).send({ message: 'Forbidden' });
-  }
+// CRMs an agent connects by pasting a private lead URL in the profile CRMs tab.
+// The URL is a credential, so it is never sent back or logged: only whether one
+// is saved and the last four characters of its key.
+const LEAD_URL_CRMS = [
+  {
+    path: '/agentos-config',
+    label: 'AgentOS',
+    field: 'agentOSEnabled',
+    configCollection: 'agentos_config',
+    urlPrefix: 'https://americanfirstagency.com/api/public/leads/inbound/',
+    isLeadUrl: isAgentOSUrl,
+    keyHint: agentOSKeyHint,
+  },
+  {
+    path: '/orion-ai-config',
+    label: 'Orion AI',
+    field: 'orionAIEnabled',
+    configCollection: 'orion_ai_config',
+    urlPrefix: 'https://api.orionaisolutions.ai/api/v1/webhooks/leads/',
+    isLeadUrl: isOrionAIUrl,
+    keyHint: orionAIKeyHint,
+  },
+];
 
-  const db = new Firestore({
-    projectId: process.env.GSQ_PROJECT_ID,
-    credentials: JSON.parse(process.env.GSQ_SERVICE_ACCOUNT_KEY),
-  });
-  const snapshot = await db
-    .collection('agentos_config')
-    .doc(email.toLowerCase())
-    .get();
-  const url = snapshot.data()?.url;
+for (const crm of LEAD_URL_CRMS) {
+  // Email comes from the session.
+  gsqRouter.get(crm.path, async (req, res) => {
+    const { data: authData, error: authError } =
+      await req.supabase.auth.getUser();
+    const email = authData?.user?.email;
+    if (authError || !email) {
+      return res.status(403).send({ message: 'Forbidden' });
+    }
 
-  res.set('Cache-Control', 'no-store');
-  res.status(200).send({
-    configured: isAgentOSUrl(url),
-    keyHint: agentOSKeyHint(url),
-  });
-});
-
-// Saves the URL and turns AgentOS delivery on. gsq reads the doc by
-// lowercased email (functions/utils/helpers.js postAgentOSLead).
-gsqRouter.patch('/agentos-config', async (req, res) => {
-  const { email, url } = req.body?.account || {};
-
-  const { data: authData, error: authError } =
-    await req.supabase.auth.getUser();
-  const authenticatedEmail = authData?.user?.email;
-
-  if (authError || !authenticatedEmail || email !== authenticatedEmail) {
-    return res.status(403).send({ message: 'Forbidden' });
-  }
-
-  const trimmedUrl = typeof url === 'string' ? url.trim() : '';
-  if (!isAgentOSUrl(trimmedUrl)) {
-    return res.status(400).send({
-      message:
-        'Paste the full lead URL from AgentOS. It starts with ' +
-        'https://americanfirstagency.com/api/public/leads/inbound/',
+    const db = new Firestore({
+      projectId: process.env.GSQ_PROJECT_ID,
+      credentials: JSON.parse(process.env.GSQ_SERVICE_ACCOUNT_KEY),
     });
-  }
+    const snapshot = await db
+      .collection(crm.configCollection)
+      .doc(email.toLowerCase())
+      .get();
+    const url = snapshot.data()?.url;
 
-  // Never the URL itself: it is the agent's credential.
-  logger.log('AgentOS config update request received:', { email });
-
-  const db = new Firestore({
-    projectId: process.env.GSQ_PROJECT_ID,
-    credentials: JSON.parse(process.env.GSQ_SERVICE_ACCOUNT_KEY),
+    res.set('Cache-Control', 'no-store');
+    res.status(200).send({
+      configured: crm.isLeadUrl(url),
+      keyHint: crm.keyHint(url),
+    });
   });
 
-  const ref = db.doc(`agents/${email}`);
-  const snapshot = await ref.get();
-  if (!snapshot.exists) {
-    return res.status(404).send({ message: 'Agent not found' });
-  }
+  // Saves the URL and turns delivery on. gsq reads the doc by lowercased email
+  // (functions/utils/helpers.js postAgentOSLead, orionAIDelivery.js).
+  gsqRouter.patch(crm.path, async (req, res) => {
+    const { email, url } = req.body?.account || {};
 
-  const batch = db.batch();
-  batch.set(
-    db.collection('agentos_config').doc(email.toLowerCase()),
-    { url: trimmedUrl, updatedAt: Timestamp.now() },
-    { merge: true },
-  );
-  const update = { agentOSEnabled: true };
-  // A first confirmed GSQ CRM also turns GSQ Website delivery on.
-  if (startsGsqWebDelivery(snapshot.data(), { ...snapshot.data(), ...update })) {
-    update.deliver = true;
-  }
-  batch.update(ref, update);
-  await batch.commit();
+    const { data: authData, error: authError } =
+      await req.supabase.auth.getUser();
+    const authenticatedEmail = authData?.user?.email;
 
-  res.status(200).send({
-    message: 'AgentOS lead URL saved',
-    keyHint: agentOSKeyHint(trimmedUrl),
+    if (authError || !authenticatedEmail || email !== authenticatedEmail) {
+      return res.status(403).send({ message: 'Forbidden' });
+    }
+
+    const trimmedUrl = typeof url === 'string' ? url.trim() : '';
+    if (!crm.isLeadUrl(trimmedUrl)) {
+      return res.status(400).send({
+        message: `Paste the full lead URL from ${crm.label}. It starts with ${crm.urlPrefix}`,
+      });
+    }
+
+    // Never the URL itself: it is the agent's credential.
+    logger.log(`${crm.label} config update request received:`, { email });
+
+    const db = new Firestore({
+      projectId: process.env.GSQ_PROJECT_ID,
+      credentials: JSON.parse(process.env.GSQ_SERVICE_ACCOUNT_KEY),
+    });
+
+    const ref = db.doc(`agents/${email}`);
+    const snapshot = await ref.get();
+    if (!snapshot.exists) {
+      return res.status(404).send({ message: 'Agent not found' });
+    }
+
+    const batch = db.batch();
+    batch.set(
+      db.collection(crm.configCollection).doc(email.toLowerCase()),
+      { url: trimmedUrl, updatedAt: Timestamp.now() },
+      { merge: true },
+    );
+    const update = { [crm.field]: true };
+    // A first confirmed GSQ CRM also turns GSQ Website delivery on.
+    if (
+      startsGsqWebDelivery(snapshot.data(), { ...snapshot.data(), ...update })
+    ) {
+      update.deliver = true;
+    }
+    batch.update(ref, update);
+    await batch.commit();
+
+    res.status(200).send({
+      message: `${crm.label} lead URL saved`,
+      keyHint: crm.keyHint(trimmedUrl),
+    });
   });
-});
+}
 
 // The agent's own Sendblue subaccount keys for the profile CRMs tab.
 // Email comes from the session only, never the query, so an agent can
@@ -495,6 +520,7 @@ gsqRouter.patch('/', async (req, res) => {
       ghlEnabled,
       insurDialEnabled,
       agentOSEnabled,
+      orionAIEnabled,
       sendBlueEnabled,
       fexDigitalOnly,
       liveTransfersStates,
@@ -597,6 +623,15 @@ gsqRouter.patch('/', async (req, res) => {
       configDocId: email.toLowerCase(),
       label: 'AgentOS',
       isConfigured: (config) => isAgentOSUrl(config?.url),
+    },
+    {
+      field: 'orionAIEnabled',
+      value: orionAIEnabled,
+      configCollection: 'orion_ai_config',
+      // gsq keys orion_ai_config by lowercased email
+      configDocId: email.toLowerCase(),
+      label: 'Orion AI',
+      isConfigured: (config) => isOrionAIUrl(config?.url),
     },
     {
       field: 'sendBlueEnabled',

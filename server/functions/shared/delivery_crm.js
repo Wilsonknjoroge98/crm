@@ -10,6 +10,7 @@ const DELIVERY_CRM_FLAGS = {
     'sendBlueEnabled',
     'insurDialEnabled',
     'agentOSEnabled',
+    'orionAIEnabled',
   ],
   keyley: [
     'keyleyRingyEnabled',
@@ -17,6 +18,7 @@ const DELIVERY_CRM_FLAGS = {
     'sendBlueEnabled',
     'insurDialEnabled',
     'agentOSEnabled',
+    'orionAIEnabled',
   ],
 };
 

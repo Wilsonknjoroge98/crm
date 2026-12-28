@@ -34,7 +34,15 @@ export const CRM_INTEGRATIONS = [
     field: 'agentOSEnabled',
     description:
       "American First Agency's CRM. Paste your FEX Digital lead URL to connect.",
-    // Connected by pasting a URL in AgentOSDialog, not through a setup guide.
+    // Connected by pasting a URL in LeadUrlDialog, not through a setup guide.
+    hasLeadUrl: true,
+  },
+  {
+    key: 'orionAI',
+    label: 'Orion AI',
+    field: 'orionAIEnabled',
+    description:
+      'CRM with AI calling, texting and email. Paste your FEX Digital lead URL to connect.',
     hasLeadUrl: true,
   },
   {
@@ -70,5 +78,17 @@ export const AGENTOS_URL_PREFIX =
 export const isAgentOSUrl = (url) =>
   typeof url === 'string' &&
   /^https:\/\/americanfirstagency\.com\/api\/public\/leads\/inbound\/[A-Za-z0-9_-]{16,128}\/?$/.test(
+    url,
+  );
+
+// Orion AI: the agent's private lead URL. Same pattern as the crm server
+// (server/functions/shared/orion_ai.js) and gsq (functions/utils/orionAI.js),
+// which are the ones that enforce it.
+export const ORION_AI_URL_PREFIX =
+  'https://api.orionaisolutions.ai/api/v1/webhooks/leads/';
+
+export const isOrionAIUrl = (url) =>
+  typeof url === 'string' &&
+  /^https:\/\/api\.orionaisolutions\.ai\/api\/v1\/webhooks\/leads\/[A-Za-z0-9_-]{16,128}\/?$/.test(
     url,
   );

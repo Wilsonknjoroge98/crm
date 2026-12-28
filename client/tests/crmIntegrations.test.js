@@ -5,6 +5,8 @@ import {
   AGENTOS_URL_PREFIX,
   CRM_INTEGRATIONS,
   isAgentOSUrl,
+  isOrionAIUrl,
+  ORION_AI_URL_PREFIX,
   KEYLEY_RINGY_SETUP_URL,
   hasDeliveryCrm,
   isFexDigitalOnly,
@@ -14,7 +16,7 @@ const guide = 'https://docs.google.com/document/d/1Kkaq6MMviMIaVh3iqZibDjymdAfrB
 
 test('the CRM list replaces InsurDial with a separate Keyley Ringy card', () => {
   assert.deepEqual(CRM_INTEGRATIONS.map(({ key }) => key), [
-    'ringy', 'keyleyRingy', 'ghl', 'agentOS', 'sendblue',
+    'ringy', 'keyleyRingy', 'ghl', 'agentOS', 'orionAI', 'sendblue',
   ]);
   const ringy = CRM_INTEGRATIONS.find(({ key }) => key === 'keyleyRingy');
   assert.equal(ringy.label, 'Keyley Ringy');
@@ -31,7 +33,7 @@ test('GSQ Ringy alone never satisfies Keyley delivery setup, and vice versa', ()
 });
 
 test('shared delivery integrations still count for both brands', () => {
-  for (const field of ['ghlEnabled', 'sendBlueEnabled', 'insurDialEnabled', 'agentOSEnabled']) {
+  for (const field of ['ghlEnabled', 'sendBlueEnabled', 'insurDialEnabled', 'agentOSEnabled', 'orionAIEnabled']) {
     assert.equal(hasDeliveryCrm({ [field]: true }, 'gsq'), true);
     assert.equal(hasDeliveryCrm({ [field]: true }, 'keyley'), true);
   }
@@ -79,14 +81,18 @@ test('FEX Digital only is explicit and separate from external connections', () =
   assert.equal(hasDeliveryCrm({ fexDigitalOnly: true }, 'keyley'), false);
 });
 
-test('AgentOS has a card that connects through its lead URL dialog', () => {
-  const agentOS = CRM_INTEGRATIONS.find(({ key }) => key === 'agentOS');
-  assert.equal(agentOS.field, 'agentOSEnabled');
-  assert.equal(agentOS.hasLeadUrl, true);
-  assert.equal(agentOS.brand, undefined);
+test('AgentOS and Orion AI have cards that connect through the lead URL dialog', () => {
+  const dialog = readFileSync(new URL('../src/components/LeadUrlDialog.jsx', import.meta.url), 'utf8');
+  for (const [crmKey, field] of [['agentOS', 'agentOSEnabled'], ['orionAI', 'orionAIEnabled']]) {
+    const integration = CRM_INTEGRATIONS.find(({ key }) => key === crmKey);
+    assert.equal(integration.field, field);
+    assert.equal(integration.hasLeadUrl, true);
+    assert.equal(integration.brand, undefined);
+    assert.match(dialog, new RegExp(`\\n  ${crmKey}: \\{`));
+  }
   const source = readFileSync(new URL('../src/components/AccountDetails.jsx', import.meta.url), 'utf8');
-  assert.match(source, /key === 'agentOS' && \([\s\S]*?setOpenAgentOS\(true\)[\s\S]*?Lead URL/);
-  assert.match(source, /integration\?\.key === 'agentOS'\) setOpenAgentOS\(true\)/);
+  assert.match(source, /hasLeadUrl && \([\s\S]*?setLeadUrlCrm\(key\)[\s\S]*?Lead URL/);
+  assert.match(source, /integration\?\.hasLeadUrl\) setLeadUrlCrm\(integration\.key\)/);
 });
 
 test('only an AFA inbound URL with a key looks like an AgentOS lead URL', () => {
@@ -103,5 +109,22 @@ test('only an AFA inbound URL with a key looks like an AgentOS lead URL', () => 
     `${url}?x=1`,
   ]) {
     assert.equal(isAgentOSUrl(bad), false, String(bad));
+  }
+});
+
+test("only Orion's lead webhook with a key looks like an Orion AI lead URL", () => {
+  const url = `${ORION_AI_URL_PREFIX}0123456789abcdef0123456789abcdef`;
+  assert.equal(isOrionAIUrl(url), true);
+  assert.equal(isOrionAIUrl(`${url}/`), true);
+  for (const bad of [
+    undefined,
+    '',
+    ORION_AI_URL_PREFIX,
+    url.replace('https://', 'http://'),
+    url.replace('orionaisolutions.ai', 'orionaisolutions.ai.evil.test'),
+    `${url}?x=1`,
+    `${AGENTOS_URL_PREFIX}0123456789abcdef0123456789abcdef`,
+  ]) {
+    assert.equal(isOrionAIUrl(bad), false, String(bad));
   }
 });
