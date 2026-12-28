@@ -1,0 +1,20 @@
+{
+  "id": "promo_fixture_banked",
+  "code": "BANKMEALL25",
+  "created": 1797336000,
+  "expires_at": null,
+  "metadata": { "show": "true" },
+  "coupon": {
+    "id": "coupon_fixture_banked",
+    "valid": true,
+    "percent_off": 25,
+    "applies_to": {
+      "products": [
+        "prod_UZPrZqQ5r9Ulxr",
+        "prod_UZPsfeVsOiYLJV",
+        "prod_VQgNQ5HkIv514m",
+        "prod_VmhAAbpNKa8ifa"
+      ]
+    }
+  }
+}

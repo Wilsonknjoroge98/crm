@@ -23,8 +23,8 @@ const formatCouponTitle = (coupon) => {
 // single-line description instead of relying on the free-text coupon name.
 // Offer types are for display: mostly the stripe_orders leadType, plus
 // aged_lead_91_180, keyley_lead (a Keyley fresh_lead), keyley_live_transfer
-// (a Keyley live_transfer) and keyley_aged_lead / keyley_aged_lead_91_180 (a
-// Keyley aged_lead per tier) to label them apart.
+// (a Keyley live_transfer), banked_instant_form_lead / keyley_banked_lead,
+// and keyley_aged_lead / keyley_aged_lead_91_180 to label them apart.
 // The ids are gsq's (functions/utils/leadPurchase.js PRODUCT_LEAD_TYPES).
 // qualifier is null when the product isn't split into verified/unverified
 // variants (e.g. flagship fresh lead is a mixed pool, not "unverified").
@@ -34,6 +34,8 @@ const PRODUCT_LEAD_TYPES = {
   prod_TisojhJAGRm5gz: ['live_transfer', null], // LIVE TRANSFER
   prod_UZPrZqQ5r9Ulxr: ['banked_lead', 'Verified'], // BANKED LEAD - VERIFIED
   prod_UZPsfeVsOiYLJV: ['banked_lead', 'Unverified'], // BANKED LEAD - UNVERIFIED
+  prod_VQgNQ5HkIv514m: ['banked_instant_form_lead', null], // BANKED GSQ INSTANT FORM
+  prod_VmhAAbpNKa8ifa: ['keyley_banked_lead', null], // BANKED KEYLEY WEBSITE
   prod_TrcBtjw3yCOPyu: ['aged_lead', 'Verified'], // 31+ Day Aged LEAD - VERIFIED
   prod_TrcCUyw2JjEZ7e: ['aged_lead', 'Unverified'], // 31+ Day Aged LEAD - UNVERIFIED
   prod_V7V3Ld6JNVrnxV: ['aged_lead_91_180', 'Verified'], // 91-180 Day Aged LEAD - VERIFIED
@@ -49,6 +51,8 @@ const LEAD_TYPE_LABELS = {
   fresh_lead: 'GSQ Website Leads',
   live_transfer: 'GSQ Live Transfers',
   banked_lead: 'Banked Leads',
+  banked_instant_form_lead: 'Banked GSQ Instant Form Leads',
+  keyley_banked_lead: 'Banked Keyley Website Leads',
   aged_lead: '31+ Day Aged Leads',
   aged_lead_91_180: '91-180 Day Aged Leads',
   instant_form_lead: 'GSQ Instant Form Leads',
@@ -66,6 +70,8 @@ const LEAD_TYPE_BADGES = {
   fresh_lead: 'Fresh Leads Discount',
   live_transfer: 'Live Transfer Discount',
   banked_lead: 'Banked Leads Discount',
+  banked_instant_form_lead: 'Banked Leads Discount',
+  keyley_banked_lead: 'Banked Leads Discount',
   aged_lead: 'Aged Leads Discount',
   aged_lead_91_180: 'Aged Leads Discount',
   instant_form_lead: 'Fresh Leads Discount',
@@ -86,6 +92,8 @@ const LEAD_TYPE_URLS = {
   },
   live_transfer: 'https://buy.stripe.com/dRm00j7CkgUDdx01Y16Ri0b',
   banked_lead: '/purchase-leads/fresh/store',
+  banked_instant_form_lead: '/purchase-leads/fresh/store',
+  keyley_banked_lead: '/purchase-leads/fresh/store',
   aged_lead: '/purchase-leads/aged/store?tier=second', // 31-90 days
   aged_lead_91_180: '/purchase-leads/aged/store?tier=third', // 91+ days
   instant_form_lead: 'https://buy.stripe.com/3cIdR92i033NboS4696Ri0A',
@@ -150,7 +158,8 @@ const getCouponUrl = (coupon) => {
   const urls = [...new Set(productIds.map(getProductUrl).filter(Boolean))];
   if (urls.length > 1) {
     logger.warn(
-      'Coupon applies to products across multiple storefronts — no single Shop link can be shown. Split it into per-product promotion codes in Stripe.',
+      'Coupon applies to products across multiple storefronts — no single Shop link can be shown. ' +
+        'Split it into per-product promotion codes in Stripe.',
       { couponId: coupon?.id, productIds, urls },
     );
     return null;
