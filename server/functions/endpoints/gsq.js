@@ -217,7 +217,7 @@ for (const crm of LEAD_URL_CRMS) {
   });
 
   // Saves the URL and turns delivery on. gsq reads the doc by lowercased email
-  // (functions/utils/helpers.js postAgentOSLead, orionAIDelivery.js).
+  // (functions/utils/helpers.js postAgentOSLead, postOrionAILead).
   gsqRouter.patch(crm.path, async (req, res) => {
     const { email, url } = req.body?.account || {};
 
