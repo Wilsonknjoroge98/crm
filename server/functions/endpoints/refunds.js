@@ -18,6 +18,7 @@ const {
   REFUND_WINDOW_DAYS,
   isWithinRefundWindow,
   isMarketplaceSale,
+  isPaidByLiveTransfer,
 } = require('../shared/refund_eligibility');
 
 // Refunds only make sense for GSQ leads — crediting a refund means crediting
@@ -137,6 +138,14 @@ const createRefundsRouter = ({
       if (isMarketplaceSale(gsqLead)) {
         return res.status(400).json({
           error: 'Aged and banked marketplace leads are final sale',
+        });
+      }
+
+      // Came with a live transfer, so it used no lead credit to give back.
+      if (isPaidByLiveTransfer(gsqLead)) {
+        return res.status(400).json({
+          error:
+            'This lead came with a live transfer and did not use a lead credit, so it cannot be refunded',
         });
       }
 

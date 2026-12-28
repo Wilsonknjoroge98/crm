@@ -362,6 +362,44 @@ describe('POST /refunds', () => {
       expect(res.body.error).toMatch(/final sale/i);
     });
 
+    test.each([
+      ['an agent', undefined],
+      ['an admin', { id: SUPERUSER_ID, email: SUPER_ADMIN_EMAIL }],
+    ])('rejects a lead paid for by a live transfer, filed by %s', async (_, agent) => {
+      const supabase = unverifiedLead();
+      const createFirestore = makeFirestore({
+        leadsDocs: {
+          'gsq-1': {
+            issuedTo: 'agent-1@example.com',
+            liveTransferMatch: { callId: 'c1', paidBy: 'live_transfer' },
+          },
+        },
+      });
+      const app = makeApp({ supabase, createFirestore, ...(agent && { agent }) });
+
+      const res = await request(app).post('/refunds').send({ leadId: 'lead-1' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toMatch(/live transfer/i);
+      expect(supabase.callCount()).toBe(1);
+    });
+
+    test('allows a live-transfer lead that used a lead credit', async () => {
+      const createFirestore = makeFirestore({
+        leadsDocs: {
+          'gsq-1': {
+            issuedTo: 'agent-1@example.com',
+            liveTransferMatch: { callId: 'c1', paidBy: 'lead_credit' },
+          },
+        },
+      });
+      const app = makeApp({ supabase: unverifiedLead(), createFirestore });
+
+      const res = await request(app).post('/refunds').send({ leadId: 'lead-1' });
+
+      expect(res.status).toBe(201);
+    });
+
     test('allows a lead that is only held by an unpaid checkout', async () => {
       const supabase = unverifiedLead();
       const createFirestore = makeFirestore({
