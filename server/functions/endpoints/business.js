@@ -10,6 +10,7 @@ const {
 const STATE_ABBREV_MAP = require('../shared/constants/state_abbrev_map');
 const {
   isMarketplaceSale,
+  isPaidByLiveTransfer,
   isRefundCandidate,
 } = require('../shared/refund_eligibility');
 const { isHouseLead } = require('../shared/brands');
@@ -366,7 +367,8 @@ const attachRefundStatus = async (supabase, rows) => {
 
 // refund_eligible tells the card whether to offer Request Refund, using the
 // refunds route's rules. Only rows that pass the crm-side checks are read
-// from GSQ, to rule out marketplace (final sale) purchases. If that read
+// from GSQ, to rule out marketplace purchases and leads that came with a live
+// transfer (both final sale). If that read
 // fails they stay eligible: the refunds route re-checks, so a failed read
 // only costs the hint, not the list.
 const attachRefundEligibility = async (createFirestore, rows) => {
@@ -378,7 +380,7 @@ const attachRefundEligibility = async (createFirestore, rows) => {
       // own generation time is lead_created_at
       isRefundCandidate({ ...row, created_at: row.lead_created_at }),
   );
-  const marketplaceGsqIds = new Set();
+  const finalSaleGsqIds = new Set();
   if (candidates.some((row) => row.gsq_id)) {
     try {
       const db = createFirestore();
@@ -389,7 +391,10 @@ const attachRefundEligibility = async (createFirestore, rows) => {
         ...gsqIds.map((gsqId) => db.doc(`leads/${gsqId}`)),
       );
       snaps.forEach((snap, index) => {
-        if (isMarketplaceSale(snap.data())) marketplaceGsqIds.add(gsqIds[index]);
+        const gsqLead = snap.data();
+        if (isMarketplaceSale(gsqLead) || isPaidByLiveTransfer(gsqLead)) {
+          finalSaleGsqIds.add(gsqIds[index]);
+        }
       });
     } catch (error) {
       logger.error('Failed to read GSQ leads for refund eligibility', {
@@ -399,7 +404,7 @@ const attachRefundEligibility = async (createFirestore, rows) => {
   }
   const eligible = new Set(
     candidates
-      .filter((row) => !row.gsq_id || !marketplaceGsqIds.has(row.gsq_id))
+      .filter((row) => !row.gsq_id || !finalSaleGsqIds.has(row.gsq_id))
       .map((row) => row.id),
   );
   return rows.map((row) => ({ ...row, refund_eligible: eligible.has(row.id) }));

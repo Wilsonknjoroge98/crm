@@ -653,7 +653,7 @@ describe('GET /people', () => {
     });
   });
 
-  test('marks only refundable GSQ leads refund eligible, excluding marketplace sales', async () => {
+  test('marks only refundable GSQ leads refund eligible, excluding final sales', async () => {
     const gsqLead = (id, gsqId) => ({
       id,
       lead_id: `lead-${id}`,
@@ -672,6 +672,8 @@ describe('GET /people', () => {
             gsqLead('aged', 'gsq-aged'),
             gsqLead('fresh', 'gsq-fresh'),
             gsqLead('held', 'gsq-held'),
+            gsqLead('transfer', 'gsq-transfer'),
+            gsqLead('transferCredit', 'gsq-transfer-credit'),
             {
               ...gsqLead('old', 'gsq-old'),
               lead_created_at: '2026-09-01T00:00:00Z',
@@ -679,7 +681,7 @@ describe('GET /people', () => {
             { ...gsqLead('verified', 'gsq-verified'), verified: true },
           ],
           error: null,
-          count: 6,
+          count: 8,
         },
         rollupFor([]),
       ],
@@ -689,6 +691,8 @@ describe('GET /people', () => {
       {},
       {
         leads: {
+          'gsq-transfer': { liveTransferMatch: { paidBy: 'live_transfer' } },
+          'gsq-transfer-credit': { liveTransferMatch: { paidBy: 'lead_credit' } },
           'gsq-banked': {
             marketplaceSegment: 'banked',
             marketplaceReservedUntil: null,
@@ -717,6 +721,8 @@ describe('GET /people', () => {
       aged: false,
       fresh: true,
       held: true,
+      transfer: false,
+      transferCredit: true,
       old: false,
       verified: false,
     });
@@ -727,6 +733,8 @@ describe('GET /people', () => {
         'leads/gsq-aged',
         'leads/gsq-fresh',
         'leads/gsq-held',
+        'leads/gsq-transfer',
+        'leads/gsq-transfer-credit',
       ],
     });
   });

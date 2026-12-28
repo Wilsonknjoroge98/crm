@@ -44,6 +44,13 @@ const isMarketplaceSale = (gsqLead) =>
   [].concat(gsqLead?.redistributedTo ?? []).length > 0 ||
   Boolean(gsqLead?.marketplaceSegment && !gsqLead.marketplaceReservedUntil);
 
+// A form from someone the agent already talked to on the phone line, covered by
+// the live transfer they were charged for (gsq functions/utils/liveTransferDelivery.js).
+// It used no lead credit, so there is none to give back, and live transfers are
+// final sale. One paid with a lead credit ('lead_credit') refunds as usual.
+const isPaidByLiveTransfer = (gsqLead) =>
+  gsqLead?.liveTransferMatch?.paidBy === 'live_transfer';
+
 module.exports = {
   REFUNDABLE_BRANDS,
   isRefundableBrand,
@@ -52,4 +59,5 @@ module.exports = {
   isWithinRefundWindow,
   isRefundCandidate,
   isMarketplaceSale,
+  isPaidByLiveTransfer,
 };
