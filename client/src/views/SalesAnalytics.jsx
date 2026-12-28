@@ -242,6 +242,9 @@ const SalesAnalytics = () => {
             columns={columns}
             getRowId={(row) => row.key}
             loading={isFetching}
+            initialState={{
+              sorting: { sortModel: [{ field: 'revenueShare', sort: 'desc' }] },
+            }}
             hideFooter
             disableRowSelectionOnClick
             autoHeight
