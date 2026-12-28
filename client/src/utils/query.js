@@ -335,6 +335,25 @@ const patchAgentOSConfig = async ({ data }) => {
   return response.data;
 };
 
+// The same pair for the agent's Orion AI lead URL.
+const getOrionAIConfig = async () => {
+  const response = await apiClient.request({
+    method: 'GET',
+    url: '/gsq/orion-ai-config',
+  });
+  return response.data;
+};
+
+// data: { email, url }. Don't log it: the URL is the agent's credential.
+const patchOrionAIConfig = async ({ data }) => {
+  const response = await apiClient.request({
+    method: 'PATCH',
+    data: { account: data },
+    url: '/gsq/orion-ai-config',
+  });
+  return response.data;
+};
+
 // Session-scoped server side, no email param on purpose
 const getSendblueConfig = async () => {
   const response = await apiClient.request({
@@ -1345,6 +1364,8 @@ export {
   patchInsurDialConfig,
   getAgentOSConfig,
   patchAgentOSConfig,
+  getOrionAIConfig,
+  patchOrionAIConfig,
   getSendblueConfig,
   getSalesAnalytics,
   getUnmatchedReviews,
