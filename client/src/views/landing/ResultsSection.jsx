@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import { getPublicStats } from '../../utils/query';
 import {
+  Caption,
   ACCENT_TINT,
   HAIRLINE,
   INK,
@@ -18,6 +19,7 @@ import {
   eyebrowSx,
 } from './blocks';
 import {
+  RESULTS_DISCLAIMER,
   RESULT_GROUPS,
   formatTotal,
   formatUsd,
@@ -301,7 +303,7 @@ function SinceLaunch() {
         {stats.closedSales > 0 && (
           <Figure
             value={stats.closedSales.toLocaleString('en-US')}
-            label='Policies sold'
+            label='Sales'
           />
         )}
       </Box>
@@ -320,6 +322,7 @@ export default function ResultsSection() {
       >
         <ResultsTable />
         <SinceLaunch />
+        <Caption>{RESULTS_DISCLAIMER}</Caption>
       </Section>
     </Box>
   );

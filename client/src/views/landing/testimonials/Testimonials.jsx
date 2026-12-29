@@ -5,8 +5,7 @@
 // testimonialsData.js; every style is here, built from the shared landing tokens.
 import Box from '@mui/material/Box';
 import {
-  ACCENT,
-  GSQ_NAME,
+  Caption,
   HAIRLINE,
   INK,
   NEUTRAL,
@@ -152,8 +151,10 @@ export default function Testimonials() {
               <Quote testimonial={t} />
             </li>
           ))}
-    
         </Box>
+        <Caption>
+          Each quote is one agent’s own experience. Your results may differ.
+        </Caption>
       </Section>
     </Box>
   );

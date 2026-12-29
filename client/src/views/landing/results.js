@@ -7,7 +7,7 @@
 // written for that person after delivery); refunded and disconnected unverified
 // leads excluded. Website Apr 1–Aug 31, 2026; transfers >90s Jun 1–Sep 19;
 // aged = Website leads created Apr 1–Sep 12 and resold. Sales through Oct 10.
-// Product names follow the store (marketplace/catalog.js): brand, then
+// Product names are singular, "{Brand} {Channel}": brand, then
 // channel. Every row here is GSQ; Keyley and GSQ Instant Form aren't included.
 // Plain data, no React or MUI, so node tests can import it directly.
 
@@ -82,6 +82,10 @@ export const RESULT_GROUPS = [
     rows: [SECOND_CHANCE_VERIFIED, SECOND_CHANCE_UNVERIFIED],
   },
 ];
+
+// Shown under the results table, whether or not the all-time totals load.
+export const RESULTS_DISCLAIMER =
+  "Results depend on your states, products and follow-up speed. Past results don't guarantee future results.";
 
 // $12,224,842.80 -> "$12.2M". Rounded down, so the page never claims more
 // than the database holds.

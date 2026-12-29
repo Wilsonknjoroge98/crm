@@ -2,7 +2,7 @@
 // "The rules behind every lead": how numbers are checked, how a bad number
 // is replaced, and what the agent controls. It closes the page on its own
 // tinted band, after both the fresh and aged chapters, because it covers
-// both; a rule that only applies to fresh leads carries a `scope` label.
+// both; a rule that only applies to fresh leads says so in its body.
 // (When a lead leaves the market is told by the aging timeline in the aged
 // chapter, so it is only a line in the intro here.)
 // A 2×2 grid of compact cards: a small product mock-up on top, then the
@@ -407,7 +407,6 @@ const RULES = [
   },
   {
     tag: 'Replaced',
-  
     icon: 'swap',
     title: 'Bad number? Ask for a replacement',
     body: 'Flag an unverified fresh lead from its card within 7 days, and an approved request puts a replacement lead back in your account.',
@@ -415,7 +414,6 @@ const RULES = [
   },
   {
     tag: 'Your call',
-   
     icon: 'sliders',
     title: 'Only get leads when you can call them.',
     body: "Switch lead flow off before an appointment or a day off, and back on when you're free, so you never pay for a fresh lead you can't call right away.",
@@ -450,7 +448,7 @@ export default function LeadRules() {
             gap: { xs: 2, md: 3 },
           }}
         >
-          {RULES.map(({ tag, scope, icon, title, body, Mock }) => (
+          {RULES.map(({ tag, icon, title, body, Mock }) => (
             <Box
               component='li'
               key={tag}
@@ -490,7 +488,6 @@ export default function LeadRules() {
               >
                 <Icon name={icon} />
                 <Box sx={{ ...eyebrowSx, color: ACCENT }}>{tag}</Box>
-                {scope && <Pill>{scope}</Pill>}
               </Box>
               <Box
                 component='h3'

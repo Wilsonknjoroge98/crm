@@ -290,8 +290,8 @@ function StackBar() {
 // The hero's one number, sized for a single producer: how many Website
 // leads it takes to make a sale, and what that sale costs in leads. The
 // figures come from landing/results.js, the same module the results table
-// reads, so the two can't drift. (The all-time total lives in the results
-// footnote, not here.)
+// reads, so the two can't drift. (The all-time totals close out the
+// results section, not here.)
 function HeroMetric() {
   return (
     <Box

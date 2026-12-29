@@ -5,7 +5,6 @@
 import Box from '@mui/material/Box';
 import {
   CARD,
-  GSQ_NAME,
   HAIRLINE,
   INK,
   KEY,

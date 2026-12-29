@@ -282,7 +282,6 @@ export default function ProducerPage() {
               </Box>
             ))}
           </Box>
-        
         </Box>
 
         {/* Decorative: the copy beside it says the same thing. */}
