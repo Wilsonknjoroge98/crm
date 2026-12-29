@@ -282,9 +282,6 @@ export default function ProducerPage() {
               </Box>
             ))}
           </Box>
-          <Box sx={{ ...eyebrowSx, color: SLATE_MUTED, mt: 4 }}>
-            Add your photo in the CRM to switch it on
-          </Box>
         </Box>
 
         {/* Decorative: the copy beside it says the same thing. */}

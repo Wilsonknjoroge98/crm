@@ -4,7 +4,7 @@
 // opens the page, ahead of the fresh and aged numbers, because it answers
 // "where are these coming from?" for both products.
 import Box from '@mui/material/Box';
-import { HAIRLINE } from './blocks';
+import { GsqLink, HAIRLINE } from './blocks';
 import AfterTheLead from './AfterTheLead';
 import ProducerPage from './ProducerPage';
 import SampleLeadSection from './SampleLead';
@@ -18,7 +18,13 @@ export default function LeadJourney() {
       <SampleLeadSection
         eyebrow='Where your leads come from'
         title='A full quote record, not a name and number'
-        intro='Your lead compares live rates, picks a plan and tells us why. You get all of it.'
+        intro={
+          <>
+            Most of our leads come from <GsqLink /> (GSQ), where seniors compare
+            general life rates and get matched with a licensed agent. They pick a plan
+            and tell us why. You get all of it.
+          </>
+        }
       />
       <ProducerPage />
       <AfterTheLead />

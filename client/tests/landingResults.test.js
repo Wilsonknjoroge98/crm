@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  COST_PER_SALE_NOTE,
   RESULT_GROUPS,
   WEBSITE_LEAD,
   costPerSale,
@@ -38,7 +37,7 @@ test('table is grouped Fresh then Aged with the footer anchors', () => {
   );
   assert.deepEqual(
     rows.map((r) => r.product),
-    ['Live transfer', 'Website lead', 'Verified', 'Unverified'],
+    ['GSQ Live Transfer', 'GSQ Website', 'Verified', 'Unverified'],
   );
   assert.equal(oneIn(rows[0].closeRate), '1 in 3');
   assert.equal(rows.filter((r) => r.highlight).length, 1);

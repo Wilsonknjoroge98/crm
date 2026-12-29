@@ -70,7 +70,7 @@ function PointerCursor() {
 function QuoteResults() {
   return (
     <Box>
-      <StepLabel>What the lead sees on our site</StepLabel>
+      <StepLabel>What the lead sees</StepLabel>
       <Box
         aria-hidden='true'
         sx={{

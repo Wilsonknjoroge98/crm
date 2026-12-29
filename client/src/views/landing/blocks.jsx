@@ -46,6 +46,31 @@ export const eyebrowSx = {
   letterSpacing: '0.8px',
 };
 
+// GetSeniorQuotes.com (GSQ) is the consumer brand the leads come from. It is
+// its own brand with its own reviews, so the page names it and links out to
+// it instead of folding it into FEX Digital. Agents call the leads "GSQs".
+export const GSQ_NAME = 'GetSeniorQuotes.com';
+export const GSQ_URL = 'https://getseniorquotes.com';
+
+export function GsqLink() {
+  return (
+    <Box
+      component='a'
+      href={GSQ_URL}
+      target='_blank'
+      rel='noopener'
+      sx={{
+        color: INK,
+        fontWeight: 600,
+        textDecoration: 'underline',
+        textUnderlineOffset: '3px',
+      }}
+    >
+      {GSQ_NAME}
+    </Box>
+  );
+}
+
 // border-box so a section given width 100% keeps its side padding inside the
 // screen instead of adding it on top (which pushed the page off phones).
 // 1088 = the 1040 content column plus the widest side padding (2 x 24).

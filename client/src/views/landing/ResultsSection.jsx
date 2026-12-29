@@ -1,13 +1,14 @@
 // ResultsSection.jsx
 // "Results · 2026": fresh and aged leads in one chapter. One comparison
 // table (grouped Fresh / Aged) answers the question an agent actually has,
-// what one sale costs in leads; the footnote carries the all-time total.
+// what one sale costs in leads; the all-time totals close it out below.
 // Every figure comes from landing/results.js, which the hero also reads.
 // #fresh-leads and #aged-leads (footer links) land on their table groups.
 import { useQuery } from '@tanstack/react-query';
 import Box from '@mui/material/Box';
 import { getPublicStats } from '../../utils/query';
 import {
+  Caption,
   ACCENT_TINT,
   HAIRLINE,
   INK,
@@ -18,10 +19,8 @@ import {
   eyebrowSx,
 } from './blocks';
 import {
-  AGED_SPEED_NOTE,
-  COST_PER_SALE_NOTE,
+  RESULTS_DISCLAIMER,
   RESULT_GROUPS,
-  TOP_QUARTER_NOTE,
   formatTotal,
   formatUsd,
   oneIn,
@@ -244,9 +243,37 @@ function ResultsTable() {
   );
 }
 
-// The all-time total (the admin's Total Closed card). Hidden if the public
+// Label first in the markup (dt before dd), the figure shown on top.
+function Figure({ value, label }) {
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column-reverse' }}>
+      <Box
+        component='dt'
+        sx={{ mt: 0.5, fontSize: '0.875rem', color: SLATE_BODY }}
+      >
+        {label}
+      </Box>
+      <Box
+        component='dd'
+        sx={{
+          m: 0,
+          fontFamily: MONO,
+          fontWeight: 700,
+          fontSize: { xs: '1.5rem', md: '1.75rem' },
+          lineHeight: 1.2,
+          color: INK,
+        }}
+      >
+        {value}
+      </Box>
+    </Box>
+  );
+}
+
+// The all-time totals (the admin's Total Closed and Closed Sales cards), set
+// as the table's closing figures rather than a footnote. Hidden if the public
 // stats can't be loaded.
-function TotalLine() {
+function SinceLaunch() {
   const { data: stats } = useQuery({
     queryKey: ['public-stats'],
     queryFn: getPublicStats,
@@ -255,49 +282,30 @@ function TotalLine() {
   });
   if (!(stats?.totalClosed > 0)) return null;
   return (
-    <Box component='li' sx={{ color: SLATE_BODY }}>
-      Since launch, agents have written{' '}
-      <Box component='strong' sx={{ fontFamily: MONO, color: INK }}>
-        {formatTotal(stats.totalClosed)}
-      </Box>{' '}
-      in annual premium
-      {stats.closedSales > 0 && (
-        <>
-          {' '}
-          across{' '}
-          <Box component='strong' sx={{ fontFamily: MONO, color: INK }}>
-            {stats.closedSales.toLocaleString('en-US')}
-          </Box>{' '}
-          sales
-        </>
-      )}{' '}
-      on FEX Digital leads.
-    </Box>
-  );
-}
-
-function Footnotes() {
-  return (
-    <Box
-      sx={{
-        mt: { xs: 5, md: 6 },
-        pt: 2.5,
-        borderTop: `1px solid ${HAIRLINE}`,
-        maxWidth: '68ch',
-        fontSize: '0.8125rem',
-        lineHeight: 1.6,
-        color: SLATE_MUTED,
-      }}
-    >
+    <Box sx={{ mt: { xs: 4, md: 5 } }}>
+      <Box sx={{ ...eyebrowSx, color: SLATE_MUTED, mb: 1.5 }}>
+        Since launch, on FEX Digital leads
+      </Box>
       <Box
-        component='ul'
-        sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: 0.75 }}
+        component='dl'
+        sx={{
+          m: 0,
+          display: 'flex',
+          flexWrap: 'wrap',
+          columnGap: { xs: 5, md: 8 },
+          rowGap: 2.5,
+        }}
       >
-        <TotalLine />
-        <li>{COST_PER_SALE_NOTE}</li>
-        <li>
-          {TOP_QUARTER_NOTE} {AGED_SPEED_NOTE}
-        </li>
+        <Figure
+          value={formatTotal(stats.totalClosed)}
+          label='Annual premium written'
+        />
+        {stats.closedSales > 0 && (
+          <Figure
+            value={stats.closedSales.toLocaleString('en-US')}
+            label='Sales'
+          />
+        )}
       </Box>
     </Box>
   );
@@ -313,7 +321,8 @@ export default function ResultsSection() {
         intro='Averages per sale from 2026 agent results. Premium is annual.'
       >
         <ResultsTable />
-        <Footnotes />
+        <SinceLaunch />
+        <Caption>{RESULTS_DISCLAIMER}</Caption>
       </Section>
     </Box>
   );
