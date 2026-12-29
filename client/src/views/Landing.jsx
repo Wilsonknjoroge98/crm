@@ -12,6 +12,7 @@ import AccessRequestDialog from './landing/AccessRequestDialog';
 import LeadRules from './landing/LeadRules';
 import HeroConversation from './landing/HeroConversation';
 import ResultsSection from './landing/ResultsSection';
+import Testimonials from './landing/testimonials/Testimonials';
 import {
   WEBSITE_LEAD,
   formatUsd,
@@ -486,6 +487,7 @@ const FOOTER_COLUMNS = [
   {
     label: '02 / Agents',
     links: [
+      { text: 'What agents say', href: '#testimonials' },
       { text: 'Sign in', to: '/login' },
       { text: 'Forgot password', to: '/forgot-password' },
     ],
@@ -780,10 +782,11 @@ export default function Landing() {
         <HeroConversation />
       </Box>
 
-      {/* Three chapters: how it works, the results (fresh and aged in one
-          table), then the rules that cover both. */}
+      {/* Four chapters: how it works, the results (fresh and aged in one
+          table), agents in their own words, then the rules that cover both. */}
       <LeadJourney />
       <ResultsSection />
+      <Testimonials />
       <LeadRules />
 
       <Footer />
