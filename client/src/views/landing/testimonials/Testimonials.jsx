@@ -2,10 +2,11 @@
 // "From agents who work these leads": one short quote set large, then the
 // rest in a ruled two-column grid. No cards: the type and the hairlines do
 // the work, like the results table above it. Quotes come from
-// testimonials.js; every style is here, built from the shared landing tokens.
+// testimonialsData.js; every style is here, built from the shared landing tokens.
 import Box from '@mui/material/Box';
 import {
   ACCENT,
+  GSQ_NAME,
   HAIRLINE,
   INK,
   NEUTRAL,
@@ -13,7 +14,7 @@ import {
   SLATE_MUTED,
   Section,
 } from '../blocks';
-import { TESTIMONIALS, quoteParts } from './testimonials';
+import { TESTIMONIALS, quoteParts } from './testimonialsData';
 
 function Attribution({ name, photo, disclosure, large }) {
   const size = large ? 56 : 44;
@@ -151,31 +152,7 @@ export default function Testimonials() {
               <Quote testimonial={t} />
             </li>
           ))}
-        </Box>
-        <Box
-          component='p'
-          sx={{
-            m: 0,
-            pt: 2.5,
-            borderTop: `1px solid ${HAIRLINE}`,
-            fontSize: '0.8125rem',
-            lineHeight: 1.6,
-            color: SLATE_MUTED,
-          }}
-        >
-          Each agent&apos;s own experience, not a typical result. Yours will
-          depend on your states, products and follow-up.{' '}
-          <Box
-            component='a'
-            href='#results'
-            sx={{
-              color: ACCENT,
-              textDecoration: 'underline',
-              textUnderlineOffset: '3px',
-            }}
-          >
-            See the averages
-          </Box>
+    
         </Box>
       </Section>
     </Box>

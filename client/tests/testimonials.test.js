@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import {
   TESTIMONIALS,
   quoteParts,
-} from '../src/views/landing/testimonials/testimonials.js';
+} from '../src/views/landing/testimonials/testimonialsData.js';
 
 test('every testimonial has a unique id, a name, a quote and a real photo', () => {
   assert.equal(

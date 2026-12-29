@@ -1,4 +1,6 @@
-// testimonials.js
+// testimonialsData.js
+// Not named testimonials.js: Windows treats that as the same name as
+// Testimonials.js, so extensionless imports of the component resolved here.
 // Every agent quote on the landing page, as data only. How a quote looks is
 // decided once, in Testimonials.jsx, so no entry can restyle itself.
 //
@@ -21,8 +23,8 @@ export const TESTIMONIALS = [
     name: 'Gio Tradito',
     photo: '/testimonials/gio-tradito.webp',
     quote:
-      'I’ve tried plenty of lead sources. These have worked best for me. The clients have better awareness and higher intent, and the AP is higher too. The producer page is one of my favorite features, it helps me build a reputation before meeting the prospect. The lead flow switch and the reviews system are also awesome.',
-    emphasis: 'These have worked best for me.',
+      'These leads have worked best for me. The clients have better awareness and higher intent, and the AP is higher too. The producer page is one of my favorite features, it helps me build a reputation before meeting the prospect. The lead flow switch and the reviews system are also awesome.',
+    emphasis: 'These leads have worked best for me.',
   },
   {
     id: 'cameron-johnson',

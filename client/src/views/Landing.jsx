@@ -12,7 +12,7 @@ import AccessRequestDialog from './landing/AccessRequestDialog';
 import LeadRules from './landing/LeadRules';
 import HeroConversation from './landing/HeroConversation';
 import ResultsSection from './landing/ResultsSection';
-import Testimonials from './landing/testimonials/Testimonials';
+import Testimonials from './landing/testimonials/Testimonials.jsx';
 import {
   WEBSITE_LEAD,
   formatUsd,
@@ -334,7 +334,7 @@ function HeroMetric() {
           component='span'
           sx={{ fontSize: { xs: '1rem', md: '1.0625rem' }, fontWeight: 600 }}
         >
-          Website leads becomes a sale.
+          leads becomes a sale.
         </Box>
       </Box>
       <Box

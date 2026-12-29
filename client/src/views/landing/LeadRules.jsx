@@ -407,7 +407,7 @@ const RULES = [
   },
   {
     tag: 'Replaced',
-    scope: 'Fresh leads only',
+  
     icon: 'swap',
     title: 'Bad number? Ask for a replacement',
     body: 'Flag an unverified fresh lead from its card within 7 days, and an approved request puts a replacement lead back in your account.',
@@ -415,7 +415,7 @@ const RULES = [
   },
   {
     tag: 'Your call',
-    scope: 'Fresh leads only',
+   
     icon: 'sliders',
     title: 'Only get leads when you can call them.',
     body: "Switch lead flow off before an appointment or a day off, and back on when you're free, so you never pay for a fresh lead you can't call right away.",

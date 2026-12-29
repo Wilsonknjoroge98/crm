@@ -7,6 +7,8 @@
 // written for that person after delivery); refunded and disconnected unverified
 // leads excluded. Website Apr 1–Aug 31, 2026; transfers >90s Jun 1–Sep 19;
 // aged = Website leads created Apr 1–Sep 12 and resold. Sales through Oct 10.
+// Product names follow the store (marketplace/catalog.js): brand, then
+// channel. Every row here is GSQ; Keyley and GSQ Instant Form aren't included.
 // Plain data, no React or MUI, so node tests can import it directly.
 
 // Cost per sale = price ÷ close rate, rounded to whole dollars.
@@ -22,7 +24,7 @@ export const oneIn = (closeRate) => `1 in ${leadsPerSale(closeRate)}`;
 export const LIVE_TRANSFER = {
   key: 'live-transfer',
   group: 'fresh',
-  product: 'Live transfer',
+  product: 'GSQ Live Transfer',
   price: 60,
   unit: 'call',
   closeRate: 35.9,
@@ -33,7 +35,7 @@ export const LIVE_TRANSFER = {
 export const WEBSITE_LEAD = {
   key: 'website-lead',
   group: 'fresh',
-  product: 'Website lead',
+  product: 'GSQ Website',
   price: 39,
   unit: 'lead',
   closeRate: 11.2,
@@ -76,18 +78,10 @@ export const RESULT_GROUPS = [
     key: 'aged',
     id: 'aged-leads',
     label: 'Aged',
-    note: 'Second-chance Website leads',
+    note: 'Second-chance GSQ Website leads',
     rows: [SECOND_CHANCE_VERIFIED, SECOND_CHANCE_UNVERIFIED],
   },
 ];
-
-// Supporting notes from the same rollups.
-export const TOP_QUARTER_NOTE =
-  'Among agents with 200+ Website leads, the top quarter closed 14–17%.';
-export const AGED_SPEED_NOTE =
-  'Aged leads: median 4 days from delivery to sale.';
-export const COST_PER_SALE_NOTE =
-  "Cost per sale = lead price ÷ close rate. Results depend on your states, products and follow-up speed. Past results don't guarantee future results.";
 
 // $12,224,842.80 -> "$12.2M". Rounded down, so the page never claims more
 // than the database holds.
