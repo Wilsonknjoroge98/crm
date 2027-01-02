@@ -729,6 +729,20 @@ const getAdSpend = async ({ startDate, endDate }) => {
   }
 };
 
+// Whether to run ads right now, per product (admin only)
+const getLeadDemand = async () => {
+  try {
+    const response = await apiClient.request({
+      method: 'GET',
+      url: '/lead-demand',
+    });
+    return response.data;
+  } catch (error) {
+    console.error('Error getting lead demand:', error);
+    throw error;
+  }
+};
+
 const getAnthropicSpend = async ({ startDate, endDate }) => {
   const options = {
     method: 'GET',
@@ -1344,6 +1358,7 @@ export {
   getExpenses,
   getAllExpenses,
   getAdSpend,
+  getLeadDemand,
   getAnthropicSpend,
   getLeads,
   getBusinessRecords,
