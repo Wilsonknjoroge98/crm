@@ -5,8 +5,9 @@
 // both; a rule that only applies to fresh leads says so in its body.
 // (When a lead leaves the market is told by the aging timeline in the aged
 // chapter, so it is only a line in the intro here.)
-// A 2×2 grid of compact cards: a small product mock-up on top, then the
-// rule in one sentence.
+// The verified rule leads, full width, beside the designer's illustration.
+// The other three are compact cards under it: a small product mock-up on top,
+// then the rule in one sentence.
 // Each row describes behaviour that exists in gsq / the crm today (phone
 // check before the text code, litigator screen on Website leads, the 7-day refund request on unverified fresh leads, the lead-flow
 // switch and state picker in Profile). Change the copy when the rule changes.
@@ -35,8 +36,6 @@ import {
   WHITE,
   eyebrowSx,
 } from './blocks';
-
-const PHONE = '(614) 555-0142';
 
 // ── Small pieces shared by the mock-ups ────────────────────────────────────
 
@@ -116,44 +115,7 @@ function CheckLine({ children }) {
   );
 }
 
-// ── The four mock-ups ──────────────────────────────────────────────────────
-
-function VerifiedMock() {
-  return (
-    <MockCard>
-      <Box sx={mockLabelSx}>Enter the code we texted to</Box>
-      <Box sx={{ fontFamily: MONO, fontWeight: 700, mt: 0.5, mb: 2 }}>
-        {PHONE}
-      </Box>
-      <Box sx={{ display: 'flex', gap: 1, mb: 2.5 }}>
-        {['4', '8', '1', '9', '0', '2'].map((digit, i) => (
-          <Box
-            key={i}
-            sx={{
-              flex: 1,
-              aspectRatio: '1 / 1.15',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              border: `1px solid ${GREEN_BORDER}`,
-              bgcolor: GREEN_TINT,
-              borderRadius: KEY,
-              fontFamily: MONO,
-              fontSize: '1.125rem',
-              fontWeight: 700,
-            }}
-          >
-            {digit}
-          </Box>
-        ))}
-      </Box>
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-        <CheckLine>Working cell phone</CheckLine>
-        <CheckLine>Code entered by the shopper</CheckLine>
-      </Box>
-    </MockCard>
-  );
-}
+// ── The three mock-ups ──────────────────────────────────────────────────────
 
 const SCREENED_NUMBERS = [
   { phone: '(614) 555-0142', ok: true },
@@ -390,19 +352,19 @@ function Icon({ name }) {
   );
 }
 
+const VERIFIED_RULE = {
+  tag: 'Verified',
+  icon: 'phone',
+  title: 'The number is real.',
+  body: "Verified means a real cell phone that answered a text. We check that the number is a working cell phone before we send the code, so landlines and dead numbers don't get one.",
+};
+
 const RULES = [
-  {
-    tag: 'Verified',
-    icon: 'phone',
-    title: 'Verified means a real cell phone that answered a text',
-    body: "We check that the number is a working cell phone before we send the code, so landlines and dead numbers don't get one.",
-    Mock: VerifiedMock,
-  },
   {
     tag: 'Screened',
     icon: 'shield',
     title: 'We screen out the people who sue agents',
-    body: 'Every Website lead number is checked against a list of known TCPA litigators, and a match is blocked before it ever reaches you.',
+    body: 'Every Website lead number is checked against a large database of known TCPA litigators, and a match is blocked before it ever reaches you.',
     Mock: ScreenedMock,
   },
   {
@@ -420,6 +382,61 @@ const RULES = [
     Mock: ControlMock,
   },
 ];
+
+const ruleCardSx = {
+  bgcolor: WHITE,
+  border: `1px solid ${HAIRLINE}`,
+  borderRadius: '8px',
+  p: { xs: 2, md: 2.5 },
+};
+
+// The tag, title and sentence every rule card shares.
+function RuleText({ tag, icon, title, body, featured = false }) {
+  return (
+    <Box>
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 1,
+          mb: 1,
+        }}
+      >
+        <Icon name={icon} />
+        <Box sx={{ ...eyebrowSx, color: ACCENT }}>{tag}</Box>
+      </Box>
+      <Box
+        component='h3'
+        sx={{
+          m: 0,
+          mb: 0.75,
+          fontFamily: SERIF,
+          fontWeight: 700,
+          fontSize: featured
+            ? { xs: '1.5rem', md: '2rem' }
+            : { xs: '1.125rem', md: '1.1875rem' },
+          lineHeight: featured ? 1.25 : 1.35,
+          color: INK,
+        }}
+      >
+        {title}
+      </Box>
+      <Box
+        component='p'
+        sx={{
+          m: 0,
+          maxWidth: '60ch',
+          fontSize: featured ? '1rem' : '0.9375rem',
+          lineHeight: 1.6,
+          color: SLATE_BODY,
+        }}
+      >
+        {body}
+      </Box>
+    </Box>
+  );
+}
 
 export default function LeadRules() {
   return (
@@ -444,22 +461,53 @@ export default function LeadRules() {
             m: 0,
             p: 0,
             display: 'grid',
-            gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },
+            // Three across needs the full column: the mock-ups get cramped sooner.
+            gridTemplateColumns: {
+              xs: 'minmax(0, 1fr)',
+              lg: 'repeat(3, minmax(0, 1fr))',
+            },
             gap: { xs: 2, md: 3 },
           }}
         >
-          {RULES.map(({ tag, icon, title, body, Mock }) => (
+          <Box
+            component='li'
+            sx={{
+              ...ruleCardSx,
+              gridColumn: '1 / -1',
+              display: 'grid',
+              gridTemplateColumns: {
+                xs: 'minmax(0, 1fr)',
+                md: 'repeat(2, minmax(0, 1fr))',
+              },
+              alignItems: 'center',
+              gap: { xs: 2.5, md: 4 },
+              px: { md: 5 },
+            }}
+          >
+            {/* Decorative: the copy beside it says the same thing. */}
+            <Box
+              component='img'
+              src='/text-verification.webp'
+              alt=''
+              width={776}
+              height={744}
+              loading='lazy'
+              sx={{
+                display: 'block',
+                width: '100%',
+                maxWidth: { xs: 280, md: 380 },
+                height: 'auto',
+                mx: 'auto',
+                order: { md: 1 },
+              }}
+            />
+            <RuleText {...VERIFIED_RULE} featured />
+          </Box>
+          {RULES.map(({ Mock, ...rule }) => (
             <Box
               component='li'
-              key={tag}
-              sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                bgcolor: WHITE,
-                border: `1px solid ${HAIRLINE}`,
-                borderRadius: '8px',
-                p: { xs: 2, md: 2.5 },
-              }}
+              key={rule.tag}
+              sx={{ ...ruleCardSx, display: 'flex', flexDirection: 'column' }}
             >
               {/* Decorative: the copy under it says the same thing. */}
               <Box
@@ -467,8 +515,8 @@ export default function LeadRules() {
                 sx={{
                   bgcolor: NEUTRAL,
                   borderRadius: '6px',
-                  height: { md: 188 },
-                  p: 2,
+                  height: { lg: 212 },
+                  p: { xs: 2, lg: 1.5 },
                   mb: 2.5,
                   display: 'flex',
                   alignItems: 'center',
@@ -477,44 +525,7 @@ export default function LeadRules() {
               >
                 <Mock />
               </Box>
-              <Box
-                sx={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  gap: 1,
-                  mb: 1,
-                }}
-              >
-                <Icon name={icon} />
-                <Box sx={{ ...eyebrowSx, color: ACCENT }}>{tag}</Box>
-              </Box>
-              <Box
-                component='h3'
-                sx={{
-                  m: 0,
-                  mb: 0.75,
-                  fontFamily: SERIF,
-                  fontWeight: 700,
-                  fontSize: { xs: '1.125rem', md: '1.1875rem' },
-                  lineHeight: 1.35,
-                  color: INK,
-                }}
-              >
-                {title}
-              </Box>
-              <Box
-                component='p'
-                sx={{
-                  m: 0,
-                  maxWidth: '60ch',
-                  fontSize: '0.9375rem',
-                  lineHeight: 1.6,
-                  color: SLATE_BODY,
-                }}
-              >
-                {body}
-              </Box>
+              <RuleText {...rule} />
             </Box>
           ))}
         </Box>

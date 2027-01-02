@@ -272,8 +272,9 @@ function Figure({ value, label }) {
 
 // The all-time totals (the admin's Total Closed and Closed Sales cards), set
 // as the table's closing figures rather than a footnote. Hidden if the public
-// stats can't be loaded.
-function SinceLaunch() {
+// stats can't be loaded. The label says "all-time" because the rest of the
+// section is 2026 only, and "our leads" because other vendors' are left out.
+function AllTimeTotals() {
   const { data: stats } = useQuery({
     queryKey: ['public-stats'],
     queryFn: getPublicStats,
@@ -284,7 +285,7 @@ function SinceLaunch() {
   return (
     <Box sx={{ mt: { xs: 4, md: 5 } }}>
       <Box sx={{ ...eyebrowSx, color: SLATE_MUTED, mb: 1.5 }}>
-        Since launch, on FEX Digital leads
+        All-time sales on our leads
       </Box>
       <Box
         component='dl'
@@ -298,12 +299,12 @@ function SinceLaunch() {
       >
         <Figure
           value={formatTotal(stats.totalClosed)}
-          label='Annual premium written'
+          label='Annual premium'
         />
         {stats.closedSales > 0 && (
           <Figure
             value={stats.closedSales.toLocaleString('en-US')}
-            label='Sales'
+            label='Sales closed'
           />
         )}
       </Box>
@@ -321,7 +322,7 @@ export default function ResultsSection() {
         intro='Averages per sale from 2026 agent results. Premium is annual.'
       >
         <ResultsTable />
-        <SinceLaunch />
+        <AllTimeTotals />
         <Caption>{RESULTS_DISCLAIMER}</Caption>
       </Section>
     </Box>
