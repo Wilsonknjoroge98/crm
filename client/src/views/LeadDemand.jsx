@@ -198,7 +198,7 @@ const DemandCard = ({ demand, stale }) => {
 
         <Box>
           <SectionTitle>
-            Buying now: {demand.owed} leads owed
+            Buying now: {demand.owed.toLocaleString()} leads owed
           </SectionTitle>
           {demand.buyers.length > 0 ? (
             <AgentTable agents={demand.buyers} showStates />
@@ -239,7 +239,7 @@ const DemandCard = ({ demand, stale }) => {
         {demand.switchedOff.length > 0 && (
           <Box>
             <SectionTitle>
-              Switched off: {owedOff} leads owed
+              Switched off: {owedOff.toLocaleString()} leads owed
             </SectionTitle>
             <AgentTable agents={demand.switchedOff} />
           </Box>
