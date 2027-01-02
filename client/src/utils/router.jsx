@@ -12,6 +12,7 @@ const SignUp = lazy(() => import('../views/SignUp'));
 const Insights = lazy(() => import('../views/Insights'));
 const Premiums = lazy(() => import('../views/Premiums'));
 const CashFlow = lazy(() => import('../views/CashFlow'));
+const LeadDemand = lazy(() => import('../views/LeadDemand'));
 const Leads = lazy(() => import('../views/Leads'));
 const Business = lazy(() => import('../views/Business'));
 const Inbox = lazy(() => import('../views/Inbox'));
@@ -260,6 +261,18 @@ const router = createBrowserRouter([
           >
             <AdminRoute>
               <CashFlow />
+            </AdminRoute>
+          </Suspense>
+        ),
+      },
+      {
+        path: '/lead-demand',
+        element: (
+          <Suspense
+            fallback={<PageLoader />}
+          >
+            <AdminRoute>
+              <LeadDemand />
             </AdminRoute>
           </Suspense>
         ),

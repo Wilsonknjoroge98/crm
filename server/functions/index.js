@@ -1,8 +1,11 @@
 const functions = require('firebase-functions');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 
 const { inboundGSQ, inboundSendblueNumber } = require('./integrations/GSQ');
 const { inboundShepherdsSale } = require('./integrations/shepherds');
 const { inboundSendblue } = require('./integrations/sendblue');
+
+const { createLeadDemandService } = require('./services/leadDemand');
 
 const expressApp = require('./server.js');
 
@@ -80,4 +83,21 @@ exports.sendblueWebhook = functions.https.onRequest(
     secrets: ['SUPABASE_SERVICE_ROLE_KEY', 'SEND_BLUE_WEBHOOK_SECRET'],
   },
   inboundSendblue,
+);
+
+// Emails the team when ads should be turned off, or can go back on, because of
+// how many agents are buying. Same answer as the Lead Demand page.
+exports.leadDemandWatch = onSchedule(
+  {
+    schedule: 'every 15 minutes',
+    timeZone: 'America/New_York',
+    maxInstances: 1,
+    secrets: [
+      'GSQ_SERVICE_ACCOUNT_KEY',
+      'GSQ_PROJECT_ID',
+      'META_MARKETING_ACCESS_TOKEN',
+      'SENDGRID_API_KEY',
+    ],
+  },
+  () => createLeadDemandService().checkAndNotify(),
 );

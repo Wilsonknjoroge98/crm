@@ -34,6 +34,7 @@ const {
   accessRequestsRouter,
   publicAccessRequestRouter,
   publicStatsRouter,
+  leadDemandRouter,
 } = require('./endpoints');
 
 admin.initializeApp();
@@ -83,6 +84,7 @@ app.use('/messages', messagesRouter);
 app.use('/refunds', refundsRouter);
 app.use('/free-leads', freeLeadsRouter);
 app.use('/access-requests', accessRequestsRouter);
+app.use('/lead-demand', leadDemandRouter);
 // /ad-spend, /anthropic-spend, /stripe-charges (admin only)
 app.use(createCashflowRouter());
 

@@ -20,6 +20,7 @@ import {
   IdentificationBadge,
   ChartLineUp,
   Bank,
+  Gauge,
   ChatCenteredText,
   Ticket,
   UserPlus,
@@ -32,11 +33,17 @@ import { useTheme } from '@mui/material/styles';
 
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAgent } from '../hooks/useAgent';
 import { supabase } from '../utils/supabase';
 import { useInboxContext } from '../hooks/useInbox';
 import { formatUnread, unreadBadgeSx } from './Conversation';
+import { getLeadDemand } from '../utils/query';
+import {
+  LEAD_DEMAND_KEY,
+  NAV_REFRESH_MS,
+  needsAttention,
+} from '../utils/leadDemand';
 
 const drawerWidth = 220;
 
@@ -58,6 +65,15 @@ const SidePanel = () => {
   const { textEnabled, unreadThreads } = useInboxContext();
 
   const agency = agent?.org_id;
+
+  // Flags ads that are running without enough buyers
+  const { data: leadDemand } = useQuery({
+    queryKey: LEAD_DEMAND_KEY,
+    queryFn: getLeadDemand,
+    enabled: Boolean(isAuthenticated) && agent?.role === 'admin',
+    refetchInterval: NAV_REFRESH_MS,
+    staleTime: NAV_REFRESH_MS,
+  });
 
   const handleItemClick = (path) => {
     if (!path) return;
@@ -122,6 +138,12 @@ const SidePanel = () => {
     { text: 'Agents', icon: IdentificationBadge, path: '/agents' },
     { text: 'Insights', icon: ChartLineUp, path: '/insights' },
     { text: 'Cash Flow', icon: Bank, path: '/cashflow' },
+    {
+      text: 'Lead Demand',
+      icon: Gauge,
+      path: '/lead-demand',
+      badge: needsAttention(leadDemand),
+    },
     {
       text: 'Review Triage',
       icon: ChatCenteredText,
@@ -373,7 +395,7 @@ const SidePanel = () => {
             {agent?.role === 'admin' && (
               <List disablePadding>
                 <SectionLabel>ADMIN</SectionLabel>
-                {adminItems.map(({ text, icon, path }) => {
+                {adminItems.map(({ text, icon, path, badge }) => {
                   const isActive =
                     location.pathname === path ||
                     location.pathname.startsWith(`${path}/`);
@@ -391,6 +413,15 @@ const SidePanel = () => {
                           <NavLabel isActive={isActive}>{text}</NavLabel>
                         }
                       />
+                      {badge > 0 && (
+                        <Box
+                          component='span'
+                          aria-label={`${badge} running without enough buyers`}
+                          sx={{ ...unreadBadgeSx, ml: 1, mr: 0.25 }}
+                        >
+                          {badge}
+                        </Box>
+                      )}
                     </ListItem>
                   );
                 })}

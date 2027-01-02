@@ -26,6 +26,7 @@ const {
   publicAccessRequestRouter,
 } = require('./access_requests');
 const { publicStatsRouter } = require('./public_stats');
+const { leadDemandRouter } = require('./lead_demand');
 
 module.exports = {
   agentRouter,
@@ -54,4 +55,5 @@ module.exports = {
   accessRequestsRouter,
   publicAccessRequestRouter,
   publicStatsRouter,
+  leadDemandRouter,
 };
